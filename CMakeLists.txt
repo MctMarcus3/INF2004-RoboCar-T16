@@ -39,7 +39,7 @@ add_executable(motion_control
                 main.c 
                 src/pid.c 
                 src/ultrasonic.c
-                src/imu.c)
+                src/encoder.c)
 
 pico_set_program_name(motion_control "motion_control")
 pico_set_program_version(motion_control "0.1")
