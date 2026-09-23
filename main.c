@@ -1,53 +1,60 @@
 #include <stdio.h>
 
 #include "pico/stdlib.h"
+#include "motor.h"
 
-#include "encoder.h"
-#include "pid.h"
-#include "ultrasonic.h"
-#include "imu.h"
-
-#define UPDATE_PERIOD_MS 20U
 int main(void)
 {
-    //intialize 
     stdio_init_all();
-    
-    sleep_ms(2000);
 
-    pid_t pid;
+    sleep_ms(1500);
 
-    pid_init(&pid,
-             1.0f,
-             0.1f,
-             0.0f,
-             -1.0f,
-             1.0f);
+    motor_init();
 
-    // float target = 0.30f;
-    // float measured = 0.0f;
+    printf("Motor test starting\n");
 
-    ultrasonic_init();
-    encoder_init();
-    printf("Encoder test starting.....\n");
     while (true)
     {
-        encoder_update(0.020F);
+        printf("Left forward\n");
 
-        printf(
-            "L count=%ld  R count=%ld | "
-            "L dist=%.3f m  R dist=%.3f m | "
-            "L speed=%.3f m/s  R speed=%.3f m/s\n",
-            (long)encoder_get_left_count(),
-            (long)encoder_get_right_count(),
-            encoder_get_left_distance(),
-            encoder_get_right_distance(),
-            encoder_get_left_speed(),
-            encoder_get_right_speed()
-        );
+        motor_set_left(0.35F);
+        motor_set_right(0.0F);
 
-        sleep_ms(UPDATE_PERIOD_MS);
+        sleep_ms(2000);
+
+        motor_stop();
+        sleep_ms(1000);
+
+
+        printf("Left reverse\n");
+
+        motor_set_left(-0.35F);
+
+        sleep_ms(2000);
+
+        motor_stop();
+        sleep_ms(1000);
+
+
+        printf("Right forward\n");
+
+        motor_set_right(0.35F);
+
+        sleep_ms(2000);
+
+        motor_stop();
+        sleep_ms(1000);
+
+
+        printf("Right reverse\n");
+
+        motor_set_right(-0.35F);
+
+        sleep_ms(2000);
+
+        motor_stop();
+        sleep_ms(2000);
     }
-    return 0;    
-}
 
+    return 0;
+}

@@ -39,7 +39,8 @@ add_executable(motion_control
                 main.c 
                 src/pid.c 
                 src/ultrasonic.c
-                src/encoder.c)
+                src/encoder.c
+                src/motor.c)
 
 pico_set_program_name(motion_control "motion_control")
 pico_set_program_version(motion_control "0.1")
@@ -51,7 +52,8 @@ pico_enable_stdio_usb(motion_control 1)
 # Add the standard library to the build
 target_link_libraries(motion_control
         pico_stdlib
-        hardware_i2c)
+        hardware_i2c
+        hardware_pwm)
 
 # Add the standard include files to the build
 target_include_directories(motion_control PRIVATE
