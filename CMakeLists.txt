@@ -35,7 +35,11 @@ pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
 
-add_executable(motion_control main.c src/pid.c)
+add_executable(motion_control 
+                main.c 
+                src/pid.c 
+                src/ultrasonic.c
+                src/imu.c)
 
 pico_set_program_name(motion_control "motion_control")
 pico_set_program_version(motion_control "0.1")
@@ -46,7 +50,8 @@ pico_enable_stdio_usb(motion_control 1)
 
 # Add the standard library to the build
 target_link_libraries(motion_control
-        pico_stdlib)
+        pico_stdlib
+        hardware_i2c)
 
 # Add the standard include files to the build
 target_include_directories(motion_control PRIVATE
@@ -58,9 +63,6 @@ target_include_directories(motion_control PRIVATE
 )
 
 # Add any user requested libraries
-target_link_libraries(motion_control 
-        
-        )
 
 pico_add_extra_outputs(motion_control)
 
