@@ -1,2 +1,3 @@
-build
-!.vscode/*
+build/
+.DS_Store
+tests/test_imu_monitor
