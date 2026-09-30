@@ -81,50 +81,37 @@ int main(void)
 
     run_samples(&monitor, &config, 0.0F, 0.0F, 0.0F, 20U, &timestamp_us);
 
-run_samples(&monitor, &config, 0.0F, 0.0F, 0.0F, 20U, &timestamp_us);
+    /*
+     * Incomplete hump:
+     * level -> climb -> level, without descending.
+     * It must cancel rather than remain stuck in CLIMBING.
+     */
+    run_samples(&monitor,
+                &config,
+                8.0F,
+                0.0F,
+                0.0F,
+                30U,
+                &timestamp_us);
 
-/*
- * Incomplete hump:
- * level -> climb -> level, without descending.
- * It must cancel rather than remain stuck in CLIMBING.
- */
-run_samples(&monitor,
-            &config,
-            8.0F,
-            0.0F,
-            0.0F,
-            30U,
-            &timestamp_us);
+    assert(monitor.hump_state == IMU_HUMP_CLIMBING);
 
-assert(monitor.hump_state == IMU_HUMP_CLIMBING);
+    run_samples(&monitor,
+                &config,
+                0.0F,
+                0.0F,
+                0.0F,
+                100U,
+                &timestamp_us);
 
-run_samples(&monitor,
-            &config,
-            0.0F,
-            0.0F,
-            0.0F,
-            100U,
-            &timestamp_us);
+    assert(monitor.hump_state == IMU_HUMP_IDLE);
+    assert(monitor.completed_hump_count == 0U);
+    assert(monitor.current_hump_height_m == 0.0F);
 
-assert(monitor.hump_state == IMU_HUMP_IDLE);
-assert(monitor.completed_hump_count == 0U);
-assert(monitor.current_hump_height_m == 0.0F);
-
-/*
- * Proper completed hump:
- * level -> climb -> descend -> level.
- */
-run_samples(&monitor,
-            &config,
-            8.0F,
-            1.0F,
-            0.0F,
-            30U,
-            &timestamp_us);
-
-assert(monitor.hump_state == IMU_HUMP_CLIMBING);
-
-
+    /*
+     * Proper completed hump:
+     * level -> climb -> descend -> level.
+     */
     run_samples(&monitor, &config, 8.0F, 1.0F, 0.0F, 30U, &timestamp_us);
     assert(monitor.hump_state == IMU_HUMP_CLIMBING);
 
@@ -147,6 +134,36 @@ assert(monitor.hump_state == IMU_HUMP_CLIMBING);
     assert(imu_monitor_update(&monitor, &config, &sample));
     assert(monitor.collision_detected);
     assert(monitor.motion_event == IMU_EVENT_SUDDEN_IMPACT);
+
+    /*
+     * Normal readings for 290 ms.
+     * The 300 ms collision latch must still be active.
+     */
+    run_samples(&monitor,
+                &config,
+                0.0F,
+                0.0F,
+                40.0F,
+                29U,
+                &timestamp_us);
+
+    assert(monitor.collision_detected);
+    assert(monitor.motion_event == IMU_EVENT_SUDDEN_IMPACT);
+
+    /*
+     * After one more 10 ms sample, 300 ms has elapsed.
+     * The collision latch must clear.
+     */
+    run_samples(&monitor,
+                &config,
+                0.0F,
+                0.0F,
+                40.0F,
+                1U,
+                &timestamp_us);
+
+    assert(!monitor.collision_detected);
+    assert(monitor.motion_event != IMU_EVENT_SUDDEN_IMPACT);
 
     printf("All imu_monitor tests passed.\n");
     return 0;
