@@ -311,6 +311,7 @@ TINYUSB_OBJS := $(addprefix ./mtkernel_3/tinyusb/,$(TINYUSB_SRCS:.c=.o))
 
 USB_INCLUDES := -I"$(USBDIR)" \
                 -I"$(TINYUSB_PATH)/src" \
+-I"$(PICO_SDK_PATH)/src/common/pico_util/include" \
                 -I"$(PICO_SDK_PATH)/src/common/pico_base_headers/include" \
                 -I"$(PICO_SDK_PATH)/src/common/pico_binary_info/include" \
                 -I"$(PICO_SDK_PATH)/src/rp2040/pico_platform/include" \
