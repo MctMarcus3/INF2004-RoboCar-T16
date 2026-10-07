@@ -12,6 +12,7 @@
 #include "buddy4_utk.h"
 #include "demo_tasks.h"
 #include "usb_console_compat.h"
+#include "PID.h"
 
 #define SAMPLE_PERIOD_MS       (10U)
 #define PRINT_PERIOD_SAMPLES   (10U)
@@ -179,12 +180,94 @@ LOCAL T_CTSK buddy4_task_config = {
 #endif
 };
 
+LOCAL PID_Controller left_pid;
+LOCAL PID_Controller right_pid;
+
 // LOCAL T_CTSK blink_task_config = {
 //     .itskpri = 10,
 //     .stksz = TASK_STACK_SIZE,
 //     .task = blink_task,
 //     .tskatr = TA_HLNG | TA_RNG3,
 // };
+
+LOCAL void motor_pid_task(INT stacd, void *exinf)
+{
+    float target_left;
+    float target_right;
+
+    float actual_left;
+    float actual_right;
+
+    float left_output;
+    float right_output;
+
+    const float dt = 0.01f;   /* 10 ms = 100 Hz */
+
+    (void)stacd;
+    (void)exinf;
+
+    pid_init(
+        &left_pid,
+        1.0f,
+        0.0f,
+        0.0f,
+        0.0f,
+        100.0f
+    );
+
+    pid_init(
+        &right_pid,
+        1.0f,
+        0.0f,
+        0.0f,
+        0.0f,
+        100.0f
+    );
+
+    target_left  = 50.0f;
+    target_right = 50.0f;
+
+    while (1) {
+
+        /*
+         * Get speed measured from encoders
+         */
+        actual_left =
+            encoder_get_left_speed();
+
+        actual_right =
+            encoder_get_right_speed();
+
+        /*
+         * PID
+         */
+        left_output =
+            pid_update(
+                &left_pid,
+                target_left,
+                actual_left,
+                dt
+            );
+        
+        right_output = 
+            pid_update(
+                &right_pid,
+                target_right,
+                actual_right,
+                dt
+            )
+        /*
+         * Apply PWM
+         */
+        motor_set_left_pwm(left_output);
+        motor_set_right_pwm(right_output);
+
+        /*
+         * 10 ms control loop
+         */
+        tk_dly_tsk(10);
+    }
+}
 
 LOCAL BOOL start_task(const UB *name, T_CTSK *config)
 {

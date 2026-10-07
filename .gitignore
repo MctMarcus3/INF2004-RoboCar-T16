@@ -7,6 +7,7 @@ Release
 *.map
 *.o
 *.d
+build
 build_make/tools/elf2uf2
 tools/elf2uf2/elf2uf2
 build_make/.build_profile
