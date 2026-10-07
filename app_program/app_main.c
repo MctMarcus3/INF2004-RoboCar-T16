@@ -8,15 +8,14 @@
 #include "robot_actions.h"
 #include "mqtt_client.h"
 #include "wifi_credentials.h"
+#include "PID.h"
 
 #define RP_TIMER_RAWL 0x40054028
 
 #define SWAP_LINE_SENSORS   0  
 
 /* --- PD Controller Parameters --- */
-#define BASE_SPEED          32      /* Base cruising speed (PWM 0-100) */
-#define KP_GAIN             14      /* Proportional gain               */
-#define KD_GAIN             10      /* Derivative (damping) gain       */
+#define BASE_SPEED          20      /* Base cruising speed (PWM 0-100) */
 #define MAX_SPEED           55      /* Maximum motor clamp             */
 #define MIN_SPEED          -20      /* Minimum motor clamp             */
 
@@ -115,6 +114,11 @@ static inline BOOL network_ready(void) {
     return (wifi_is_connected() && mqtt_get_status() == MQTT_ST_CONNECTED);
 }
 
+// /* MQTT is disabled: keep the existing motion gates without a network check. */
+// static inline BOOL network_ready(void) {
+//     return TRUE;
+// }
+
 static inline INT clamp_speed(INT val) {
     if (val > MAX_SPEED) return MAX_SPEED;
     if (val < MIN_SPEED) return MIN_SPEED;
@@ -123,6 +127,30 @@ static inline INT clamp_speed(INT val) {
 
 /* TASK 1: Line Following, Barcode Polling & Motion */
 void robocar_task(INT stacd, void *exinf) {
+    PID_Controller steering_pid;
+    BOOL pid_ready = FALSE;
+    UW previous_sample_us = 0;
+
+    BOOL line_lost = FALSE;
+
+    const UW lost_timeout_us = 750000;
+    const UW max_pid_gap_us = 100000;
+
+    float steer_limit = (float)(MAX_SPEED - BASE_SPEED);
+    float lower_margin = (float)(BASE_SPEED - MIN_SPEED);
+
+    if (lower_margin < steer_limit) {
+        steer_limit = lower_margin;
+    }
+    if (steer_limit < 0.0f) {
+        steer_limit = 0.0f;
+    }
+
+    (void)stacd;
+    (void)exinf;
+
+
+    pid_init(&steering_pid, 8.0f, 0.0f, 0.0f, -steer_limit, steer_limit);
     motor_init();
     line_sensor_init();
     barcode_init();
@@ -149,6 +177,10 @@ void robocar_task(INT stacd, void *exinf) {
         /* Safety interlock: if network drops while driving, halt immediately */
         if (!network_ready()) {
             motor_stop();
+            pid_reset(&steering_pid);
+            pid_ready = FALSE;
+            line_lost = FALSE;
+            last_error = 0;
             tk_dly_tsk(50);
             continue;
         }
@@ -156,6 +188,10 @@ void robocar_task(INT stacd, void *exinf) {
         /* If disarmed via CMD:STOP, stay parked until next CMD:START */
         if (!is_running && !manual_override) {
             motor_stop();
+            pid_reset(&steering_pid);
+            pid_ready = FALSE;
+            line_lost = FALSE;
+            last_error = 0;
             tk_dly_tsk(20);
             continue;
         }
@@ -174,6 +210,13 @@ void robocar_task(INT stacd, void *exinf) {
                 current_action = mapped;
                 action_start_time = now;
             }
+        }
+
+        if (current_action != ACT_LINE_FOLLOW) {
+            pid_reset(&steering_pid);
+            pid_ready = FALSE;
+            line_lost = FALSE;
+            last_error = 0;
         }
 
         switch (current_action) {
@@ -253,17 +296,43 @@ void robocar_task(INT stacd, void *exinf) {
                         error = (last_error >= 0) ? 2 : -2;
                     }
 
-                    /* PD correction calculation */
-                    INT p_term = KP_GAIN * error;
-                    INT d_term = KD_GAIN * (error - last_error);
-                    INT steer  = p_term + d_term;
+                    // /* PD correction calculation */
+                    // INT p_term = KP_GAIN * error;
+                    // INT d_term = KD_GAIN * (error - last_error);
+                    // INT steer  = p_term + d_term;
 
+                    // last_error = error;
+
+                    // /* Differential wheel speeds */
+                    // INT left_target  = BASE_SPEED - steer;
+                    // INT right_target = BASE_SPEED + steer;
+                    UW sample_us = in_w(RP_TIMER_RAWL);
+                    UW elapsed_us = (UW)(sample_us - previous_sample_us);
+
+                    float dt = 0.015f;
+
+                    if (!pid_ready || elapsed_us == 0 || elapsed_us > max_pid_gap_us){
+                        pid_reset(&steering_pid);
+                        steering_pid.p_error = (float)error;
+                        pid_ready = TRUE;
+                    } else {
+                        dt = (float)elapsed_us * 0.000001f;
+                    }
+                    previous_sample_us = sample_us;
+
+                    float saved_integral = steering_pid.integral;
+
+                    float correction = pid_update(&steering_pid, 0.0f, -(float)error, dt);
+                    
+                    if (steering_pid.ki == 0.0f ||
+                    (correction >= steering_pid.output_max && error > 0) ||
+                    (correction <= steering_pid.output_min && error < 0)) {
+                        steering_pid.integral = saved_integral;
+                    }
+                    INT steer = (INT)correction;
                     last_error = error;
-
-                    /* Differential wheel speeds */
                     INT left_target  = BASE_SPEED - steer;
                     INT right_target = BASE_SPEED + steer;
-
                     motor_set_speed(clamp_speed(left_target), clamp_speed(right_target));
                 }
                 break;
@@ -301,6 +370,7 @@ void display_task(INT stacd, void *exinf) {
 
         /* Line 1: Wi-Fi Link & DHCP IP */
         st7567_cursor(1, 0);
+// #if 0 /* Network display disabled with MQTT. */
         if (wifi_is_connected()) {
             wifi_get_ip_str(ip_buf);
             tm_sprintf((UB*)buf, (UB*)"WIFI: %s", ip_buf);
@@ -308,9 +378,12 @@ void display_task(INT stacd, void *exinf) {
             tm_sprintf((UB*)buf, (UB*)"WIFI: CONNECTING...");
         }
         st7567_print(buf);
+// #endif
+        // st7567_print("WIFI: DISABLED");
 
         /* Line 2: MQTT Broker Connection Status */
         st7567_cursor(2, 0);
+// #if 0 /* MQTT display disabled. */
         MqttStatus mst = mqtt_get_status();
         if (mst == MQTT_ST_CONNECTED) {
             st7567_print("MQTT: CONNECTED");
@@ -319,6 +392,8 @@ void display_task(INT stacd, void *exinf) {
         } else {
             st7567_print("MQTT: OFFLINE");
         }
+// #endif
+        // st7567_print("MQTT: DISABLED");
 
         /* Line 3: Barcode Reading & IR Sensors */
         st7567_cursor(3, 0);
@@ -331,6 +406,7 @@ void display_task(INT stacd, void *exinf) {
 }
 
 /* TASK 3: MQTT Telemetry & Auto-Recovery */
+// #if 0 /* MQTT task disabled; retain the code for later use. */
 void telemetry_mqtt_task(INT stacd, void *exinf) {
     tk_dly_tsk(2000);
 
@@ -353,6 +429,7 @@ void telemetry_mqtt_task(INT stacd, void *exinf) {
         tk_dly_tsk(500);
     }
 }
+// #endif
 
 EXPORT INT usermain(void) {
     T_CTSK c_robocar = { .tskatr = TA_HLNG | TA_RNG3, .task = robocar_task, .itskpri = 9, .stksz = 1024 };

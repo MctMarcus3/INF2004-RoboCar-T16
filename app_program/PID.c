@@ -6,7 +6,7 @@ void pid_init(
     float ki,
     float kd,
     float output_min,
-    float outpu_max
+    float output_max
 )
 {
     pid->kp = kp;
@@ -20,7 +20,7 @@ void pid_init(
     pid->output_max = output_max;
 }
 
-void pid_update(
+float pid_update(
     PID_Controller *pid,
     float target,
     float actual,
@@ -40,7 +40,7 @@ void pid_update(
     derivative = (error - pid->p_error)/dt;
 
     //PID eqn
-    ouput =
+    output =
         pid->kp * error +
         pid->ki * pid->integral + 
         pid->kd * derivative;
@@ -50,7 +50,7 @@ void pid_update(
 
     if (output < pid->output_min) output = pid->output_min;
 
-    pid->previous_error = error;
+    pid->p_error = error;
     
     return output;
 }

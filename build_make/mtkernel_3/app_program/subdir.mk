@@ -2,7 +2,9 @@
 # micro T-Kernel 3.0 BSP  makefile
 ################################################################################
 
+# MQTT disabled: omit the client and its lwIP link dependencies.
 TEMP_SRCS = $(wildcard ../app_program/*.c)
+# TEMP_SRCS = $(filter-out ../app_program/mqtt_client.c,$(wildcard ../app_program/*.c))
 TEMP_OBJS = $(TEMP_SRCS:.c=.o)
 TEMP_DEPS = $(TEMP_SRCS:.c=.d)
 

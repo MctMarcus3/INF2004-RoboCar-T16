@@ -23,7 +23,7 @@ void pid_init(
     float outpu_max
 );
 
-void pid_update(
+float pid_update(
     PID_Controller *pid,
     float target,
     float actual,
