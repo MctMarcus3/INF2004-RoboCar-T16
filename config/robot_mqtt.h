@@ -1,18 +1,24 @@
-#ifndef ROBOT_MQTT_H_
-#define ROBOT_MQTT_H_
+#ifndef CONFIG_ROBOT_MQTT_H_
+#define CONFIG_ROBOT_MQTT_H_
 
-#ifdef __cplusplus
-extern "C" {
+/* Source MQTT_BROKER_IP and Wi-Fi credentials */
+#include "wifi_credentials.h"
+
+#ifndef MQTT_BROKER_PORT
+#define MQTT_BROKER_PORT 1883
 #endif
 
-void robot_mqtt_init(const char *broker_ip, unsigned short broker_port, const char *client_id);
-int  robot_mqtt_is_connected(void);
-int  robot_mqtt_publish(const char *topic, const char *payload);
-int  robot_mqtt_get_cmd(char *out_buf, int max_len);
-void robot_mqtt_poll(void);
-
-#ifdef __cplusplus
-}
+#ifndef MQTT_CLIENT_ID
+#define MQTT_CLIENT_ID "robocar_01"
 #endif
 
-#endif /* ROBOT_MQTT_H_ */
+/* Dashboard topics */
+#ifndef MQTT_TOPIC_TELEMETRY
+#define MQTT_TOPIC_TELEMETRY "robocar/telemetry"
+#endif
+
+#ifndef MQTT_TOPIC_CMD
+#define MQTT_TOPIC_CMD "robocar/cmd"
+#endif
+
+#endif /* CONFIG_ROBOT_MQTT_H_ */

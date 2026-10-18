@@ -1,47 +1,46 @@
 #include "servo.h"
+#include <tk/tkernel.h>
 
-/* RP2040 RESETS block */
-#define RESETS_BASE 0x4000c000
-#define RESETS_CLR                                                             \
-  (*(volatile UW *)(RESETS_BASE + 0x3000)) /* Atomic bit-clear alias */
-#define RESETS_DONE (*(volatile UW *)(RESETS_BASE + 0x0008))
-#define RESET_PWM_BIT (1 << 14)
-
-/* PWM Slice 6 Registers */
+#define RESETS_BASE 0x4000C000
 #define PWM_BASE 0x40050000
-#define PWM_CH6_CSR (*(volatile UW *)(PWM_BASE + 0x78))
-#define PWM_CH6_DIV (*(volatile UW *)(PWM_BASE + 0x7C))
-#define PWM_CH6_CTR (*(volatile UW *)(PWM_BASE + 0x80))
-#define PWM_CH6_CC (*(volatile UW *)(PWM_BASE + 0x84))
-#define PWM_CH6_TOP (*(volatile UW *)(PWM_BASE + 0x88))
+#define PWM_CH_CSR(ch) (*(volatile UW *)(PWM_BASE + ((ch) * 0x14) + 0x00))
+#define PWM_CH_DIV(ch) (*(volatile UW *)(PWM_BASE + ((ch) * 0x14) + 0x04))
+#define PWM_CH_CTR(ch) (*(volatile UW *)(PWM_BASE + ((ch) * 0x14) + 0x08))
+#define PWM_CH_CC(ch) (*(volatile UW *)(PWM_BASE + ((ch) * 0x14) + 0x0C))
+#define PWM_CH_TOP(ch) (*(volatile UW *)(PWM_BASE + ((ch) * 0x14) + 0x10))
 
-/* GPIO Registers */
-#define GPIO_BASE 0x40014000
-#define GPIO12_CTRL (*(volatile UW *)(GPIO_BASE + 0x64))
+#define IO_BANK0_BASE 0x40014000
+#define GPIO_CTRL(x) (*(volatile UW *)(IO_BANK0_BASE + 0x04 + ((x) * 8)))
 
 void servo_init(void) {
-  /* 1. Take PWM subsystem out of hardware reset */
-  RESETS_CLR = RESET_PWM_BIT;
-  while (!(RESETS_DONE & RESET_PWM_BIT)) {
-    __asm volatile("nop");
-  }
+  /* Release PWM block from RP2040 reset */
+  *(volatile UW *)(RESETS_BASE + 0x0) &= ~(1 << 14);
+  while ((*(volatile UW *)(RESETS_BASE + 0x8) & (1 << 14)) == 0)
+    ;
 
-  /* 2. Assign GP12 to PWM (Function 4) */
-  GPIO12_CTRL = 4;
+  /* Map GP12 to PWM Slice 6, Channel A */
+  GPIO_CTRL(SERVO_PIN) = 4; /* Function 4 = PWM */
 
-  /* 3. Configure 50Hz PWM: 125MHz / 125 = 1MHz, period = 20,000us */
-  PWM_CH6_DIV = (125 << 4);
-  PWM_CH6_TOP = 19999;
-  PWM_CH6_CC = 1500; /* 1.5ms Center pulse */
-  PWM_CH6_CSR = 1;   /* Enable PWM slice */
+  /* Clock = 125 MHz. 125 MHz / 125 = 1 MHz (1 tick = 1 µs) */
+  PWM_CH_DIV(6) = (125 << 4);
+  PWM_CH_TOP(6) = 20000 - 1;      /* 20 ms period (50 Hz) */
+  PWM_CH_CC(6) = (1500 & 0xFFFF); /* Center position: 1.5 ms */
+  PWM_CH_CSR(6) = 1;              /* Enable PWM Slice 6 */
+}
+
+void servo_set_pulse_us(INT pulse_us) {
+  if (pulse_us < 500)
+    pulse_us = 500;
+  if (pulse_us > 2500)
+    pulse_us = 2500;
+  PWM_CH_CC(6) = (pulse_us & 0xFFFF);
 }
 
 void servo_set_angle(INT angle_deg) {
-  if (angle_deg < -60)
-    angle_deg = -60;
-  if (angle_deg > 60)
-    angle_deg = 60;
-
-  UW pulse_us = 1500 + ((angle_deg * 500) / 60);
-  PWM_CH6_CC = pulse_us;
+  if (angle_deg < 0)
+    angle_deg = 0;
+  if (angle_deg > 180)
+    angle_deg = 180;
+  INT pulse = 1000 + (angle_deg * 1000 / 180);
+  servo_set_pulse_us(pulse);
 }

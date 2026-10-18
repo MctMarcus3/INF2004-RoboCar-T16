@@ -1,54 +1,61 @@
-/* drivers/ultrasonic.c */
 #include "ultrasonic.h"
+#include <tk/tkernel.h>
 
-#define SIO_BASE 0xd0000000
-#define GPIO_IN (*(volatile UW *)(SIO_BASE + 0x004))
-#define GPIO_OUT_SET (*(volatile UW *)(SIO_BASE + 0x014))
-#define GPIO_OUT_CLR (*(volatile UW *)(SIO_BASE + 0x018))
-#define GPIO_OE_SET (*(volatile UW *)(SIO_BASE + 0x024))
-#define GPIO_BASE 0x40014000
-#define GPIO6_CTRL (*(volatile UW *)(GPIO_BASE + 0x34))
-#define GPIO13_CTRL (*(volatile UW *)(GPIO_BASE + 0x6C))
-#define TIMER_RAWL (*(volatile UW *)0x40054028)
+#define SIO_BASE 0xD0000000
+#define SIO_GPIO_IN (*(volatile UW *)(SIO_BASE + 0x04))
+#define SIO_GPIO_OUT_SET (*(volatile UW *)(SIO_BASE + 0x14))
+#define SIO_GPIO_OUT_CLR (*(volatile UW *)(SIO_BASE + 0x18))
+#define SIO_GPIO_OE_SET (*(volatile UW *)(SIO_BASE + 0x24))
+#define SIO_GPIO_OE_CLR (*(volatile UW *)(SIO_BASE + 0x28))
 
-#define TRIG_PIN 13
-#define ECHO_PIN 6
+#define US_PADS_BANK0_BASE 0x4001C000
+#define US_PAD_GPIO(x) (*(volatile UW *)(US_PADS_BANK0_BASE + 0x04 + ((x) * 4)))
+
+#define US_IO_BANK0_BASE 0x40014000
+#define US_GPIO_CTRL(x) (*(volatile UW *)(US_IO_BANK0_BASE + 0x04 + ((x) * 8)))
+
+#define RP_TIMER_RAWL 0x40054028
+
+static inline UW get_timer_us(void) { return in_w(RP_TIMER_RAWL); }
 
 void ultrasonic_init(void) {
-  GPIO13_CTRL = 5; /* SIO */
-  GPIO6_CTRL = 5;  /* SIO */
-  GPIO_OE_SET = (1 << TRIG_PIN);
-  GPIO_OUT_CLR = (1 << TRIG_PIN);
+  /* TRIG: GPIO Mode 5 (SIO), output */
+  US_GPIO_CTRL(ULTRASONIC_TRIG_PIN) = 5;
+  US_PAD_GPIO(ULTRASONIC_TRIG_PIN) = 0x00;
+  SIO_GPIO_OE_SET = (1 << ULTRASONIC_TRIG_PIN);
+  SIO_GPIO_OUT_CLR = (1 << ULTRASONIC_TRIG_PIN);
+
+  /* ECHO: GPIO Mode 5 (SIO), input */
+  US_GPIO_CTRL(ULTRASONIC_ECHO_PIN) = 5;
+  US_PAD_GPIO(ULTRASONIC_ECHO_PIN) = 0x40; /* Input enabled */
+  SIO_GPIO_OE_CLR = (1 << ULTRASONIC_ECHO_PIN);
 }
 
-static inline void delay_us(UW us) {
-  UW start = TIMER_RAWL;
-  while ((TIMER_RAWL - start) < us)
+INT ultrasonic_read_cm(void) {
+  /* 10 µs Trigger Pulse */
+  SIO_GPIO_OUT_SET = (1 << ULTRASONIC_TRIG_PIN);
+  UW t0 = get_timer_us();
+  while ((get_timer_us() - t0) < 12)
     ;
-}
+  SIO_GPIO_OUT_CLR = (1 << ULTRASONIC_TRIG_PIN);
 
-INT ultrasonic_ping_cm(void) {
-  /* Send 10 µs trigger pulse */
-  GPIO_OUT_SET = (1 << TRIG_PIN);
-  delay_us(10);
-  GPIO_OUT_CLR = (1 << TRIG_PIN);
-
-  /* Wait for Echo to go HIGH (max 10 ms timeout) */
-  UW start_wait = TIMER_RAWL;
-  while (!(GPIO_IN & (1 << ECHO_PIN))) {
-    if ((TIMER_RAWL - start_wait) > 10000)
-      return -1; /* Disconnected */
+  /* Wait for ECHO line to go HIGH (timeout 25 ms) */
+  UW t_start = get_timer_us();
+  while (!(SIO_GPIO_IN & (1 << ULTRASONIC_ECHO_PIN))) {
+    if ((get_timer_us() - t_start) > 25000)
+      return -1;
   }
 
-  /* Measure HIGH duration */
-  UW echo_start = TIMER_RAWL;
-  while (GPIO_IN & (1 << ECHO_PIN)) {
-    if ((TIMER_RAWL - echo_start) > 25000)
-      return -1; /* Out of range */
+  /* Measure HIGH pulse duration (timeout 30 ms) */
+  UW echo_start = get_timer_us();
+  while (SIO_GPIO_IN & (1 << ULTRASONIC_ECHO_PIN)) {
+    if ((get_timer_us() - echo_start) > 30000)
+      return -1;
   }
-  UW duration = TIMER_RAWL - echo_start;
+  UW echo_end = get_timer_us();
 
-  /* Speed of sound calculation (duration_us / 58 = cm) */
-  INT cm = (INT)(duration / 58);
-  return (cm > 0 && cm < 400) ? cm : -1;
+  UW pulse_us = echo_end - echo_start;
+  INT dist_cm = (INT)(pulse_us / 58);
+
+  return (dist_cm > 400 || dist_cm <= 0) ? -1 : dist_cm;
 }
