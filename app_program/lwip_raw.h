@@ -1,7 +1,7 @@
 #ifndef LWIP_RAW_H_
 #define LWIP_RAW_H_
 
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 
 typedef signed char    err_t;
 typedef unsigned short u16_t;

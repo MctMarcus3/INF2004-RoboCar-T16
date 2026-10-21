@@ -1,7 +1,7 @@
 #ifndef MOTOR_H_
 #define MOTOR_H_
 
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 
 void motor_init(void);
 /* Speed range: -100 (Full Reverse) to +100 (Full Forward). 0 = Active Brake */

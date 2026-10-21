@@ -1,4 +1,4 @@
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 #include "line_sensor.h"
 
 #define RP_IO_BANK0_BASE    0x40014000

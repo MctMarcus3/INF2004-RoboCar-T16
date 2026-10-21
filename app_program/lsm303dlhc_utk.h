@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 
 #define LSM303DLHC_ACCEL_ADDRESS (0x19U)
 #define LSM303DLHC_MAG_ADDRESS   (0x1EU)

@@ -1,6 +1,6 @@
 #ifndef BUDDY4_RUNTIME_H
 #define BUDDY4_RUNTIME_H
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 #include "robot_shared.h"
 #ifndef BUDDY4_TASK_PRIORITY
 #define BUDDY4_TASK_PRIORITY 8 /* retain existing local priority; measure deadlines */

@@ -1,4 +1,4 @@
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 #include "motor.h"
 
 #define RP_RESETS_BASE        0x4000C000

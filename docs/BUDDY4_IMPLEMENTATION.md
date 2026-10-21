@@ -1,3 +1,5 @@
+> Marcus merge update: read MERGE_README.md first for current task layout, GPIO conflict handling and validation limits.
+
 # Buddy 4 implementation and validation record
 
 ## Implemented in this change set

@@ -1,7 +1,7 @@
 #ifndef ROBOT_ACTIONS_H_
 #define ROBOT_ACTIONS_H_
 
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 
 typedef enum {
     ACT_LINE_FOLLOW = 0,

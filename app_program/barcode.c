@@ -1,4 +1,4 @@
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 #include "barcode.h"
 
 #define RP_IO_BANK0_GPIO7_CTRL  (0x40014000 + (8 * 7) + 4)

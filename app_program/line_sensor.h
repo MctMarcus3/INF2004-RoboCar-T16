@@ -1,7 +1,7 @@
 #ifndef LINE_SENSOR_H_
 #define LINE_SENSOR_H_
 
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 
 #define LINE_PIN_LEFT   2
 #define LINE_PIN_RIGHT  16

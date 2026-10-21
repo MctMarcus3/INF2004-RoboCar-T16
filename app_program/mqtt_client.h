@@ -1,7 +1,7 @@
 #ifndef MQTT_CLIENT_H_
 #define MQTT_CLIENT_H_
 
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 
 typedef void (*mqtt_msg_cb_t)(const char *topic, const char *payload);
 

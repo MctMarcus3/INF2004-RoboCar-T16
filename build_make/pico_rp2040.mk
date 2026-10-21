@@ -325,6 +325,8 @@ USB_INCLUDES := -I"$(USBDIR)" \
                 -I"$(PICO_SDK_PATH)/src/rp2_common/hardware_sync/include" \
                 -I"$(PICO_SDK_PATH)/src/rp2_common/hardware_sync_spin_lock/include" \
                 -I"$(PICO_SDK_PATH)/src/rp2_common/hardware_timer/include" \
+                 -I"$(PICO_SDK_PATH)/src/common/pico_util/include" \
+                 -I"$(PICO_SDK_PATH)/src/common/pico_base/include" \
                 -I"$(PICO_SDK_PATH)/src/rp2040/hardware_regs/include" \
                 -I"$(PICO_SDK_PATH)/src/rp2040/hardware_structs/include"
 
@@ -441,7 +443,9 @@ WIFI_INCLUDES := -I"$(WIFIDIR)" \
                  -I"$(PICO_SDK_PATH)/src/rp2_common/hardware_sync_spin_lock/include" \
                  -I"$(PICO_SDK_PATH)/src/rp2_common/hardware_clocks/include" \
                  -I"$(PICO_SDK_PATH)/src/rp2_common/hardware_resets/include" \
-                 -I"$(PICO_SDK_PATH)/src/rp2_common/hardware_timer/include"
+                 -I"$(PICO_SDK_PATH)/src/rp2_common/hardware_timer/include" \
+                 -I"$(PICO_SDK_PATH)/src/common/pico_util/include" \
+                 -I"$(PICO_SDK_PATH)/src/common/pico_base/include"
 
 ifeq ($(WIFI_NETIF),1)
 WIFI_INCLUDES += -I"$(LWIP_PORT_DIR)/include" \

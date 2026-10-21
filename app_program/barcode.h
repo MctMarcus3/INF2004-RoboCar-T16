@@ -1,7 +1,7 @@
 #ifndef BARCODE_H_
 #define BARCODE_H_
 
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 
 #define BARCODE_PIN 7
 

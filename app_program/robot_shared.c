@@ -1,5 +1,5 @@
 #include "robot_shared.h"
-#include <tk/tkernel.h>
+#include "buddy4_kernel.h"
 #include <string.h>
 static ID state_mutex;
 static buddy4_snapshot_t latest;

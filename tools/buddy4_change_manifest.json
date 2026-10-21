@@ -15,7 +15,7 @@
   {
     "path": "app_program/app_main.c",
     "before_sha256": "8030ed1157e1a59c7be43f1002c604c7521226bf50a2a0481ef0b4346a7da29b",
-    "after_sha256": "35e66c15e495cad6c225f3ce296a2d6b441dca920efb4672a3e08953cf2cbb0e",
+    "after_sha256": "504f4b81bba55410901b4a344b4d7eac133fadb21bbfa187197d130dea7c2e22",
     "accepted_before_sha256": [
       "86e811adc65d88858659417b7caa723ac7685101489493b61e598c7f079ca28a"
     ]
@@ -48,7 +48,7 @@
   {
     "path": "app_program/buddy4_runtime.h",
     "before_sha256": null,
-    "after_sha256": "4b1d4a81ce33b171abde0e56a2f62eea6b368392a9ec596b3354c040273e6fc9"
+    "after_sha256": "c0b28bc0df376297a10efd567c12128ac9b9d83671f68166d133327110530275"
   },
   {
     "path": "app_program/buddy4_utk.c",
@@ -78,12 +78,12 @@
   {
     "path": "app_program/lsm303dlhc_utk.h",
     "before_sha256": "b835563a692deb9bd28ccf03abf7fc56c28c418c15728e8b3883e63889cf0166",
-    "after_sha256": "2e1c9fa604846fe215d8bf9d63455a8b6b61555fcbf9897ef3459ddb54d94bcb"
+    "after_sha256": "2191fc4246725dc53e9764af4e664f51b26b97a9825c1cc62e51b29ac11d4d2d"
   },
   {
     "path": "app_program/mqtt_client.c",
     "before_sha256": "682124f5704b36e4801506bc2d7ad806d3e829666e527787faa4ac683df20985",
-    "after_sha256": "2765d83363725e36e19ec319b7277a0761049496584e8f44ec0ee5723197d5ae"
+    "after_sha256": "139058326915fbcd724e8c0765f7092bf9981470d22f7eee22eee135e6cdf305"
   },
   {
     "path": "app_program/mqtt_client.h",
@@ -103,7 +103,7 @@
   {
     "path": "app_program/robot_shared.c",
     "before_sha256": null,
-    "after_sha256": "c481e311872f06697914307d03631fc74c27fff02656c460bddfd41bf91accab"
+    "after_sha256": "92f5e3154c729c78d8ec093a4887ec6b17e9789893bdfc171bb4060216839471"
   },
   {
     "path": "app_program/robot_shared.h",
@@ -214,5 +214,10 @@
     "path": "tools/test_buddy4.sh",
     "before_sha256": null,
     "after_sha256": "2b6d6e3a3e58298107d7e1d6b29dd5c9516958bb45e3d587420ab706b9e054a4"
+  },
+  {
+    "path": "app_program/buddy4_kernel.h",
+    "before_sha256": null,
+    "after_sha256": "bc207ce94370e11f2d2a4691f9cc7f07368bbb3eda68dbe172e59dde408cef81"
   }
 ]

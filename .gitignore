@@ -36,3 +36,5 @@ tests/buddy4_layout_report
 config/mqtt_broker.h
 .venv/
 *.log
+
+tests/test_robot_state

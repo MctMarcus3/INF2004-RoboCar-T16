@@ -137,6 +137,15 @@ void buddy4_task(INT stacd, void *exinf)
         /* No console or networking in the acquisition task. */
     }
 }
+static void imu_print_decimal(const char *label, int value, unsigned scale,
+                              unsigned decimals)
+{
+    unsigned mag = (unsigned)(value < 0 ? -value : value);
+    tm_printf((UB *)"%s=%s%u.", label, value < 0 ? "-" : "", mag / scale);
+    if (decimals == 2U) tm_printf((UB *)"%02u", mag % scale);
+    else if (decimals == 3U) tm_printf((UB *)"%03u", mag % scale);
+    else tm_printf((UB *)"%u", mag % scale);
+}
 void buddy4_diagnostics_task(INT stacd, void *exinf)
 {
     (void)stacd; (void)exinf;
@@ -144,15 +153,36 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
         buddy4_snapshot_t s;
         uint8_t faults;
         if (robot_shared_read_imu(buddy4_time_us(), &s, &faults)) {
-            tm_printf((UB*)"IMU seq=%u flags=0x%02x fault=0x%02x pitch_cd=%d roll_cd=%d heading_cd=%u turn_ddps=%d acc_mg=%u state=%u event=%u impacts=%u humps=%u current_mm=%d last_mm=%d max_mm=%d exec_max_us=%u late_max_us=%u misses=%u errors=%u\n",
-                (unsigned)s.sequence, (unsigned)s.flags, (unsigned)faults,
-                (int)s.pitch_cd, (int)s.roll_cd, (unsigned)s.heading_cd,
-                (int)s.turn_ddps, (unsigned)s.acceleration_mg,
-                (unsigned)(s.state & 3U), (unsigned)((s.state >> 2U) & 7U),
-                (unsigned)s.impact_count, (unsigned)s.completed_humps,
-                (int)s.current_height_mm, (int)s.last_height_mm, (int)s.maximum_height_mm,
-                (unsigned)s.max_execution_us, (unsigned)s.max_release_lateness_us,
-                (unsigned)s.deadline_misses, (unsigned)s.read_errors);
+            bool valid = (s.flags & IMU_VALID) && !(s.flags & IMU_STALE);
+            tm_printf((UB *)"\n--- IMU sample %u ---\n", (unsigned)s.sequence);
+            if (valid) {
+                imu_print_decimal("pitch", s.pitch_cd, 100U, 2U);
+                tm_printf((UB *)" deg | ");
+                imu_print_decimal("roll", s.roll_cd, 100U, 2U);
+                tm_printf((UB *)" deg | ");
+                imu_print_decimal("heading", s.heading_cd, 100U, 2U);
+                tm_printf((UB *)" deg\n");
+                imu_print_decimal("turn", s.turn_ddps, 10U, 1U);
+                tm_printf((UB *)" deg/s | ");
+                imu_print_decimal("acc", s.acceleration_mg, 1000U, 3U);
+                tm_printf((UB *)" g\nstate=%s | event=%s\n",
+                    imu_hump_state_name((imu_hump_state_t)(s.state & 3U)),
+                    imu_motion_event_name((imu_motion_event_t)((s.state >> 2U) & 7U)));
+                tm_printf((UB *)"height [experimental]: current=%d mm | last=%d mm | max=%d mm\n",
+                    (int)s.current_height_mm, (int)s.last_height_mm, (int)s.maximum_height_mm);
+            } else tm_printf((UB *)"Readings unavailable: %s\n",
+                    (s.flags & IMU_STALE) ? "stale or no samples yet" : "invalid");
+            tm_printf((UB *)"sensor=%s | calibrated=%s | timing=%s\n",
+                (faults & FAULT_IMU_FAIL) ? "FAULT" : (valid ? "OK" : "WAITING"),
+                (s.flags & IMU_CALIBRATED) ? "yes" : "no",
+                (s.flags & IMU_OVERRUN) ? "OVERRUN" : "OK");
+            if (s.flags & IMU_INIT_ERROR) tm_printf((UB *)"Fault: sensor initialization failed\n");
+            if (s.flags & IMU_READ_ERROR) tm_printf((UB *)"Fault: sensor read failed\n");
+            if (s.flags & IMU_CAL_ERROR) tm_printf((UB *)"Fault: calibration failed; keep car level and still\n");
+            tm_printf((UB *)"totals: impacts=%u | completed humps=%u | read errors=%u\n",
+                (unsigned)s.impact_count, (unsigned)s.completed_humps, (unsigned)s.read_errors);
+            tm_printf((UB *)"timing: max execution=%u us | max lateness=%u us | missed releases=%u\n",
+                (unsigned)s.max_execution_us, (unsigned)s.max_release_lateness_us, (unsigned)s.deadline_misses);
         }
         (void)tk_dly_tsk(500);
     }

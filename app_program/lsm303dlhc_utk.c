@@ -1,6 +1,7 @@
 #include "lsm303dlhc_utk.h"
 
 #include <tk/device.h>
+#include <tm/tmonitor.h>
 
 #define CTRL_REG1_A             (0x20U)
 #define CTRL_REG4_A             (0x23U)
@@ -53,6 +54,10 @@ static bool write_register(lsm303dlhc_t *device,
                               (UW)address,
                               (UW)reg,
                               (UB)value);
+    if (result < E_OK) {
+        tm_printf((UB *)"[IMU I2C] write addr=0x%02x reg=0x%02x error=%d\n",
+                  (unsigned)address, (unsigned)reg, (int)result);
+    }
     return result >= E_OK;
 }
 
@@ -84,6 +89,11 @@ static bool read_registers(lsm303dlhc_t *device,
                          (SZ)sizeof(transaction),
                          &actual_size);
 
+    if (result < E_OK || actual_size != (SZ)sizeof(transaction)) {
+        tm_printf((UB *)"[IMU I2C] read addr=0x%02x reg=0x%02x error=%d size=%d expected=%d\n",
+                  (unsigned)address, (unsigned)first_reg, (int)result,
+                  (int)actual_size, (int)sizeof(transaction));
+    }
     return (result >= E_OK) &&
            (actual_size == (SZ)sizeof(transaction));
 }
@@ -110,6 +120,7 @@ bool lsm303dlhc_init(lsm303dlhc_t *device, const UB *i2c_device_name)
                                        TD_UPDATE | TD_EXCL);
     if (device->i2c_device_id < E_OK)
     {
+        tm_printf((UB *)"[IMU I2C] open iica error=%d\n", (int)device->i2c_device_id);
         return false;
     }
 
@@ -121,6 +132,10 @@ bool lsm303dlhc_init(lsm303dlhc_t *device, const UB *i2c_device_name)
     {
         return close_failed_initialization(device);
     }
+
+    tm_printf((UB *)"[IMU I2C] identity=%02x %02x %02x (expected 48 34 33)\n",
+              (unsigned)identification[0], (unsigned)identification[1],
+              (unsigned)identification[2]);
 
     if ((identification[0] != (uint8_t)'H') ||
         (identification[1] != (uint8_t)'4') ||
