@@ -255,3 +255,9 @@ bool lsm303dlhc_read(lsm303dlhc_t *device,
     sample->timestamp_us = monotonic_time_us();
     return true;
 }
+
+void lsm303dlhc_close(lsm303dlhc_t *device)
+{
+    if (device != NULL && device->initialized) (void)tk_cls_dev(device->i2c_device_id, 0U);
+    if (device != NULL) { device->initialized = false; device->i2c_device_id = 0; }
+}

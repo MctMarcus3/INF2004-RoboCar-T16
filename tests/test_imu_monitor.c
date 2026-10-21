@@ -165,6 +165,16 @@ int main(void)
     assert(!monitor.collision_detected);
     assert(monitor.motion_event != IMU_EVENT_SUDDEN_IMPACT);
 
+    /* Corrupt sensor data must not contaminate the filter/history. */
+    {
+        const float saved_pitch = monitor.pitch_deg;
+        const uint64_t saved_time = monitor.previous_timestamp_us;
+        sample = make_sample(0.0F, 0.0F, 0.0F, timestamp_us + 10000U);
+        sample.ax_mps2 = NAN;
+        assert(!imu_monitor_update(&monitor, &config, &sample));
+        assert(monitor.pitch_deg == saved_pitch);
+        assert(monitor.previous_timestamp_us == saved_time);
+    }
     printf("All imu_monitor tests passed.\n");
     return 0;
 }

@@ -23,10 +23,10 @@ typedef struct
     float last_hump_height_m;
     float maximum_hump_height_m;
     uint32_t completed_hump_count;
-    imu_hump_state_t hump_state;
-    imu_motion_event_t motion_event;
-    bool collision_detected;
-    bool hump_completed;
+    imu_hump_state_t hump_state : 2;
+    imu_motion_event_t motion_event : 3;
+    bool collision_detected : 1;
+    bool hump_completed : 1;
     uint64_t timestamp_us;
 } buddy4_report_t;
 
@@ -36,8 +36,8 @@ typedef struct
     imu_monitor_t monitor;
     imu_monitor_config_t config;
     buddy4_report_t report;
-    bool initialized;
-    bool calibrated;
+    bool initialized : 1;
+    bool calibrated : 1;
 } buddy4_t;
 
 bool buddy4_init(buddy4_t *buddy);
@@ -45,6 +45,8 @@ bool buddy4_calibrate_stationary(buddy4_t *buddy,
                                  uint32_t sample_count,
                                  uint32_t sample_period_ms);
 bool buddy4_update(buddy4_t *buddy);
+/* Owner-task only: pointer is mutable storage, not a shared snapshot.
+ * Other tasks must use robot_shared_read_imu(). */
 const buddy4_report_t *buddy4_get_report(const buddy4_t *buddy);
 
 #endif

@@ -1,4 +1,4 @@
-﻿Debug
+Debug
 Release
 
 # Build artifacts
@@ -25,3 +25,14 @@ __pycache__/
 # Local build outputs
 build/
 tests/test_imu_monitor
+
+# Buddy 4 integration outputs and local settings
+sdk/
+tests/test_buddy4_codec
+tests/test_robot_shared
+tests/test_buddy4_runtime
+tests/test_mqtt_publish
+tests/buddy4_layout_report
+config/mqtt_broker.h
+.venv/
+*.log

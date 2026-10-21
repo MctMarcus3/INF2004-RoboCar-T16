@@ -425,6 +425,10 @@ bool imu_monitor_update(imu_monitor_t *monitor,
         return false;
     }
 
+    if (!isfinite(sample->ax_mps2) || !isfinite(sample->ay_mps2) ||
+        !isfinite(sample->az_mps2) || !isfinite(sample->mx_gauss) ||
+        !isfinite(sample->my_gauss) || !isfinite(sample->mz_gauss)) return false;
+
     ax = sample->ax_mps2 - monitor->accel_bias_x_mps2;
     ay = sample->ay_mps2 - monitor->accel_bias_y_mps2;
     az = sample->az_mps2 - monitor->accel_bias_z_mps2;

@@ -2,6 +2,7 @@
 # micro T-Kernel 3.0 BSP  makefile
 ################################################################################
 
+# All application modules, including Buddy 4 integration and MQTT.
 TEMP_SRCS = $(wildcard ../app_program/*.c)
 TEMP_OBJS = $(TEMP_SRCS:.c=.o)
 TEMP_DEPS = $(TEMP_SRCS:.c=.d)

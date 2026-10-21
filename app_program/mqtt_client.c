@@ -2,6 +2,7 @@
 #include <tm/tmonitor.h>
 #include "lwip_raw.h"
 #include "mqtt_client.h"
+#include "mqtt_publish_packet.h"
 
 #define RP_TIMER_RAWL 0x40054028
 
@@ -218,20 +219,17 @@ ER mqtt_subscribe(const char *topic) {
     return E_OK;
 }
 
-ER mqtt_publish(const char *topic, const char *payload) {
+
+ER mqtt_publish_binary(const char *topic, const void *payload, UW length) {
+    UB packet[256];
+    size_t size;
     if (!mqtt_pcb || current_status != MQTT_ST_CONNECTED) return E_SYS;
-
-    UB pkt[256];
-    INT idx = 2;
-    write_mqtt_string(pkt, &idx, topic);
-    UW plen = str_length(payload);
-    mem_copy(&pkt[idx], payload, plen);
-    idx += plen;
-
-    pkt[0] = 0x30;
-    pkt[1] = idx - 2;
-
-    tcp_write(mqtt_pcb, pkt, idx, TCP_WRITE_FLAG_COPY);
-    tcp_output(mqtt_pcb);
-    return E_OK;
+    size = mqtt_build_publish(packet, sizeof(packet), topic, payload, length);
+    if (size == 0) return E_PAR;
+    if (tcp_write(mqtt_pcb, packet, (u16_t)size, TCP_WRITE_FLAG_COPY) != ERR_OK) return E_BUSY;
+    return tcp_output(mqtt_pcb) == ERR_OK ? E_OK : E_BUSY;
+}
+ER mqtt_publish(const char *topic, const char *payload) {
+    if (payload == NULL) return E_PAR;
+    return mqtt_publish_binary(topic, payload, str_length(payload));
 }

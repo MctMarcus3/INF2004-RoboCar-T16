@@ -27,6 +27,7 @@ typedef struct
 } lsm303dlhc_t;
 
 bool lsm303dlhc_init(lsm303dlhc_t *device, const UB *i2c_device_name);
+void lsm303dlhc_close(lsm303dlhc_t *device);
 bool lsm303dlhc_read(lsm303dlhc_t *device, lsm303dlhc_sample_t *sample);
 bool lsm303dlhc_read_accelerometer(lsm303dlhc_t *device,
                                    float *ax_mps2,

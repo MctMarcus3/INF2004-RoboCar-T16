@@ -80,11 +80,11 @@ typedef struct
     float forward_acceleration_mps2;
     float vertical_acceleration_mps2;
 
-    imu_hump_state_t hump_state;
-    imu_motion_event_t motion_event;
-    bool collision_detected;
-    bool hump_completed;
-    bool initialized;
+    imu_hump_state_t hump_state : 2;
+    imu_motion_event_t motion_event : 3;
+    bool collision_detected : 1;
+    bool hump_completed : 1;
+    bool initialized : 1;
 
     float vertical_velocity_mps;
     float current_hump_height_m;
@@ -100,8 +100,8 @@ typedef struct
 
     float hump_elapsed_s;
     float hump_level_wait_s;
-    bool hump_sequence_active;
-    bool hump_descent_seen;
+    bool hump_sequence_active : 1;
+    bool hump_descent_seen : 1;
 } imu_monitor_t;
 
 imu_monitor_config_t imu_monitor_default_config(void);

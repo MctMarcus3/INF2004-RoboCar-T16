@@ -1,0 +1,218 @@
+[
+  {
+    "path": ".gitignore",
+    "before_sha256": "57dbece0b9e4744d1b345acbe0dc6b11067866d6a0e7d0f1687c53f391e8b0e8",
+    "after_sha256": "0e2c791f5bbb0feed3d43b5a8779833a7e2d3ddc7f7e64f3b90c03212a45ca45",
+    "accepted_before_sha256": [
+      "a5c1badf44b61a48744a1edc2ee238284a4546c26a6777c18422f2aba48429ad"
+    ]
+  },
+  {
+    "path": "BUDDY4_START_HERE.md",
+    "before_sha256": null,
+    "after_sha256": "71ca1eefb2440c25a0224a75e774eff2fe4618761a969b09a73c14f5be2971c2"
+  },
+  {
+    "path": "app_program/app_main.c",
+    "before_sha256": "8030ed1157e1a59c7be43f1002c604c7521226bf50a2a0481ef0b4346a7da29b",
+    "after_sha256": "35e66c15e495cad6c225f3ce296a2d6b441dca920efb4672a3e08953cf2cbb0e",
+    "accepted_before_sha256": [
+      "86e811adc65d88858659417b7caa723ac7685101489493b61e598c7f079ca28a"
+    ]
+  },
+  {
+    "path": "app_program/buddy4_codec.c",
+    "before_sha256": null,
+    "after_sha256": "7c6392c2541976ba97aac7575eca7a23d3a0511c9f3fedbdee0fb7d62eeafdb9"
+  },
+  {
+    "path": "app_program/buddy4_codec.h",
+    "before_sha256": null,
+    "after_sha256": "3afbd7fc983a0e710e5a924f36de6c4c723ab0e6510077c9ce09c975fbb5f4d7"
+  },
+  {
+    "path": "app_program/buddy4_data.c",
+    "before_sha256": null,
+    "after_sha256": "e5da69c0175e3e1807187afdb3d8f49beadf9e4ef8adb66f3caa445418c37f7b"
+  },
+  {
+    "path": "app_program/buddy4_data.h",
+    "before_sha256": null,
+    "after_sha256": "47ce727d4b9377c967b1f063d62e158da64ad1e7c5720dedc2cbcd430a528f73"
+  },
+  {
+    "path": "app_program/buddy4_runtime.c",
+    "before_sha256": null,
+    "after_sha256": "d5e85f7b35d2ed6ac4fb8c169d478817452e6836ebe4bbce732aecad7754a1c4"
+  },
+  {
+    "path": "app_program/buddy4_runtime.h",
+    "before_sha256": null,
+    "after_sha256": "4b1d4a81ce33b171abde0e56a2f62eea6b368392a9ec596b3354c040273e6fc9"
+  },
+  {
+    "path": "app_program/buddy4_utk.c",
+    "before_sha256": "6eb5819a5dae9f34017a27fd07670dcef55758cc714ee25045faf151372204e4",
+    "after_sha256": "c65739ddce0a661d61505bf9325cf040b30d5f7ff1a9ffed103bc36bd1a3e8ff"
+  },
+  {
+    "path": "app_program/buddy4_utk.h",
+    "before_sha256": "93bc2468a38a4f06dc450b19a2ac854c33dd1eb6b52cf41c5d31a51ab45fc8f2",
+    "after_sha256": "c23af5aeb1a5e757a15f5b8d06541eefe18a2ed57b5aaf60ec65dbddf18b0a9b"
+  },
+  {
+    "path": "app_program/imu_monitor.c",
+    "before_sha256": "23bdca7f5931455bea494453860bd77d8a57338d9ac4c59fa8a998a2b6cf81e3",
+    "after_sha256": "56fd337c820aa7513343fc8f2f33690256f649b43b43f718da697f4f419b3b89"
+  },
+  {
+    "path": "app_program/imu_monitor.h",
+    "before_sha256": "e2a4882d9400bc6121515ae558f3419a0b951e3d5733c8a58d3aff8e7ed680c4",
+    "after_sha256": "cf4e7317cf21ba53892df70b43f95e0b294417c0802b614ab6df42c46c9b4fb5"
+  },
+  {
+    "path": "app_program/lsm303dlhc_utk.c",
+    "before_sha256": "48bad8ed68f1261f15c8f348049d6da144821c84e361a44b927454005f3e6faa",
+    "after_sha256": "f798c471fbd572b54bcdc6aab56912c037869330a1739fc988fba632f7b3b39c"
+  },
+  {
+    "path": "app_program/lsm303dlhc_utk.h",
+    "before_sha256": "b835563a692deb9bd28ccf03abf7fc56c28c418c15728e8b3883e63889cf0166",
+    "after_sha256": "2e1c9fa604846fe215d8bf9d63455a8b6b61555fcbf9897ef3459ddb54d94bcb"
+  },
+  {
+    "path": "app_program/mqtt_client.c",
+    "before_sha256": "682124f5704b36e4801506bc2d7ad806d3e829666e527787faa4ac683df20985",
+    "after_sha256": "2765d83363725e36e19ec319b7277a0761049496584e8f44ec0ee5723197d5ae"
+  },
+  {
+    "path": "app_program/mqtt_client.h",
+    "before_sha256": "87bf3c865c91f83074f1c2fc38f8f2b94e735306d1c608ec759ffb13a7c47199",
+    "after_sha256": "af7cc56e4779c8e54dcd92d2effec10dfce4f72a70ca6e5b921b2faea3848f62"
+  },
+  {
+    "path": "app_program/mqtt_publish_packet.c",
+    "before_sha256": null,
+    "after_sha256": "a9570dce9a459c70eda189445744ad9f9f68525f0256acdb00c649dfa0885f42"
+  },
+  {
+    "path": "app_program/mqtt_publish_packet.h",
+    "before_sha256": null,
+    "after_sha256": "2456a013cc75bfe91c7a23d52abd5987b3f2beea899508cc97cc31e0b094a1bd"
+  },
+  {
+    "path": "app_program/robot_shared.c",
+    "before_sha256": null,
+    "after_sha256": "c481e311872f06697914307d03631fc74c27fff02656c460bddfd41bf91accab"
+  },
+  {
+    "path": "app_program/robot_shared.h",
+    "before_sha256": null,
+    "after_sha256": "a22114f00fd84002c8eba7b64cdc6355f7e675c6bda751b741bd286079c3629e"
+  },
+  {
+    "path": "build_make/mtkernel_3/app_program/subdir.mk",
+    "before_sha256": "82f60d13481c751d52e8cf271b5c80272501be13cab262ee5637cdb7089b84e8",
+    "after_sha256": "d63a5ebc6a788d5d1b52481b73e10b2cce37690e17c79a72b713a05d4b41f381"
+  },
+  {
+    "path": "config/mqtt_broker.example.h",
+    "before_sha256": null,
+    "after_sha256": "df85f65e2c093660f57575b65361e3e65eb833b0695dbddbaf3cf104ae1f6fb1"
+  },
+  {
+    "path": "docs/BUDDY4_HOST_TEST_RESULTS.txt",
+    "before_sha256": null,
+    "after_sha256": "c2189c6dc2ef30104dbfeb8775269edc3bec73fde16cd2d1c02c81b2e41329dc"
+  },
+  {
+    "path": "docs/BUDDY4_IMPLEMENTATION.md",
+    "before_sha256": null,
+    "after_sha256": "22680ce6e54d47299836eca9fa2d2b98eecf183547d340fc93b3c89a1fb416b8"
+  },
+  {
+    "path": "tests/Makefile",
+    "before_sha256": "7424bb5fc4ecf53c044ef1f1779a6b97c18a11d6bce2bc0ff0599b5edf755675",
+    "after_sha256": "49b14f781bb82638623373c0e97124e7ffd5b44cf1b6c211bffc0261b1acc9a2"
+  },
+  {
+    "path": "tests/buddy4_layout_report.c",
+    "before_sha256": null,
+    "after_sha256": "f51bea2e9171462d00a5875953b39e77f75c28d8c5a4c776140c3ed78007aeb3"
+  },
+  {
+    "path": "tests/fake_kernel.c",
+    "before_sha256": null,
+    "after_sha256": "182296ae4026fcdbfb636a29132d1b66d19e4a4cd64678d23d19b5adb60af791"
+  },
+  {
+    "path": "tests/stubs/mqtt_broker.h",
+    "before_sha256": null,
+    "after_sha256": "08fac1e84ae9d7adc09a3cf15907cc8ca9e7b3f8ceb27854d91de142da737087"
+  },
+  {
+    "path": "tests/stubs/tk/tkernel.h",
+    "before_sha256": null,
+    "after_sha256": "2ad12f4813952006d5a1906200a3454f357bf56df5abb1a98ac6efb5b0f67634"
+  },
+  {
+    "path": "tests/stubs/tm/tmonitor.h",
+    "before_sha256": null,
+    "after_sha256": "c993dc58c048b6c768472f00f27f91093aa4f5b5f4c0fb8c6e89e7ebca977df5"
+  },
+  {
+    "path": "tests/stubs/wifi_credentials.h",
+    "before_sha256": null,
+    "after_sha256": "c98a549a0b60a1f29e91d74a3d2a28e67ceb406fb938a1a9c0ce6ff874bed937"
+  },
+  {
+    "path": "tests/test_buddy4_codec.c",
+    "before_sha256": null,
+    "after_sha256": "f17f3ba1e99250d4024cde0474ea72c4df52fc3746280fc3939926f9f796447a"
+  },
+  {
+    "path": "tests/test_buddy4_runtime.c",
+    "before_sha256": null,
+    "after_sha256": "d6143ef22eb4e2ed8c69d948ac722b022e7c069b1d602cb7d00be10def4c5ded"
+  },
+  {
+    "path": "tests/test_decode_imu.py",
+    "before_sha256": null,
+    "after_sha256": "de0500f99cbaaf2659667962d0edaefb77a1e3d716786fea676c5e8d097bd483"
+  },
+  {
+    "path": "tests/test_imu_monitor.c",
+    "before_sha256": "8d27be024e47bd64e6e1683bf40ec5d7aee5b523b465cbd8c944d189e397cbb2",
+    "after_sha256": "e6f6fe80fea4a7573dcb7b6364bdd8a0305070d746ded91337e8d7e14c16ee78"
+  },
+  {
+    "path": "tests/test_mqtt_publish.c",
+    "before_sha256": null,
+    "after_sha256": "46941f6e1424ee0472352fa89a28c28fd4e0bcfc6c922390a27c6669dd12cbee"
+  },
+  {
+    "path": "tests/test_robot_shared.c",
+    "before_sha256": null,
+    "after_sha256": "c68d65b8168bf2bec85056072d3b05cd5ed375627fc5115f9f47c19e598a183b"
+  },
+  {
+    "path": "tools/apply_buddy4_branch.sh",
+    "before_sha256": null,
+    "after_sha256": "2d2d795ce575a65e94d364b762bf82f159720e366db52c15b0f92be4139cfc40"
+  },
+  {
+    "path": "tools/build_buddy4.sh",
+    "before_sha256": null,
+    "after_sha256": "9bc29b9621faa6037274d494ae68acf67dfc483c20f1c722835b0a2aef2c06ac"
+  },
+  {
+    "path": "tools/decode_imu.py",
+    "before_sha256": null,
+    "after_sha256": "c5f61e75468eedf90da004f16826a2c06543c7d50459943773db8b986250767a"
+  },
+  {
+    "path": "tools/test_buddy4.sh",
+    "before_sha256": null,
+    "after_sha256": "2b6d6e3a3e58298107d7e1d6b29dd5c9516958bb45e3d587420ab706b9e054a4"
+  }
+]

@@ -8,24 +8,13 @@
 #include "robot_actions.h"
 #include "mqtt_client.h"
 #include "wifi_credentials.h"
-#include "buddy4_utk.h"
+#include "buddy4_runtime.h"
+#include "buddy4_codec.h"
+#include "mqtt_broker.h"
 
 #define RP_TIMER_RAWL 0x40054028
 
 #define SWAP_LINE_SENSORS   0
-
-/* --- Buddy 4 IMU Parameters --- */
-#define IMU_SAMPLE_PERIOD_MS       10U
-#define IMU_PRINT_PERIOD_SAMPLES   10U
-#define IMU_TASK_STACK_SIZE        4096U
-
-typedef struct {
-    const UB *sign;
-    UINT whole;
-    UINT fraction;
-} fixed_value_t;
-
-static buddy4_t buddy4;
 
 /* --- PD Controller Parameters --- */
 #define BASE_SPEED          32
@@ -176,12 +165,19 @@ void robocar_task(INT stacd, void *exinf) {
     (void)stacd;
     (void)exinf;
 
-    motor_init();
+    /* usermain stops the motors before starting IMU calibration. */
     line_sensor_init();
     barcode_init();
     robot_actions_init();
 
     motor_stop();
+
+    /* This replaces the earlier ungated IMU startup: do not move during
+     * known-level stationary calibration. Keep the existing network/run gates. */
+    while (!buddy4_startup_ready()) {
+        motor_stop();
+        tk_dly_tsk(20);
+    }
 
     /* Wait for Wi-Fi and MQTT. */
     while (!network_ready()) {
@@ -465,6 +461,15 @@ void telemetry_mqtt_task(INT stacd, void *exinf) {
 
                 mqtt_publish("robocar/telemetry",
                              telemetry);
+                {
+                    buddy4_snapshot_t snapshot;
+                    uint8_t faults, frame[BUDDY4_WIRE_SIZE];
+                    uint64_t now = buddy4_time_us();
+                    if (robot_shared_read_imu(now, &snapshot, &faults) &&
+                        buddy4_encode(&snapshot, faults, now, frame, sizeof(frame))) {
+                        (void)mqtt_publish_binary("robocar/imu", frame, sizeof(frame));
+                    }
+                }
             }
         }
 
@@ -472,229 +477,15 @@ void telemetry_mqtt_task(INT stacd, void *exinf) {
     }
 }
 
-/*
- * Convert a float into separate whole and fractional values.
- * This is needed because tm_printf does not support %f.
- */
-static fixed_value_t fixed_value(float value, UINT scale) {
-    fixed_value_t converted;
-    long scaled;
-    unsigned long magnitude;
-
-    scaled =
-        (long)((value * (float)scale) +
-               ((value >= 0.0F) ? 0.5F : -0.5F));
-
-    if (scaled < 0) {
-        converted.sign = (const UB *)"-";
-        magnitude = (unsigned long)(-scaled);
-    } else {
-        converted.sign = (const UB *)"";
-        magnitude = (unsigned long)scaled;
-    }
-
-    converted.whole = (UINT)(magnitude / scale);
-    converted.fraction = (UINT)(magnitude % scale);
-
-    return converted;
-}
-
-static void print_imu_report(
-    const buddy4_report_t *report
-) {
-    fixed_value_t pitch =
-        fixed_value(report->pitch_deg, 100U);
-
-    fixed_value_t roll =
-        fixed_value(report->roll_deg, 100U);
-
-    fixed_value_t heading =
-        fixed_value(report->heading_deg, 100U);
-
-    fixed_value_t turn =
-        fixed_value(report->turn_rate_dps, 100U);
-
-    fixed_value_t acceleration =
-        fixed_value(report->acceleration_magnitude_g,
-                    100U);
-
-    fixed_value_t current =
-        fixed_value(report->current_hump_height_m,
-                    1000U);
-
-    fixed_value_t last =
-        fixed_value(report->last_hump_height_m,
-                    1000U);
-
-    fixed_value_t maximum =
-        fixed_value(report->maximum_hump_height_m,
-                    1000U);
-
-    tm_printf(
-        (UB *)
-        "pitch=%s%u.%02u "
-        "roll=%s%u.%02u "
-        "heading=%s%u.%02u "
-        "turn=%s%u.%02u "
-        "acc=%s%u.%02ug "
-        "state=%s "
-        "event=%s "
-        "collision=%s "
-        "current=%s%u.%03um "
-        "last=%s%u.%03um "
-        "max=%s%u.%03um\n",
-
-        pitch.sign,
-        pitch.whole,
-        pitch.fraction,
-
-        roll.sign,
-        roll.whole,
-        roll.fraction,
-
-        heading.sign,
-        heading.whole,
-        heading.fraction,
-
-        turn.sign,
-        turn.whole,
-        turn.fraction,
-
-        acceleration.sign,
-        acceleration.whole,
-        acceleration.fraction,
-
-        (UB *)imu_hump_state_name(report->hump_state),
-        (UB *)imu_motion_event_name(report->motion_event),
-
-        report->collision_detected
-            ? (UB *)"yes"
-            : (UB *)"no",
-
-        current.sign,
-        current.whole,
-        current.fraction,
-
-        last.sign,
-        last.whole,
-        last.fraction,
-
-        maximum.sign,
-        maximum.whole,
-        maximum.fraction);
-}
-
-/*
- * TASK 4:
- * Buddy 4 LSM303DLHC IMU.
- *
- * I2C0:
- * SDA = GP4
- * SCL = GP5
- */
-static void buddy4_imu_task(INT stacd, void *exinf) {
-    const buddy4_report_t *report;
-    UW print_counter = 0U;
-
-    (void)stacd;
-    (void)exinf;
-
-    /*
-     * Give the USB serial console and the other system
-     * components time to start.
-     */
-    tk_dly_tsk(1000);
-
-    tm_printf((UB *)"\n=== Buddy 4 IMU ===\n");
-
-    tm_printf((UB *)"I2C0: SDA=GP%u, SCL=GP%u\n",
-              BUDDY4_DEFAULT_SDA_PIN,
-              BUDDY4_DEFAULT_SCL_PIN);
-
-    if (!buddy4_init(&buddy4)) {
-        tm_printf(
-            (UB *)
-            "ERROR: LSM303DLHC not detected; "
-            "check power and GP4/GP5.\n");
-
-        while (1) {
-            tk_dly_tsk(1000);
-        }
-    }
-
-    tm_printf(
-        (UB *)
-        "Keep the vehicle still and level "
-        "for calibration...\n");
-
-    if (!buddy4_calibrate_stationary(
-            &buddy4,
-            BUDDY4_CALIBRATION_SAMPLES,
-            IMU_SAMPLE_PERIOD_MS)) {
-        tm_printf((UB *)
-                  "ERROR: IMU calibration failed\n");
-
-        while (1) {
-            tk_dly_tsk(1000);
-        }
-    }
-
-    tm_printf((UB *)"Calibration complete\n");
-
-    while (1) {
-        if (!buddy4_update(&buddy4)) {
-            tm_printf(
-                (UB *)
-                "WARN: IMU sensor read/update failed\n");
-
-            tk_dly_tsk(IMU_SAMPLE_PERIOD_MS);
-            continue;
-        }
-
-        report = buddy4_get_report(&buddy4);
-        print_counter++;
-
-        if (report != NULL &&
-            print_counter >= IMU_PRINT_PERIOD_SAMPLES) {
-            print_counter = 0U;
-            print_imu_report(report);
-        }
-
-        if (report != NULL &&
-            report->hump_completed) {
-            fixed_value_t height =
-                fixed_value(
-                    report->last_hump_height_m,
-                    1000U);
-
-            fixed_value_t highest =
-                fixed_value(
-                    report->maximum_hump_height_m,
-                    1000U);
-
-            tm_printf(
-                (UB *)
-                "HUMP_COMPLETE: "
-                "number=%u "
-                "height=%s%u.%03um "
-                "highest=%s%u.%03um\n",
-
-                (UINT)report->completed_hump_count,
-
-                height.sign,
-                height.whole,
-                height.fraction,
-
-                highest.sign,
-                highest.whole,
-                highest.fraction);
-        }
-
-        tk_dly_tsk(IMU_SAMPLE_PERIOD_MS);
-    }
-}
-
 EXPORT INT usermain(void) {
+    /* Shared storage exists before any producer/consumer starts. */
+    motor_init();
+    motor_stop();
+    if (!robot_shared_init()) {
+        tm_printf((UB *)"[IMU] shared mutex creation failed; motors remain stopped.\n");
+        for (;;) tk_dly_tsk(1000);
+    }
+
     T_CTSK robocar_config = {
         .tskatr = TA_HLNG | TA_RNG3,
         .task = robocar_task,
@@ -743,16 +534,25 @@ EXPORT INT usermain(void) {
 #else
         .tskatr = TA_HLNG | TA_RNG3,
 #endif
-        .task = buddy4_imu_task,
-        .itskpri = 8,
-        .stksz = IMU_TASK_STACK_SIZE
+        .task = buddy4_task,
+        .itskpri = BUDDY4_TASK_PRIORITY,
+        .stksz = 4096
     };
 
     ID imu_id = tk_cre_tsk(&imu_config);
 
-    if (imu_id > 0) {
-        tk_sta_tsk(imu_id, 0);
+    if (imu_id <= 0 || tk_sta_tsk(imu_id, 0) < E_OK) {
+        tm_printf((UB *)"[IMU] task start failed; startup motion gate stays closed.\n");
     }
+
+    T_CTSK diagnostic_config = {
+        .tskatr = TA_HLNG | TA_RNG3,
+        .task = buddy4_diagnostics_task,
+        .itskpri = 14,
+        .stksz = 2048
+    };
+    ID diagnostic_id = tk_cre_tsk(&diagnostic_config);
+    if (diagnostic_id > 0) (void)tk_sta_tsk(diagnostic_id, 0);
 
     while (1) {
         tk_dly_tsk(1000);
