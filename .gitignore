@@ -21,3 +21,7 @@ config/tcp_test_config.h
 # Python
 __pycache__/
 *.pyc
+
+# Local build outputs
+build/
+tests/test_imu_monitor
