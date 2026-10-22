@@ -1,8 +1,13 @@
+#include "robot_hardware.h"
+#include "mqtt_client.h"
+#if !ROBOT_OFFLINE_TEST
 #include "buddy4_kernel.h"
 #include <tm/tmonitor.h>
 #include "lwip_raw.h"
 #include "mqtt_client.h"
 #include "mqtt_publish_packet.h"
+#include "mqtt_receive.h"
+#include <stdatomic.h>
 
 #define RP_TIMER_RAWL 0x40054028
 
@@ -56,11 +61,13 @@ static ip_addr_t broker_ip_addr;
 static UH broker_port_num = 1883;
 static char client_id_str[24];
 static mqtt_msg_cb_t on_message_cb = NULL;
-static volatile MqttStatus current_status = MQTT_ST_DISCONNECTED;
+/* Atomic byte container, status uses bits 1:0 only. */
+static atomic_uchar current_status = MQTT_ST_DISCONNECTED;
+static MqttReceiver receiver;
 static UW connect_start_ms = 0;
 
 MqttStatus mqtt_get_status(void) {
-    return current_status;
+    return (MqttStatus)(atomic_load(&current_status) & 3U);
 }
 
 static void write_mqtt_string(UB *buf, INT *idx, const char *str) {
@@ -71,48 +78,44 @@ static void write_mqtt_string(UB *buf, INT *idx, const char *str) {
     *idx += len;
 }
 
-static err_t mqtt_tcp_recv_cb(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err) {
-    if (p == NULL) {
-        current_status = MQTT_ST_DISCONNECTED;
-        tcp_close(tpcb);
-        mqtt_pcb = NULL;
-        return ERR_OK;
-    }
-
-    UB *data = (UB *)p->payload;
-    UB pkt_type = data[0] & 0xF0;
-
-    /* CONNACK (0x20) */
-    if (pkt_type == 0x20) {
-        if (p->len >= 4 && data[3] == 0x00) {
+static void mqtt_packet(const uint8_t *packet, size_t size, size_t body, void *context) {
+    (void)context;
+    unsigned kind = packet[0] & 0xf0U;
+    if (kind == 0x20U) {
+        if (size-body == 2 && packet[body+1] == 0) {
             current_status = MQTT_ST_CONNECTED;
-            tm_printf((UB*)"[MQTT] Broker accepted session!\n");
             mqtt_subscribe("robocar/cmd");
             mqtt_subscribe("robocar/config");
         }
-    }
-    /* PUBLISH (0x30) */
-    else if (pkt_type == 0x30) {
-        INT tlen = (data[2] << 8) | data[3];
+    } else if (kind == 0x30U && !(packet[0] & 6U) && size-body >= 2) {
+        size_t tlen = ((size_t)packet[body] << 8U) | packet[body+1];
+        body += 2;
+        if (!tlen || tlen >= 48 || tlen > size-body) return;
         char topic[48];
-        if (tlen > 47) tlen = 47;
-        mem_copy(topic, &data[4], tlen);
-        topic[tlen] = '\0';
-
-        INT payload_offset = 4 + tlen;
-        INT plen = p->len - payload_offset;
-        char payload[64];
-        if (plen > 63) plen = 63;
-        mem_copy(payload, &data[payload_offset], plen);
-        payload[plen] = '\0';
-
-        if (on_message_cb) {
-            on_message_cb(topic, payload);
-        }
+        mem_copy(topic, packet+body, (UW)tlen); topic[tlen] = 0;
+        body += tlen;
+        if (on_message_cb) on_message_cb(topic, packet+body, (UW)(size-body));
     }
-
-    tcp_recved(tpcb, p->tot_len);
-    pbuf_free(p);
+}
+static err_t mqtt_tcp_recv_cb(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err) {
+    (void)arg; (void)err;
+    if (!p) {
+        current_status = MQTT_ST_DISCONNECTED;
+        tcp_close(tpcb); mqtt_pcb = NULL;
+        mqtt_receive_reset(&receiver);
+        return ERR_OK;
+    }
+    bool valid = true;
+    for (struct pbuf *part = p; part; part = part->next)
+        if (!mqtt_receive_feed(&receiver, part->payload, part->len, mqtt_packet, NULL)) {
+            valid = false; break;
+        }
+    tcp_recved(tpcb, p->tot_len); pbuf_free(p);
+    if (!valid) {
+        mqtt_receive_reset(&receiver); current_status = MQTT_ST_DISCONNECTED;
+        mqtt_pcb = NULL; tcp_abort(tpcb);
+        return (err_t)-13; /* lwIP ERR_ABRT after tcp_abort inside callback */
+    }
     return ERR_OK;
 }
 
@@ -123,7 +126,7 @@ static err_t mqtt_tcp_connect_cb(void *arg, struct tcp_pcb *tpcb, err_t err) {
     }
 
     /* Send MQTT CONNECT Packet */
-    UB pkt[128];
+    UB pkt[64];
     INT vidx = 2;
     UB var_hdr[10] = {0x00, 0x04, 'M', 'Q', 'T', 'T', 0x04, 0x02, 0x00, 0x3C};
     mem_copy(&pkt[vidx], var_hdr, 10);
@@ -184,6 +187,7 @@ ER mqtt_connect(void) {
     if (!mqtt_pcb) return E_NOMEM;
 
     tcp_arg(mqtt_pcb, NULL);
+    mqtt_receive_reset(&receiver);
     tcp_recv(mqtt_pcb, mqtt_tcp_recv_cb);
     tcp_err(mqtt_pcb, mqtt_tcp_err_cb);
 
@@ -203,8 +207,9 @@ ER mqtt_connect(void) {
 
 ER mqtt_subscribe(const char *topic) {
     if (!mqtt_pcb || current_status != MQTT_ST_CONNECTED) return E_SYS;
+    if (topic == NULL || str_length(topic) > 47U) return E_PAR;
 
-    UB pkt[128];
+    UB pkt[64];
     INT idx = 2;
     pkt[idx++] = 0x00;
     pkt[idx++] = 0x01;
@@ -221,7 +226,7 @@ ER mqtt_subscribe(const char *topic) {
 
 
 ER mqtt_publish_binary(const char *topic, const void *payload, UW length) {
-    UB packet[256];
+    UB packet[64];
     size_t size;
     if (!mqtt_pcb || current_status != MQTT_ST_CONNECTED) return E_SYS;
     size = mqtt_build_publish(packet, sizeof(packet), topic, payload, length);
@@ -233,3 +238,4 @@ ER mqtt_publish(const char *topic, const char *payload) {
     if (payload == NULL) return E_PAR;
     return mqtt_publish_binary(topic, payload, str_length(payload));
 }
+#endif /* !ROBOT_OFFLINE_TEST */

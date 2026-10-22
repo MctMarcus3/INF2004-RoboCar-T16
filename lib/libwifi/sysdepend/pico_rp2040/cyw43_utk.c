@@ -45,6 +45,7 @@
 
 #if TM_WIFI_JOIN
 #include "wifi_credentials.h"
+#include "wifi_retry.h"
 
 static const uint8_t wifi_ssid[] = UTK_WIFI_SSID;
 static const uint8_t wifi_password[] = UTK_WIFI_PASSWORD;
@@ -395,7 +396,8 @@ static void update_dhcp_status(void)
                 (uint32_t)((now - dhcp_started_us) / 1000ULL);
     }
 
-    if(!radio_status.dhcp_complete && dhcp_supplied_address(netif)) {
+    /* A late lease is still useful after the diagnostic timeout. */
+    if(dhcp_supplied_address(netif)) {
         copy_ip4(radio_status.dhcp_address, netif_ip4_addr(netif));
         copy_ip4(radio_status.dhcp_netmask, netif_ip4_netmask(netif));
         copy_ip4(radio_status.dhcp_gateway, netif_ip4_gw(netif));
@@ -411,6 +413,9 @@ static void update_dhcp_status(void)
                         lwip_utk_ipv4_adopt_netif(netif);
                 dhcp_ipv4_adopted = 1;
             }
+            if(!radio_status.dhcp_complete || radio_status.dhcp_result != ERR_OK)
+                radio_status.dhcp_elapsed_ms = dhcp_started_us == 0 ? 0 :
+                        (uint32_t)((now - dhcp_started_us) / 1000ULL);
             radio_status.dhcp_result = ERR_OK;
             mp_memory_barrir();
             radio_status.dhcp_complete = 1;
@@ -423,6 +428,59 @@ static void update_dhcp_status(void)
         mp_memory_barrir();
         radio_status.dhcp_complete = 1;
     }
+}
+#endif
+
+/* Caller already owns the radio/lwIP execution context. */
+#if TM_WIFI_JOIN
+static void reset_wifi_connection(void)
+{
+    (void)cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+    radio_status.link_up = 0;
+#if TM_WIFI_NETIF
+    netif_set_link_down(&cyw43_state.netif[CYW43_ITF_STA]);
+    update_netif_status();
+#endif
+#if TM_WIFI_DHCP
+        struct netif *netif = &cyw43_state.netif[CYW43_ITF_STA];
+        ip4_addr_t zero;
+        ip4_addr_set_zero(&zero);
+        dhcp_stop(netif);
+        netif_set_addr(netif, &zero, &zero, &zero);
+        dhcp_started_us = 0;
+        dhcp_ipv4_adopted = 0;
+        radio_status.dhcp_complete = 0;
+        radio_status.dhcp_result = ERR_INPROGRESS;
+        radio_status.dhcp_elapsed_ms = 0;
+        radio_status.dhcp_tries = 0;
+        for(unsigned i = 0; i < 4; ++i) {
+            radio_status.dhcp_address[i] = 0;
+            radio_status.dhcp_netmask[i] = 0;
+            radio_status.dhcp_gateway[i] = 0;
+            radio_status.dhcp_dns[i] = 0;
+        }
+        /* Link is down: DHCP waits for the next association event. */
+        (void)dhcp_start(netif);
+#endif
+}
+
+static int32_t start_wifi_join(void)
+{
+    radio_status.join_started = 1;
+    radio_status.join_complete = 0;
+    radio_status.join_elapsed_ms = 0;
+    radio_status.link_up = 0;
+    radio_status.link_status = CYW43_LINK_DOWN;
+    int32_t result = cyw43_wifi_join(&cyw43_state,
+                            sizeof(wifi_ssid) - 1, wifi_ssid,
+                            sizeof(wifi_password) - 1, wifi_password,
+                            UTK_WIFI_AUTH, NULL, CYW43_CHANNEL_NONE);
+    radio_status.join_request_result = result;
+    if(result != 0) {
+        radio_status.join_result = result;
+        radio_status.join_complete = 1;
+    }
+    return result;
 }
 #endif
 
@@ -452,6 +510,7 @@ void cyw43_utk_task(int32_t stacd, void *exinf)
     bool was_scanning;
 #if TM_WIFI_JOIN
     uint64_t join_started_us = 0;
+    WifiRetry retry = {0};
 #endif
 
     (void)stacd;
@@ -552,20 +611,12 @@ void cyw43_utk_task(int32_t stacd, void *exinf)
             mp_memory_barrir();
             radio_status.scan_complete = 1;
 #if TM_WIFI_JOIN
-            radio_status.join_started = 1;
-            radio_status.join_complete = 0;
-            radio_status.link_up = 0;
-            radio_status.link_status = CYW43_LINK_DOWN;
             join_started_us = time_us_64();
-            result = cyw43_wifi_join(&cyw43_state,
-                                     sizeof(wifi_ssid) - 1, wifi_ssid,
-                                     sizeof(wifi_password) - 1, wifi_password,
-                                     UTK_WIFI_AUTH, NULL,
-                                     CYW43_CHANNEL_NONE);
-            radio_status.join_request_result = result;
+            wifi_retry_started(&retry, (uint32_t)(join_started_us / 1000ULL));
+            result = start_wifi_join();
             if(result != 0) {
-                radio_status.join_result = result;
-                radio_status.join_complete = 1;
+                wifi_retry_wait(&retry, (uint32_t)(join_started_us / 1000ULL));
+                reset_wifi_connection();
             }
 #endif
         }
@@ -594,6 +645,25 @@ void cyw43_utk_task(int32_t stacd, void *exinf)
                 radio_status.join_result = -CYW43_ETIMEDOUT;
                 mp_memory_barrir();
                 radio_status.join_complete = 1;
+            }
+        }
+        uint64_t retry_now = time_us_64();
+        bool address_ready = true;
+#if TM_WIFI_NETIF
+        address_ready = !ip4_addr_isany_val(*netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA]));
+#endif
+        unsigned previous_phase = retry.phase;
+        bool rejoin = wifi_retry_poll(&retry, (uint32_t)(retry_now / 1000ULL),
+                           radio_status.link_up != 0, address_ready,
+                           cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA) < 0);
+        if(retry.phase == WIFI_RETRY_BACKOFF && previous_phase != WIFI_RETRY_BACKOFF)
+            reset_wifi_connection(); /* Poll for five seconds before rejoining. */
+        if(rejoin) {
+            join_started_us = retry_now;
+            result = start_wifi_join();
+            if(result != 0) {
+                wifi_retry_wait(&retry, (uint32_t)(retry_now / 1000ULL));
+                reset_wifi_connection();
             }
         }
 #endif

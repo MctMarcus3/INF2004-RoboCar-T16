@@ -1,4 +1,5 @@
 #include "robot_state.h"
+#include <string.h>
 
 static RobotState g_state;
 static ID state_mutex;
@@ -8,30 +9,28 @@ BOOL robot_state_init(void) {
   spec.mtxatr = TA_INHERIT;
   state_mutex = tk_cre_mtx(&spec);
   if (state_mutex <= 0) return FALSE;
+  memset(&g_state, 0, sizeof(g_state));
   g_state.is_running = FALSE;
   g_state.manual_override = FALSE;
   g_state.wifi_connected = FALSE;
   g_state.mqtt_connected = FALSE;
-  g_state.ip_addr[0] = '\0';
+  g_state.ip_addr = 0;
 
   g_state.current_action = ACT_STOP;
-  g_state.last_barcode[0] = 'N';
-  g_state.last_barcode[1] = 'O';
-  g_state.last_barcode[2] = 'N';
-  g_state.last_barcode[3] = 'E';
-  g_state.last_barcode[4] = '\0';
+  g_state.last_barcode = ROBOT_BARCODE_NONE;
   g_state.line_left = 0;
   g_state.line_right = 0;
 
-  g_state.front_distance_cm = 999;
+  g_state.front_distance_cm = 0;
   g_state.obstacle_detected = FALSE;
-  g_state.height_mm = 0;
-  g_state.imu_pitch = 0;
-  g_state.imu_roll = 0;
 
-  g_state.base_speed = 32;
-  g_state.kp_gain = 14;
-  g_state.kd_gain = 10;
+  g_state.base_speed_dcms = 150; /* 15.0 cm/s; hardware tuning required */
+  g_state.kp_gain = 14000;
+  g_state.ki_gain = 0;
+  g_state.kd_gain = 150;
+  g_state.left_kp_gain = g_state.right_kp_gain = 1000;
+  g_state.left_ki_gain = g_state.right_ki_gain = 2000;
+  g_state.left_kd_gain = g_state.right_kd_gain = 0;
   return TRUE;
 }
 

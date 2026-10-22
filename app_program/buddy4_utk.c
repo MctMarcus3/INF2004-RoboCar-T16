@@ -1,35 +1,32 @@
 #include "buddy4_utk.h"
-#include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 static void convert_sample(const lsm303dlhc_sample_t *sensor_sample,
                            imu_sample_t *monitor_sample)
 {
     /* Sensor is mounted 90 degrees relative to the vehicle. */
-    monitor_sample->ax_mps2 = sensor_sample->ay_mps2;
-    monitor_sample->ay_mps2 = -sensor_sample->ax_mps2;
-    monitor_sample->az_mps2 = sensor_sample->az_mps2;
+    monitor_sample->ax_mg = sensor_sample->ay_mg;
+    monitor_sample->ay_mg = -sensor_sample->ax_mg;
+    monitor_sample->az_mg = sensor_sample->az_mg;
 
-    monitor_sample->mx_gauss = sensor_sample->my_gauss;
-    monitor_sample->my_gauss = -sensor_sample->mx_gauss;
-    monitor_sample->mz_gauss = sensor_sample->mz_gauss;
+    monitor_sample->mx_mgauss = sensor_sample->my_mgauss;
+    monitor_sample->my_mgauss = -sensor_sample->mx_mgauss;
+    monitor_sample->mz_mgauss = sensor_sample->mz_mgauss;
     monitor_sample->timestamp_us = sensor_sample->timestamp_us;
+    monitor_sample->valid = sensor_sample->valid;
 }
 
 static void update_report(buddy4_t *buddy, uint64_t timestamp_us)
 {
-    buddy->report.roll_deg = buddy->monitor.roll_deg;
-    buddy->report.pitch_deg = buddy->monitor.pitch_deg;
-    buddy->report.heading_deg = buddy->monitor.heading_deg;
-    buddy->report.turn_rate_dps = buddy->monitor.turn_rate_dps;
-    buddy->report.acceleration_magnitude_g =
-        buddy->monitor.acceleration_magnitude_g;
-    buddy->report.current_hump_height_m =
-        buddy->monitor.current_hump_height_m;
-    buddy->report.last_hump_height_m =
-        buddy->monitor.last_completed_hump_height_m;
-    buddy->report.maximum_hump_height_m =
-        buddy->monitor.maximum_hump_height_m;
+    buddy->report.roll_cd = buddy->monitor.roll_cd;
+    buddy->report.pitch_cd = buddy->monitor.pitch_cd;
+    buddy->report.heading_cd = buddy->monitor.heading_cd;
+    buddy->report.turn_ddps = buddy->monitor.turn_ddps;
+    buddy->report.acceleration_mg = buddy->monitor.acceleration_mg;
+    buddy->report.current_height_mm = buddy->monitor.current_hump_height_um / 1000;
+    buddy->report.last_height_mm = buddy->monitor.last_completed_hump_height_mm;
+    buddy->report.maximum_height_mm = buddy->monitor.maximum_hump_height_mm;
     buddy->report.completed_hump_count =
         buddy->monitor.completed_hump_count;
     buddy->report.hump_state = buddy->monitor.hump_state;
@@ -69,10 +66,8 @@ bool buddy4_calibrate_stationary(buddy4_t *buddy,
     lsm303dlhc_sample_t sensor_sample;
     imu_sample_t monitor_sample;
     uint32_t index;
-    double sums[3] = {0.0, 0.0, 0.0};
-    double squares[3] = {0.0, 0.0, 0.0};
 
-    if ((buddy == NULL) || (!buddy->initialized) || (sample_count < 100U))
+    if ((buddy == NULL) || (!buddy->initialized) || (sample_count < 100U) || (sample_count > UINT16_MAX))
     {
         return false;
     }
@@ -89,20 +84,9 @@ bool buddy4_calibrate_stationary(buddy4_t *buddy,
         /* Known level pose: preserve gravity on Z. Reject obvious motion,
          * inversion or tilted startup instead of calibrating it away.
          * Candidate bounds, not a proof that the car is stationary. */
-        if (!isfinite(monitor_sample.ax_mps2) || !isfinite(monitor_sample.ay_mps2) ||
-            !isfinite(monitor_sample.az_mps2) ||
-            fabsf(monitor_sample.ax_mps2) > 1.5F ||
-            fabsf(monitor_sample.ay_mps2) > 1.5F ||
-            fabsf(monitor_sample.az_mps2 - 9.80665F) > 1.5F) return false;
-        {
-            const float v[3] = {monitor_sample.ax_mps2, monitor_sample.ay_mps2,
-                                monitor_sample.az_mps2};
-            unsigned axis;
-            for (axis = 0; axis < 3; axis++) {
-                sums[axis] += v[axis];
-                squares[axis] += (double)v[axis] * v[axis];
-            }
-        }
+        if (!monitor_sample.valid || abs(monitor_sample.ax_mg) > 153 ||
+            abs(monitor_sample.ay_mg) > 153 || abs(monitor_sample.az_mg - 1000) > 153)
+            return false;
         if (!imu_accel_calibration_add(&calibration, &monitor_sample))
         {
             return false;
@@ -111,11 +95,13 @@ bool buddy4_calibrate_stationary(buddy4_t *buddy,
     }
 
     {
-        unsigned axis;
-        for (axis = 0; axis < 3; axis++) {
-            double mean = sums[axis] / sample_count;
-            double variance = squares[axis] / sample_count - mean * mean;
-            if (variance > 0.04) return false; /* stddev <= 0.2 m/s^2 */
+        /* Stationary spread <=20 mg (~0.196 m/s^2), per axis. */
+        uint64_t n = calibration.sample_count;
+        const int32_t sums[3] = {calibration.sum_ax, calibration.sum_ay, calibration.sum_az};
+        const uint64_t squares[3] = {calibration.square_ax, calibration.square_ay, calibration.square_az};
+        for (unsigned axis = 0; axis < 3; ++axis) {
+            uint64_t mean_square = (uint64_t)((int64_t)sums[axis] * sums[axis]);
+            if (squares[axis]*n - mean_square > UINT64_C(400)*n*n) return false;
         }
     }
     buddy->calibrated =

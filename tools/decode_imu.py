@@ -9,6 +9,8 @@ import json
 def decode(data):
     if len(data) != 8 or data[0] != 1:
         raise ValueError('expected eight bytes with version 1')
+    if data[3] & ~0x1f:
+        raise ValueError('reserved system fault bits must be zero')
     code, hump = data[1] >> 2, data[1] & 3
     flags = data[2]
     valid = bool(flags & 1) and not bool(flags & 4) and code <= 60 and hump <= 2

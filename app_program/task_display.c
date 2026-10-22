@@ -5,11 +5,23 @@
 #include "robot_state.h"
 #include "sh1106.h"
 #include "task_display.h"
+#include "robot_hardware.h"
+#if !ROBOT_OFFLINE_TEST
 #include "wifi_credentials.h"
+#endif
 #include "buddy4_runtime.h"
 #include "robot_shared.h"
+#include "encoder.h"
+#include "offline_test.h"
+#if ROBOT_WHEEL_SPEED_TEST
+#define TEST_MODE_PREFIX "SPEED:"
+#else
+#define TEST_MODE_PREFIX "OFFLINE:"
+#endif
+#if !ROBOT_OFFLINE_TEST
 #ifndef WIFI_SSID
 #define WIFI_SSID UTK_WIFI_SSID
+#endif
 #endif
 
 void display_task(INT stacd, void *exinf) {
@@ -20,6 +32,7 @@ void display_task(INT stacd, void *exinf) {
   sh1106_init();
 
   char buf[64];
+#if !ROBOT_OFFLINE_TEST
   char ssid_label[13];
   unsigned ssid_i = 0;
   while (ssid_i < 12U && WIFI_SSID[ssid_i]) {
@@ -27,7 +40,8 @@ void display_task(INT stacd, void *exinf) {
     ssid_i++;
   }
   ssid_label[ssid_i] = '\0';
-  UW ticks = 0;
+#endif
+  struct { unsigned char phase : 2; } animation = {0};
   const char spinner[] = {'|', '/', '-', '\\'};
 
   while (1) {
@@ -36,15 +50,25 @@ void display_task(INT stacd, void *exinf) {
     local = *robot_state_get();
     robot_state_unlock();
     RobotState *st = &local;
+#if !ROBOT_WHEEL_SPEED_TEST
     buddy4_snapshot_t imu_data;
     uint8_t imu_faults;
     BOOL imu_ok = robot_shared_read_imu(buddy4_time_us(), &imu_data, &imu_faults) &&
                   (imu_data.flags & IMU_VALID) && !(imu_data.flags & IMU_STALE);
+#endif
 
     sh1106_clear();
 
     /* Line 0: Top Status & Heartbeat */
     sh1106_cursor(0, 0);
+#if ROBOT_OFFLINE_TEST
+    switch (st->offline_phase) {
+    case OFFLINE_DELAY: sh1106_print(TEST_MODE_PREFIX " START DELAY"); break;
+    case OFFLINE_RUN: sh1106_print(TEST_MODE_PREFIX " RUNNING"); break;
+    case OFFLINE_DONE: sh1106_print(TEST_MODE_PREFIX " TEST DONE"); break;
+    default: sh1106_print(TEST_MODE_PREFIX " WAIT SENSOR"); break;
+    }
+#else
     switch (st->wifi_phase) {
     case WIFI_PHASE_SCANNING:
       sh1106_print("WIFI: SCANNING");
@@ -80,24 +104,61 @@ void display_task(INT stacd, void *exinf) {
       }
       break;
     }
+#endif
 
     /* Top-Right Heartbeat Spinner */
-    char hb[2] = {spinner[ticks % 4], '\0'};
+    char hb[2] = {spinner[animation.phase], '\0'};
     sh1106_cursor(0, 20);
     sh1106_print(hb);
 
     /* Line 1: Wi-Fi Target / IP with live elapsed timer */
     sh1106_cursor(1, 0);
-    if (st->wifi_connected && st->ip_addr[0] != '\0') {
-      tm_sprintf((UB *)buf, (UB *)"IP  : %s", st->ip_addr);
+#if ROBOT_OFFLINE_TEST
+    tm_sprintf((UB *)buf, (UB *)"D:%us U:%lus R:%u%s",
+        st->offline_delay_seconds, (UW)((buddy4_time_us() / 1000000U) % 1000U),
+        st->offline_delay_resets, st->offline_delay_resets == 15U ? "+" : "");
+    sh1106_print(buf);
+#else
+    if (st->wifi_connected && st->ip_addr != 0) {
+      tm_sprintf((UB *)buf, (UB *)"IP  : %u.%u.%u.%u", st->ip_addr >> 24U,
+          (st->ip_addr >> 16U) & 255U, (st->ip_addr >> 8U) & 255U, st->ip_addr & 255U);
     } else {
       tm_sprintf((UB *)buf, (UB *)"SSID: %s (%lus)", ssid_label,
                  (UW)st->wifi_elapsed_sec);
     }
     sh1106_print(buf);
+#endif
 
     /* Line 2: Link Diagnostics */
     sh1106_cursor(2, 0);
+#if ROBOT_OFFLINE_TEST
+    if (st->offline_phase == OFFLINE_DONE) {
+      switch (st->offline_stop_reason) {
+      case OFFLINE_STOP_TIME: sh1106_print("STOP: TIME LIMIT"); break;
+      case OFFLINE_STOP_ENCODER: sh1106_print("STOP: ENCODER DATA"); break;
+      case OFFLINE_STOP_STALL: sh1106_print("STOP: MOTOR STALL"); break;
+      case OFFLINE_STOP_OBSTACLE: sh1106_print("STOP: OBSTACLE"); break;
+      case OFFLINE_STOP_IMU: sh1106_print("STOP: IMU"); break;
+      case OFFLINE_STOP_ACTION: sh1106_print("STOP: BARCODE/CMD"); break;
+      default: sh1106_print("STOP: TEST DONE"); break;
+      }
+    }
+#if !ROBOT_WHEEL_SPEED_TEST
+    else if (!imu_ok || !(imu_data.flags & IMU_CALIBRATED)) sh1106_print("WAIT: IMU CAL");
+#endif
+    else if (!st->encoder_calibrated || !st->encoder_valid) sh1106_print("WAIT: ENCODERS");
+    else if (st->obstacle_detected) sh1106_print("STOP: OBSTACLE");
+    else if (st->offline_phase == OFFLINE_DELAY && st->offline_delay_resets != 0) {
+      switch (st->offline_delay_reset_reason) {
+      case OFFLINE_STOP_ENCODER: sh1106_print("RESTARTED: ENC DATA"); break;
+      case OFFLINE_STOP_STALL: sh1106_print("RESTARTED: STALL"); break;
+      case OFFLINE_STOP_OBSTACLE: sh1106_print("RESTARTED: OBSTACLE"); break;
+      case OFFLINE_STOP_IMU: sh1106_print("RESTARTED: IMU"); break;
+      default: sh1106_print("RESTARTED: INPUT"); break;
+      }
+    }
+    else sh1106_print(ROBOT_WHEEL_SPEED_TEST ? "ENCODERS READY" : "ENC + IMU READY");
+#else
     if (!st->wifi_connected) {
       if (st->wifi_phase == WIFI_PHASE_WAIT_DHCP) {
         sh1106_print("LINK: AP OK -> GET IP");
@@ -112,38 +173,72 @@ void display_task(INT stacd, void *exinf) {
       sh1106_print(st->mqtt_connected ? "MQTT: CONNECTED"
                                       : "MQTT: CONNECTING...");
     }
+#endif
 
     /* Line 3: Ultrasonic & Height Sensors */
     sh1106_cursor(3, 0);
+#if ROBOT_OFFLINE_TEST
+    tm_sprintf((UB *)buf, (UB *)"PWM L:%d R:%d", (INT)st->left_pwm, (INT)st->right_pwm);
+    sh1106_print(buf);
+#else
     if (st->front_distance_cm > 0) {
       tm_sprintf((UB *)buf, (UB *)"US: %dcm", st->front_distance_cm);
     } else {
       tm_sprintf((UB *)buf, (UB *)"US: --");
     }
     sh1106_print(buf);
+#endif
 
     /* Line 4: Barcode & IR Line Sensors */
     sh1106_cursor(4, 0);
-    tm_sprintf((UB *)buf, (UB *)"CODE: [%s] L:%d R:%d", st->last_barcode,
+#if ROBOT_WHEEL_SPEED_TEST
+    tm_sprintf((UB *)buf, (UB *)"TGT %d.%d/%d.%d cm/s",
+        (INT)st->left_target_dcms / 10, (INT)st->left_target_dcms % 10,
+        (INT)st->right_target_dcms / 10, (INT)st->right_target_dcms % 10);
+#else
+    tm_sprintf((UB *)buf, (UB *)"CODE: [%c] L:%d R:%d", robot_barcode_char(st->last_barcode),
                st->line_left, st->line_right);
+#endif
     sh1106_print(buf);
 
     /* Line 5: System Operational State */
     sh1106_cursor(5, 0);
-    tm_sprintf((UB *)buf, (UB *)"RUN : %s",
-               st->is_running ? "ARMED" : "STOPPED");
+    tm_sprintf((UB *)buf, (UB *)"ENC %lu/%lu", (UW)st->left_encoder_count,
+               (UW)st->right_encoder_count);
     sh1106_print(buf);
 
     /* Line 6: Real IMU data; height remains experimental. */
     sh1106_cursor(6, 0);
+#if ROBOT_WHEEL_SPEED_TEST
+    tm_sprintf((UB *)buf, (UB *)"BAD L:%u R:%u", st->left_encoder_invalid, st->right_encoder_invalid);
+#else
     if (imu_ok) {
       tm_sprintf((UB *)buf, (UB *)"P:%d R:%d H*:%d", imu_data.pitch_cd / 100,
                  imu_data.roll_cd / 100, imu_data.current_height_mm);
     } else {
       tm_sprintf((UB *)buf, (UB *)"IMU: UNAVAILABLE");
     }
-    ticks++;
+#endif
+    animation.phase++;
     sh1106_print(buf);
+
+    sh1106_cursor(7, 0);
+    if (!st->encoder_calibrated) {
+      unsigned levels = encoder_gpio_levels();
+      tm_sprintf((UB *)buf, (UB *)"CAL AB L:%u%u R:%u%u",
+          (levels >> 1U) & 1U, levels & 1U,
+          (levels >> 3U) & 1U, (levels >> 2U) & 1U);
+      sh1106_print(buf);
+    }
+    else if (!st->encoder_valid) sh1106_print("ENC: NO SPEED DATA");
+    else {
+      INT left = st->left_speed_dcms < 0 ? -st->left_speed_dcms : st->left_speed_dcms;
+      INT right = st->right_speed_dcms < 0 ? -st->right_speed_dcms : st->right_speed_dcms;
+      tm_sprintf((UB *)buf, (UB *)"cm/s %s%d.%d/%s%d.%d",
+          st->left_speed_dcms < 0 ? "-" : "", left/10, left%10,
+          st->right_speed_dcms < 0 ? "-" : "", right/10, right%10);
+      sh1106_print(buf);
+    }
 
     sh1106_update();
     tk_dly_tsk(200);

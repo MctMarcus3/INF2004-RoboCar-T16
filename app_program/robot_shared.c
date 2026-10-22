@@ -3,7 +3,8 @@
 #include <string.h>
 static ID state_mutex;
 static buddy4_snapshot_t latest;
-static uint8_t faults;
+static struct { unsigned int mask : 5; } fault_state;
+#define faults fault_state.mask
 bool robot_shared_init(void)
 {
     T_CMTX spec = {0};
@@ -39,7 +40,8 @@ bool robot_shared_read_imu(uint64_t now, buddy4_snapshot_t *out, uint8_t *mask)
 }
 bool robot_shared_update_fault(uint8_t owned, bool active)
 {
-    if (owned == 0U || (owned & FAULT_IMU_FAIL) != 0U || !lock_state()) return false;
+    if (owned == 0U || (owned & (uint8_t)~FAULT_ALL) != 0U ||
+        (owned & FAULT_IMU_FAIL) != 0U || !lock_state()) return false;
     if (active) faults |= owned;
     else faults &= (uint8_t)~owned;
     return tk_unl_mtx(state_mutex) == E_OK;

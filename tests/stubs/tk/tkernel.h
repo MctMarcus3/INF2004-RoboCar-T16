@@ -3,6 +3,8 @@
 #include <stdint.h>
 #include <stddef.h>
 typedef int ID; typedef int ER; typedef int INT; typedef int BOOL;
+typedef unsigned UINT;
+typedef void (*FP)(void);
 typedef int TMO; typedef uint32_t RELTIM; typedef unsigned UW;
 typedef unsigned char UB; typedef unsigned short UH; typedef unsigned SZ;
 #define E_OK 0
@@ -12,6 +14,7 @@ typedef unsigned char UB; typedef unsigned short UH; typedef unsigned SZ;
 #define E_NOMEM (-33)
 #define E_TMOUT (-50)
 #define TMO_FEVR (-1)
+#define TMO_POL 0
 #define TA_INHERIT 2U
 #define TA_HLNG 1U
 #define TA_RNG3 0U
@@ -28,6 +31,13 @@ typedef unsigned char UB; typedef unsigned short UH; typedef unsigned SZ;
 #define Inline static inline
 #define TM_CONSOLE_USB_CDC 1
 #define in_w(x) (*(volatile UW *)(uintptr_t)(x))
+#define out_w(x,v) (*(volatile UW *)(uintptr_t)(x) = (UW)(v))
+typedef struct { unsigned int intatr; FP inthdr; } T_DINT;
+typedef struct { void *exinf; unsigned int mbfatr; SZ bufsz; SZ maxmsz; void *bufptr; } T_CMBF;
+ER tk_def_int(UINT number, const T_DINT *spec);
+ID tk_cre_mbf(const T_CMBF *spec);
+ER tk_snd_mbf(ID id, const void *message, INT size, TMO timeout);
+INT tk_rcv_mbf(ID id, void *message, TMO timeout);
 typedef struct { void *exinf; unsigned mtxatr; int ceilpri; } T_CMTX;
 typedef struct { void *exinf; unsigned tskatr; void (*task)(INT,void*);
                  int itskpri; unsigned stksz; unsigned assprc; } T_CTSK;

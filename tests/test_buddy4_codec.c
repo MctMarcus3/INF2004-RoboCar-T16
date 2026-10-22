@@ -28,8 +28,9 @@ int main(void)
     assert(buddy4_pack_pitch_hump(0, 3, true) == 255U);
     s.sequence = 0x1234; s.timestamp_us = 1000; s.pitch_cd = 0;
     s.flags = IMU_VALID | IMU_CALIBRATED | IMU_HEIGHT_EXPERIMENTAL;
-    assert(buddy4_encode(&s, 0x40, 1000, out, sizeof(out)));
-    assert(out[0] == 1 && out[1] == 120 && out[2] == 131 && out[3] == 64);
+    assert(!buddy4_encode(&s, 0x40, 1000, out, sizeof(out)));
+    assert(buddy4_encode(&s, 0x10, 1000, out, sizeof(out)));
+    assert(out[0] == 1 && out[1] == 120 && out[2] == 131 && out[3] == 16);
     assert(out[4] == 0x12 && out[5] == 0x34 && out[6] == 0 && out[7] == 0);
     assert(!buddy4_encode(&s, 0, 1000, out, 7));
     assert(!buddy4_encode(NULL, 0, 1000, out, 8));

@@ -14,8 +14,8 @@ typedef enum {
 } RobotAction;
 
 typedef struct {
-    char code;
-    RobotAction action;
+    unsigned short code : 6;
+    unsigned short action : 3;
 } BarcodeMapping;
 
 void robot_actions_init(void);

@@ -1,40 +1,32 @@
 #include "robot_actions.h"
+#include "robot_values.h"
 
-#define MAX_MAPPINGS 12
-
-static BarcodeMapping mappings[MAX_MAPPINGS] = {
-    {'A', ACT_STRAIGHT},    {'1', ACT_STRAIGHT},
-    {'B', ACT_TURN_LEFT},   {'2', ACT_TURN_LEFT},
-    {'C', ACT_TURN_RIGHT},  {'3', ACT_TURN_RIGHT},
-    {'D', ACT_UTURN_LEFT},  {'4', ACT_UTURN_LEFT},
-    {'E', ACT_UTURN_RIGHT}, {'5', ACT_UTURN_RIGHT},
-    {'S', ACT_STOP},        {'0', ACT_STOP}
-};
-static INT mapping_count = 12;
-
-void robot_actions_init(void) {}
-
+/* 39 Code39 symbols x 3 action bits = 117 bits (15 byte container). */
+static uint8_t mappings[15];
 void robot_actions_set_mapping(char code, RobotAction act) {
-    for (int i = 0; i < mapping_count; i++) {
-        if (mappings[i].code == code) {
-            mappings[i].action = act;
-            return;
-        }
-    }
-    if (mapping_count < MAX_MAPPINGS) {
-        mappings[mapping_count].code = code;
-        mappings[mapping_count].action = act;
-        mapping_count++;
-    }
+    unsigned id = robot_barcode_id(code);
+    if (id >= 39U || act > ACT_STOP) return;
+    unsigned at = id*3U, byte = at/8U, shift = at%8U;
+    unsigned word = mappings[byte];
+    if (byte+1U < sizeof(mappings)) word |= (unsigned)mappings[byte+1U] << 8U;
+    word = (word & ~(7U<<shift)) | ((unsigned)act<<shift);
+    mappings[byte] = (uint8_t)word;
+    if (byte+1U < sizeof(mappings)) mappings[byte+1U] = (uint8_t)(word>>8U);
 }
-
 RobotAction robot_actions_get_for_code(char code) {
-    for (int i = 0; i < mapping_count; i++) {
-        if (mappings[i].code == code) {
-            return mappings[i].action;
-        }
-    }
-    return ACT_LINE_FOLLOW;
+    unsigned id = robot_barcode_id(code);
+    if (id >= 39U) return ACT_LINE_FOLLOW;
+    unsigned at=id*3U, byte=at/8U, shift=at%8U, word=mappings[byte];
+    if (byte+1U < sizeof(mappings)) word |= (unsigned)mappings[byte+1U]<<8U;
+    return (RobotAction)((word>>shift)&7U);
+}
+void robot_actions_init(void) {
+    for (unsigned i=0;i<sizeof(mappings);++i) mappings[i]=0;
+    const char codes[]="A1B2C3D4E5S0";
+    const uint8_t actions[]={ACT_STRAIGHT,ACT_STRAIGHT,ACT_TURN_LEFT,ACT_TURN_LEFT,
+        ACT_TURN_RIGHT,ACT_TURN_RIGHT,ACT_UTURN_LEFT,ACT_UTURN_LEFT,
+        ACT_UTURN_RIGHT,ACT_UTURN_RIGHT,ACT_STOP,ACT_STOP};
+    for (unsigned i=0;i<sizeof(actions);++i) robot_actions_set_mapping(codes[i],(RobotAction)actions[i]);
 }
 
 const char* robot_action_to_string(RobotAction act) {

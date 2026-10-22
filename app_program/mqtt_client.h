@@ -3,7 +3,7 @@
 
 #include "buddy4_kernel.h"
 
-typedef void (*mqtt_msg_cb_t)(const char *topic, const char *payload);
+typedef void (*mqtt_msg_cb_t)(const char *topic, const void *payload, UW size);
 
 typedef enum {
     MQTT_ST_DISCONNECTED = 0,

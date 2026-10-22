@@ -22,7 +22,8 @@ bool buddy4_encode(const buddy4_snapshot_t *input, uint8_t faults,
 {
     buddy4_snapshot_t s;
     uint16_t age = UINT16_MAX;
-    if (input == NULL || out == NULL || capacity < BUDDY4_WIRE_SIZE) return false;
+    if (input == NULL || out == NULL || capacity < BUDDY4_WIRE_SIZE ||
+        (faults & (uint8_t)~FAULT_ALL) != 0U) return false;
     s = *input;
     buddy4_apply_freshness(&s, now);
     if (s.sequence != 0U && now >= s.timestamp_us) {

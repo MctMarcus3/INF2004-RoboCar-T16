@@ -40,17 +40,20 @@
  * TM_CONSOLE_USB_CDC is normally set by the build (CONSOLE=usb_cdc in
  * build_make/pico_rp2040.mk); these are the fallbacks.
  *
- * The UART sink is kept enabled alongside USB on purpose.  USB output needs
- * the scheduler and an enumerated host, so it can say nothing about early
- * boot, handler context, or a fault -- exactly the window in which the
- * Phase-0 startup HardFault had to be diagnosed by flashing GPIOs because no
- * console existed. UART0 costs two pins and covers that window.
+ * Encoder GP0/GP1 wiring requires USB-only console output. The UART mirror
+ * and sample UART driver are disabled while ROBOT_ENCODERS_ENABLED is set.
+ * Early boot/panic messages therefore require USB to have initialized.
  */
 #ifndef TM_CONSOLE_USB_CDC
 #define	TM_CONSOLE_USB_CDC	(0)	/* USB CDC-ACM console */
 #endif
 #ifndef TM_CONSOLE_UART
-#define	TM_CONSOLE_UART		(1)	/* UART0 early/panic mirror */
+#include "robot_hardware.h"
+#define TM_CONSOLE_UART (!ROBOT_ENCODERS_ENABLED)
+#endif
+#include "robot_hardware.h"
+#if ROBOT_ENCODERS_ENABLED && (TM_CONSOLE_UART || !TM_CONSOLE_USB_CDC)
+#error "Encoders use GP0/GP1: build with CONSOLE=usb_cdc and TM_CONSOLE_UART=0"
 #endif
 
 #endif /* __TM_CONFIG_H__ */

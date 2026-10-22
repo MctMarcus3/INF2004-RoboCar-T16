@@ -8,7 +8,7 @@ for code in range(256):
  a=m.decode(bytes([1,code,131,0,0,1,0,0]))
  assert a['valid']==((code>>2)<=60 and (code&3)<=2)
 assert m.decode(bytes([1,255,134,4,0,1,0,101]))['pitch_deg'] is None
-for data in [b'',b'\x01'*7,b'\x01'*9,b'\x02'*8]:
+for data in [b'',b'\x01'*7,b'\x01'*9,b'\x02'*8,bytes([1,120,131,128,0,1,0,0])]:
  try: m.decode(data)
  except ValueError: pass
  else: raise AssertionError('malformed frame accepted')

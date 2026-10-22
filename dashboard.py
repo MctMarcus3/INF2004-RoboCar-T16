@@ -5,7 +5,7 @@ Streams telemetry from 'robocar/telemetry' and transmits controls via 'robocar/c
 """
 
 import curses
-import json
+from robot_protocol import decode_telemetry, encode_command
 import time
 import threading
 from collections import deque
@@ -50,7 +50,7 @@ def on_connect(client, userdata, flags, rc, properties=None):
         add_log(f"Broker connection rejected (code {rc})")
 
 
-def on_disconnect(client, userdata, rc, properties=None):
+def on_disconnect(client, userdata, *args):
     global mqtt_connected
     mqtt_connected = False
     add_log("Disconnected from Mosquitto broker.")
@@ -59,16 +59,21 @@ def on_disconnect(client, userdata, rc, properties=None):
 def on_message(client, userdata, msg):
     global telemetry_data
     try:
-        payload = json.loads(msg.payload.decode("utf-8"))
+        payload = decode_telemetry(msg.payload)
         with state_lock:
+            fresh = not msg.retain and payload["sequence"] != telemetry_data.get("sequence")
+            telemetry_data.update(payload)
             telemetry_data["act"] = payload.get("act", "UNKNOWN")
             telemetry_data["code"] = payload.get("code", "NONE")
             telemetry_data["l"] = int(payload.get("l", 0))
             telemetry_data["r"] = int(payload.get("r", 0))
-            telemetry_data["last_seen"] = time.time()
+            if fresh:
+                telemetry_data["last_seen"] = time.monotonic()
+            if msg.retain:
+                telemetry_data["valid"] = 0
             telemetry_data["packets_rx"] += 1
     except Exception as e:
-        add_log(f"JSON Parse Error: {e}")
+        add_log(f"Binary Parse Error: {e}")
 
 
 # --- UI Drawing Routine ---
@@ -116,7 +121,7 @@ def draw_dashboard(stdscr, client):
             logs = list(action_logs)
 
         # Link activity age
-        now = time.time()
+        now = time.monotonic()
         if snap["last_seen"] is None:
             robot_status = "WAITING FOR PICO..."
             robot_color = curses.color_pair(3)
@@ -153,6 +158,8 @@ def draw_dashboard(stdscr, client):
         stdscr.addstr(7, 4, f"Last Barcode   : ")
         stdscr.addstr(f"[{snap['code']}]", curses.color_pair(3) | curses.A_BOLD)
 
+        stdscr.addstr(8, 4, f"Encoder counts: {snap.get('left_count', 0)} / {snap.get('right_count', 0)}  Faults: {snap.get('faults', 0):02x}")
+
         # IR Sensor Visualizer
         stdscr.addstr(9, 4, "Line Trackers  : ")
         
@@ -172,6 +179,11 @@ def draw_dashboard(stdscr, client):
         l_char = "██" if snap["l"] == 1 else "  "
         r_char = "██" if snap["r"] == 1 else "  "
         stdscr.addstr(10, 21, f"|{l_char}|  |{r_char}|", curses.color_pair(4))
+        if snap.get("valid") and snap["last_seen"] is not None and now - snap["last_seen"] <= 3.0:
+            speed_label = f"Speed cm/s: L={snap['left_speed']:5.1f} R={snap['right_speed']:5.1f}"
+        else:
+            speed_label = "Speed cm/s: -- (uncalibrated/invalid/stale)"
+        stdscr.addstr(11, 4, speed_label)
 
         # 4. Command Keybinds Reference Block
         stdscr.addstr(14, 2, "┌─ CONTROL PADS ─────────────────────────────────────────────────────┐")
@@ -183,7 +195,7 @@ def draw_dashboard(stdscr, client):
         # 5. Activity Event Log Block
         stdscr.addstr(19, 2, "EVENT LOG:")
         row = 20
-        for entry in logs:
+        for entry in logs[-max(h - 21, 1):]:
             stdscr.addstr(row, 4, entry[:65], curses.A_DIM)
             row += 1
 
@@ -199,25 +211,25 @@ def draw_dashboard(stdscr, client):
             k = chr(key).lower() if 0 <= key <= 255 else ""
 
             if k == "w" or key == curses.KEY_UP:
-                client.publish(TOPIC_CMD, "CMD:STRAIGHT")
+                client.publish(TOPIC_CMD, encode_command("STRAIGHT"))
                 add_log("TX -> CMD:STRAIGHT")
             elif k == "s" or key == curses.KEY_DOWN:
-                client.publish(TOPIC_CMD, "CMD:STOP")
+                client.publish(TOPIC_CMD, encode_command("STOP"))
                 add_log("TX -> CMD:STOP")
             elif k == "a" or key == curses.KEY_LEFT:
-                client.publish(TOPIC_CMD, "CMD:LEFT")
+                client.publish(TOPIC_CMD, encode_command("LEFT"))
                 add_log("TX -> CMD:LEFT")
             elif k == "d" or key == curses.KEY_RIGHT:
-                client.publish(TOPIC_CMD, "CMD:RIGHT")
+                client.publish(TOPIC_CMD, encode_command("RIGHT"))
                 add_log("TX -> CMD:RIGHT")
             elif k == "q":
-                client.publish(TOPIC_CMD, "CMD:UTURN_L")
+                client.publish(TOPIC_CMD, encode_command("UTURN_L"))
                 add_log("TX -> CMD:UTURN_L")
             elif k == "e":
-                client.publish(TOPIC_CMD, "CMD:UTURN_R")
+                client.publish(TOPIC_CMD, encode_command("UTURN_R"))
                 add_log("TX -> CMD:UTURN_R")
             elif k == " ":
-                client.publish(TOPIC_CMD, "CMD:RESUME")
+                client.publish(TOPIC_CMD, encode_command("RESUME"))
                 add_log("TX -> CMD:RESUME (Auto Line-Follow)")
             elif k == "x" or key == 27:  # ESC or X
                 break

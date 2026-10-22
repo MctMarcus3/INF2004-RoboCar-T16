@@ -14,14 +14,14 @@
 
 typedef struct
 {
-    float roll_deg;
-    float pitch_deg;
-    float heading_deg;
-    float turn_rate_dps;
-    float acceleration_magnitude_g;
-    float current_hump_height_m;
-    float last_hump_height_m;
-    float maximum_hump_height_m;
+    signed int roll_cd : 16;
+    signed int pitch_cd : 15;
+    unsigned int heading_cd : 16;
+    signed int turn_ddps : 14;
+    unsigned int acceleration_mg : 14;
+    signed int current_height_mm : 11;
+    unsigned int last_height_mm : 10;
+    unsigned int maximum_height_mm : 10;
     uint32_t completed_hump_count;
     imu_hump_state_t hump_state : 2;
     imu_motion_event_t motion_event : 3;

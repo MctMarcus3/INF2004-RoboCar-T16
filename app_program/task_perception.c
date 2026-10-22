@@ -3,6 +3,7 @@
 #include "servo.h"
 #include "ultrasonic.h"
 #include "buddy4_kernel.h"
+#include "robot_shared.h"
 
 #define OBSTACLE_DISTANCE_THRESHOLD_CM 15
 
@@ -21,13 +22,14 @@ void perception_task(INT stacd, void *exinf) {
     dist = ultrasonic_read_cm();
 #endif
 
+    (void)robot_shared_update_fault(FAULT_NO_ECHO, ROBOT_ULTRASONIC_ENABLED && dist <= 0);
     robot_state_lock();
     RobotState *st = robot_state_get();
     if (dist > 0) {
       st->front_distance_cm = dist;
       st->obstacle_detected = (dist < OBSTACLE_DISTANCE_THRESHOLD_CM);
     } else {
-      st->front_distance_cm = -1;
+      st->front_distance_cm = 0;
       st->obstacle_detected = FALSE;
     }
 

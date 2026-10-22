@@ -1,6 +1,6 @@
 #include "buddy4_runtime.h"
 #include "buddy4_utk.h"
-#include <math.h>
+
 #include <string.h>
 #include <tm/tmonitor.h>
 #define TIMER_HI (*(volatile const uint32_t *)0x40054024U)
@@ -22,14 +22,6 @@ static uint32_t bounded_u32(uint64_t value)
 {
     return value > UINT32_MAX ? UINT32_MAX : (uint32_t)value;
 }
-static int16_t scaled_i16(float value, float scale)
-{
-    float n = value * scale;
-    if (!isfinite(n)) return 0;
-    if (n > 32767.0F) return INT16_MAX;
-    if (n < -32768.0F) return INT16_MIN;
-    return (int16_t)lroundf(n);
-}
 static void sleep_until(uint64_t deadline)
 {
     uint64_t now = buddy4_time_us();
@@ -45,10 +37,8 @@ bool buddy4_startup_ready(void)
 void buddy4_task(INT stacd, void *exinf)
 {
     uint64_t next;
-    unsigned healthy = 0;
-    bool previous_impact = false;
-    bool gap = false;
-    bool overrun = false;
+    struct { unsigned int healthy : 2; unsigned int previous_impact : 1;
+        unsigned int gap : 1; unsigned int overrun : 1; } history = {0};
     (void)stacd; (void)exinf;
     memset(&snapshot, 0, sizeof(snapshot));
     snapshot.flags = IMU_HEIGHT_EXPERIMENTAL;
@@ -75,9 +65,9 @@ void buddy4_task(INT stacd, void *exinf)
         if (late > snapshot.max_release_lateness_us)
             snapshot.max_release_lateness_us = bounded_u32(late);
         snapshot.flags = IMU_CALIBRATED | IMU_HEIGHT_EXPERIMENTAL;
-        if (overrun) snapshot.flags |= IMU_OVERRUN;
-        overrun = false;
-        if (gap || (snapshot.sequence != 0U &&
+        if (history.overrun) snapshot.flags |= IMU_OVERRUN;
+        history.overrun = false;
+        if (history.gap || (snapshot.sequence != 0U &&
                     start - snapshot.timestamp_us > IMU_STALE_US)) {
             /* Retain calibration and historical hump totals, discard the
              * incomplete sequence and stale velocity BEFORE new processing. */
@@ -85,41 +75,41 @@ void buddy4_task(INT stacd, void *exinf)
             imu.monitor.hump_state = IMU_HUMP_IDLE;
             imu.monitor.hump_sequence_active = false;
             imu.monitor.hump_descent_seen = false;
-            imu.monitor.vertical_velocity_mps = 0.0F;
-            imu.monitor.current_hump_height_m = 0.0F;
-            imu.monitor.peak_hump_height_m = 0.0F;
+            imu.monitor.vertical_velocity_um_s = 0;
+            imu.monitor.current_hump_height_um = 0;
+            imu.monitor.peak_hump_height_um = 0;
             imu.monitor.collision_hold_until_us = 0;
-            healthy = 0;
-            previous_impact = false;
-            gap = false;
+            history.healthy = 0;
+            history.previous_impact = false;
+            history.gap = false;
         }
         if (!buddy4_update(&imu)) {
             snapshot.flags |= IMU_READ_ERROR;
             snapshot.read_errors++;
-            healthy = 0;
-            gap = true;
+            history.healthy = 0;
+            history.gap = true;
         } else {
             r = buddy4_get_report(&imu);
-            if (healthy < IMU_RECOVERY_SAMPLES) healthy++;
-            if (healthy >= IMU_RECOVERY_SAMPLES) snapshot.flags |= IMU_VALID;
+            if (history.healthy < IMU_RECOVERY_SAMPLES) history.healthy++;
+            if (history.healthy >= IMU_RECOVERY_SAMPLES) snapshot.flags |= IMU_VALID;
             snapshot.timestamp_us = r->timestamp_us;
             snapshot.sequence++;
             if (snapshot.sequence == 0U) snapshot.sequence = 1U;
-            snapshot.pitch_cd = scaled_i16(r->pitch_deg, 100.0F);
-            snapshot.roll_cd = scaled_i16(r->roll_deg, 100.0F);
-            snapshot.heading_cd = (uint16_t)lroundf(r->heading_deg * 100.0F) % 36000U;
-            snapshot.turn_ddps = scaled_i16(r->turn_rate_dps, 10.0F);
-            snapshot.acceleration_mg = (uint16_t)lroundf(r->acceleration_magnitude_g * 1000.0F);
-            snapshot.current_height_mm = scaled_i16(r->current_hump_height_m, 1000.0F);
-            snapshot.last_height_mm = scaled_i16(r->last_hump_height_m, 1000.0F);
-            snapshot.maximum_height_mm = scaled_i16(r->maximum_hump_height_m, 1000.0F);
+            snapshot.pitch_cd = r->pitch_cd;
+            snapshot.roll_cd = r->roll_cd;
+            snapshot.heading_cd = r->heading_cd;
+            snapshot.turn_ddps = r->turn_ddps;
+            snapshot.acceleration_mg = r->acceleration_mg;
+            snapshot.current_height_mm = r->current_height_mm;
+            snapshot.last_height_mm = r->last_height_mm;
+            snapshot.maximum_height_mm = r->maximum_height_mm;
             snapshot.completed_humps = r->completed_hump_count;
             snapshot.state = (uint8_t)((unsigned)r->hump_state |
                 ((unsigned)r->motion_event << 2U) |
                 (r->collision_detected ? 32U : 0U) |
                 (r->hump_completed ? 64U : 0U));
-            if (r->collision_detected && !previous_impact) snapshot.impact_count++;
-            previous_impact = r->collision_detected;
+            if (r->collision_detected && !history.previous_impact) snapshot.impact_count++;
+            history.previous_impact = r->collision_detected;
         }
         /* Measure through the protected publication. Metrics appear in the
          * following report, keeping the second copy out of the critical path. */
@@ -131,7 +121,7 @@ void buddy4_task(INT stacd, void *exinf)
         if (finish > next) {
             uint64_t missed = (finish - next) / IMU_PERIOD_US + 1U;
             snapshot.deadline_misses += bounded_u32(missed);
-            overrun = true;
+            history.overrun = true;
             next += missed * IMU_PERIOD_US;
         }
         /* No console or networking in the acquisition task. */

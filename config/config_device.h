@@ -25,8 +25,9 @@
  *	1: Use   0: Do not use
  */
 
-#define DEVCNF_USE_SER		1		// Serial communication device 
-#define DEVCNF_USE_ADC		1		// A/D conversion device
+#include "robot_hardware.h"
+#define DEVCNF_USE_SER (!ROBOT_ENCODERS_ENABLED) /* GP0/GP1 are encoder inputs */
+#define DEVCNF_USE_ADC (!ROBOT_ENCODERS_ENABLED) /* GP26/GP27 are encoder inputs */
 #define DEVCNF_USE_IIC		1		// I2C communication device
 
 #endif	/* __DEV_CONFIG_H__ */

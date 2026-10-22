@@ -1,5 +1,7 @@
 #include "buddy4_kernel.h"
 #include "motor.h"
+#include <stdatomic.h>
+static atomic_ushort command_pair;
 
 #define RP_RESETS_BASE        0x4000C000
 #define RP_RESETS_RESET       (RP_RESETS_BASE + 0x00)
@@ -55,6 +57,8 @@ void motor_set_speed(INT left_speed, INT right_speed) {
     if (left_speed < -100) left_speed = -100;
     if (right_speed > 100) right_speed = 100;
     if (right_speed < -100) right_speed = -100;
+    atomic_store(&command_pair, (uint16_t)((uint8_t)left_speed |
+                                         ((uint16_t)(uint8_t)right_speed << 8U)));
 
     UW duty_left = (UW)((left_speed >= 0 ? left_speed : -left_speed) * PWM_TOP_VAL / 100);
     UW duty_right = (UW)((right_speed >= 0 ? right_speed : -right_speed) * PWM_TOP_VAL / 100);
@@ -79,6 +83,14 @@ void motor_set_speed(INT left_speed, INT right_speed) {
 }
 
 void motor_stop(void) {
+    atomic_store(&command_pair, 0);
     out_w(PWM_CH4_CC, 0);
     out_w(PWM_CH5_CC, 0);
+}
+
+void motor_get_command(int8_t *left, int8_t *right) {
+    uint16_t pair = atomic_load(&command_pair);
+    unsigned l = pair & 255U, r = pair >> 8U;
+    *left = (int8_t)(l <= 127U ? (int)l : (int)l - 256);
+    *right = (int8_t)(r <= 127U ? (int)r : (int)r - 256);
 }

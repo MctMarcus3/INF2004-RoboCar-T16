@@ -20,11 +20,6 @@
 #define MAG_CRB_1P3G            (0x20U)
 #define MAG_CONTINUOUS          (0x00U)
 
-#define STANDARD_GRAVITY_MPS2   (9.80665F)
-#define ACCEL_4G_HR_G_PER_LSB   (0.002F)
-#define MAG_XY_LSB_PER_GAUSS    (1100.0F)
-#define MAG_Z_LSB_PER_GAUSS     (980.0F)
-
 /* RP2040 free-running 1 MHz timer registers. */
 #define RP2040_TIMERAWH (*(volatile const uint32_t *)0x40054024U)
 #define RP2040_TIMERAWL (*(volatile const uint32_t *)0x40054028U)
@@ -174,9 +169,9 @@ bool lsm303dlhc_init(lsm303dlhc_t *device, const UB *i2c_device_name)
 }
 
 bool lsm303dlhc_read_accelerometer(lsm303dlhc_t *device,
-                                   float *ax_mps2,
-                                   float *ay_mps2,
-                                   float *az_mps2)
+                                   int16_t *ax_mg,
+                                   int16_t *ay_mg,
+                                   int16_t *az_mg)
 {
     uint8_t data[6];
     int16_t raw_x;
@@ -184,7 +179,7 @@ bool lsm303dlhc_read_accelerometer(lsm303dlhc_t *device,
     int16_t raw_z;
 
     if ((device == NULL) || (!device->initialized) ||
-        (ax_mps2 == NULL) || (ay_mps2 == NULL) || (az_mps2 == NULL))
+        (ax_mg == NULL) || (ay_mg == NULL) || (az_mg == NULL))
     {
         return false;
     }
@@ -206,16 +201,16 @@ bool lsm303dlhc_read_accelerometer(lsm303dlhc_t *device,
     raw_y = (int16_t)(raw_y >> 4);
     raw_z = (int16_t)(raw_z >> 4);
 
-    *ax_mps2 = (float)raw_x * ACCEL_4G_HR_G_PER_LSB * STANDARD_GRAVITY_MPS2;
-    *ay_mps2 = (float)raw_y * ACCEL_4G_HR_G_PER_LSB * STANDARD_GRAVITY_MPS2;
-    *az_mps2 = (float)raw_z * ACCEL_4G_HR_G_PER_LSB * STANDARD_GRAVITY_MPS2;
+    *ax_mg = (int16_t)(raw_x * 2);
+    *ay_mg = (int16_t)(raw_y * 2);
+    *az_mg = (int16_t)(raw_z * 2);
     return true;
 }
 
 bool lsm303dlhc_read_magnetometer(lsm303dlhc_t *device,
-                                  float *mx_gauss,
-                                  float *my_gauss,
-                                  float *mz_gauss)
+                                  int32_t *mx_mgauss,
+                                  int32_t *my_mgauss,
+                                  int32_t *mz_mgauss)
 {
     uint8_t data[6];
     int16_t raw_x;
@@ -223,7 +218,7 @@ bool lsm303dlhc_read_magnetometer(lsm303dlhc_t *device,
     int16_t raw_z;
 
     if ((device == NULL) || (!device->initialized) ||
-        (mx_gauss == NULL) || (my_gauss == NULL) || (mz_gauss == NULL))
+        (mx_mgauss == NULL) || (my_mgauss == NULL) || (mz_mgauss == NULL))
     {
         return false;
     }
@@ -241,9 +236,9 @@ bool lsm303dlhc_read_magnetometer(lsm303dlhc_t *device,
     raw_z = (int16_t)(((uint16_t)data[2] << 8U) | data[3]);
     raw_y = (int16_t)(((uint16_t)data[4] << 8U) | data[5]);
 
-    *mx_gauss = (float)raw_x / MAG_XY_LSB_PER_GAUSS;
-    *my_gauss = (float)raw_y / MAG_XY_LSB_PER_GAUSS;
-    *mz_gauss = (float)raw_z / MAG_Z_LSB_PER_GAUSS;
+    *mx_mgauss = (int32_t)raw_x * 1000 / 1100;
+    *my_mgauss = (int32_t)raw_y * 1000 / 1100;
+    *mz_mgauss = (int32_t)raw_z * 1000 / 980;
     return true;
 }
 
@@ -255,18 +250,14 @@ bool lsm303dlhc_read(lsm303dlhc_t *device,
         return false;
     }
 
-    if (!lsm303dlhc_read_accelerometer(device,
-                                       &sample->ax_mps2,
-                                       &sample->ay_mps2,
-                                       &sample->az_mps2) ||
-        !lsm303dlhc_read_magnetometer(device,
-                                      &sample->mx_gauss,
-                                      &sample->my_gauss,
-                                      &sample->mz_gauss))
-    {
-        return false;
-    }
-
+    int16_t ax, ay, az;
+    int32_t mx, my, mz;
+    sample->valid = 0;
+    if (!lsm303dlhc_read_accelerometer(device, &ax, &ay, &az) ||
+        !lsm303dlhc_read_magnetometer(device, &mx, &my, &mz)) return false;
+    sample->ax_mg = ax; sample->ay_mg = ay; sample->az_mg = az;
+    sample->mx_mgauss = mx; sample->my_mgauss = my; sample->mz_mgauss = mz;
+    sample->valid = 1;
     sample->timestamp_us = monotonic_time_us();
     return true;
 }

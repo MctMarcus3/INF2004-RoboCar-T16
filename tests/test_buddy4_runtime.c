@@ -35,10 +35,10 @@ bool lsm303dlhc_init(lsm303dlhc_t *d,const UB *name) {
 void lsm303dlhc_close(lsm303dlhc_t *d) { closed++;d->initialized=false; }
 bool lsm303dlhc_read(lsm303dlhc_t *d,lsm303dlhc_sample_t *s) {
     assert(d->initialized);
-    memset(s,0,sizeof(*s));s->az_mps2=9.80665F;s->mx_gauss=0.4F;
+    memset(s,0,sizeof(*s));s->az_mg=1000;s->mx_mgauss=400;s->valid=1;
     s->timestamp_us=clock_us;
     /* First calibration rejected for a tilted/moving vehicle. */
-    if (fail_cal_once) { s->ay_mps2=3; fail_cal_once=false; return true; }
+    if (fail_cal_once) { s->ay_mg=306; fail_cal_once=false; return true; }
     /* calibration delays are 10ms; after 200 healthy samples, runtime starts.
      * Detect via total read count to keep this test independent of internals. */
     static unsigned good_reads;

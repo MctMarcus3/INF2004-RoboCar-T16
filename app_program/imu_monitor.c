@@ -1,532 +1,181 @@
 #include "imu_monitor.h"
-
-#include <math.h>
+#include "fixed_math.h"
 #include <stddef.h>
 #include <string.h>
+#include <stdlib.h>
 
-#define STANDARD_GRAVITY_MPS2 (9.80665F)
-#define RAD_TO_DEG             (57.2957795131F)
-#define DEG_TO_RAD             (0.01745329252F)
-#define MIN_CALIBRATION_SAMPLES (100U)
-
-static float clamp_value(float value, float minimum, float maximum)
-{
-    if (value < minimum)
-    {
-        return minimum;
-    }
-    if (value > maximum)
-    {
-        return maximum;
-    }
-    return value;
+static int heading_difference(int current, int previous) {
+    int delta = current - previous;
+    if (delta > 18000) delta -= 36000;
+    if (delta < -18000) delta += 36000;
+    return delta;
 }
-
-static float wrap_heading_deg(float heading)
-{
-    while (heading < 0.0F)
-    {
-        heading += 360.0F;
-    }
-    while (heading >= 360.0F)
-    {
-        heading -= 360.0F;
-    }
-    return heading;
+static void reset_hump(imu_monitor_t *m) {
+    m->hump_sequence_active = m->hump_descent_seen = 0;
+    m->hump_elapsed_us = m->hump_level_wait_us = 0;
+    m->vertical_velocity_um_s = 0;
+    m->current_hump_height_um = 0;
+    m->peak_hump_height_um = 0;
 }
-
-static float heading_difference_deg(float current, float previous)
-{
-    float difference = current - previous;
-
-    if (difference > 180.0F)
-    {
-        difference -= 360.0F;
+static void update_hump(imu_monitor_t *m, const imu_monitor_config_t *c, uint32_t dt) {
+    imu_hump_state_t old = m->hump_state, next = old;
+    m->hump_completed = 0;
+    if (m->pitch_cd >= (int)c->climb_pitch_cd) next = IMU_HUMP_CLIMBING;
+    else if (m->pitch_cd <= -(int)c->descend_pitch_cd) next = IMU_HUMP_DESCENDING;
+    else if (abs(m->pitch_cd) <= (int)c->level_pitch_cd) next = IMU_HUMP_IDLE;
+    m->hump_state = next;
+    if (next == IMU_HUMP_CLIMBING && old != IMU_HUMP_CLIMBING) {
+        reset_hump(m);
+        m->hump_sequence_active = 1;
+        m->previous_vertical_acceleration_mg = m->vertical_acceleration_mg;
     }
-    else if (difference < -180.0F)
-    {
-        difference += 360.0F;
+    if (next == IMU_HUMP_DESCENDING && m->hump_sequence_active) {
+        m->hump_descent_seen = 1;
+        m->hump_level_wait_us = 0;
     }
-    return difference;
-}
-
-static float blend_heading(float previous, float current, float alpha)
-{
-    float difference = heading_difference_deg(current, previous);
-    return wrap_heading_deg(previous + ((1.0F - alpha) * difference));
-}
-
-static void reset_hump_measurement(imu_monitor_t *monitor)
-{
-    monitor->hump_sequence_active = false;
-    monitor->hump_descent_seen = false;
-
-    monitor->hump_elapsed_s = 0.0F;
-    monitor->hump_level_wait_s = 0.0F;
-
-    monitor->vertical_velocity_mps = 0.0F;
-    monitor->current_hump_height_m = 0.0F;
-    monitor->peak_hump_height_m = 0.0F;
-}
-
-static void update_hump_state(imu_monitor_t *monitor,
-                              const imu_monitor_config_t *config,
-                              float dt_s)
-{
-    imu_hump_state_t previous_state;
-    imu_hump_state_t new_state;
-    float new_velocity;
-
-    monitor->hump_completed = false;
-
-    previous_state = monitor->hump_state;
-    new_state = previous_state;
-
-    /*
-     * Displayed terrain state follows the current filtered pitch.
-     *
-     * >= +4 degrees: climbing
-     * <= -4 degrees: descending
-     * -2 to +2 degrees: idle
-     *
-     * Between 2 and 4 degrees, retain the previous state to provide
-     * hysteresis and prevent state flickering.
-     */
-    if (monitor->pitch_deg >= config->climb_pitch_deg)
-    {
-        new_state = IMU_HUMP_CLIMBING;
-    }
-    else if (monitor->pitch_deg <= -config->descend_pitch_deg)
-    {
-        new_state = IMU_HUMP_DESCENDING;
-    }
-    else if (fabsf(monitor->pitch_deg) <= config->level_pitch_deg)
-    {
-        new_state = IMU_HUMP_IDLE;
-    }
-    else
-    {
-        /* Keep the previous state inside the hysteresis region. */
-    }
-
-    monitor->hump_state = new_state;
-
-    /*
-     * Entering CLIMBING starts a new possible hump measurement.
-     */
-    if ((new_state == IMU_HUMP_CLIMBING) &&
-        (previous_state != IMU_HUMP_CLIMBING))
-    {
-        reset_hump_measurement(monitor);
-
-        monitor->hump_sequence_active = true;
-        monitor->previous_vertical_acceleration_mps2 =
-            monitor->vertical_acceleration_mps2;
-    }
-
-    /*
-     * DESCENDING may be displayed directly even if no climb happened,
-     * but it only contributes to a completed hump when a climb already
-     * started the sequence.
-     */
-    if ((new_state == IMU_HUMP_DESCENDING) &&
-        monitor->hump_sequence_active)
-    {
-        monitor->hump_descent_seen = true;
-        monitor->hump_level_wait_s = 0.0F;
-    }
-
-    if (!monitor->hump_sequence_active)
-    {
-        monitor->vertical_velocity_mps = 0.0F;
-        monitor->current_hump_height_m = 0.0F;
-        monitor->peak_hump_height_m = 0.0F;
+    if (!m->hump_sequence_active) {
+        m->vertical_velocity_um_s = m->current_hump_height_um = m->peak_hump_height_um = 0;
         return;
     }
-
-    monitor->hump_elapsed_s += dt_s;
-
-    /*
-     * Cancel a malformed sequence that takes too long.
-     */
-    if (monitor->hump_elapsed_s >=
-        config->maximum_hump_duration_s)
-    {
-        reset_hump_measurement(monitor);
-        return;
-    }
-
-    /*
-     * Experimental height integration.
-     */
-    new_velocity =
-        monitor->vertical_velocity_mps +
-        (0.5F *
-         (monitor->previous_vertical_acceleration_mps2 +
-          monitor->vertical_acceleration_mps2) *
-         dt_s);
-
-    monitor->current_hump_height_m +=
-        0.5F *
-        (monitor->vertical_velocity_mps + new_velocity) *
-        dt_s;
-
-    monitor->vertical_velocity_mps = new_velocity;
-    monitor->previous_vertical_acceleration_mps2 =
-        monitor->vertical_acceleration_mps2;
-
-    if (monitor->current_hump_height_m >
-        monitor->peak_hump_height_m)
-    {
-        monitor->peak_hump_height_m =
-            monitor->current_hump_height_m;
-    }
-
-    /*
-     * Reject an obviously impossible estimate.
-     */
-    if (fabsf(monitor->current_hump_height_m) >
-        config->maximum_hump_height_limit_m)
-    {
-        reset_hump_measurement(monitor);
-        return;
-    }
-
-    /*
-     * The vehicle is currently level.
-     */
-    if (new_state == IMU_HUMP_IDLE)
-    {
-        if (monitor->hump_descent_seen)
-        {
-            /*
-             * Valid sequence:
-             * climbing -> descending -> idle
-             */
-            monitor->last_completed_hump_height_m =
-                fmaxf(0.0F, monitor->peak_hump_height_m);
-
-            monitor->completed_hump_count++;
-            monitor->hump_completed = true;
-
-            if (monitor->last_completed_hump_height_m >
-                monitor->maximum_hump_height_m)
-            {
-                monitor->maximum_hump_height_m =
-                    monitor->last_completed_hump_height_m;
-            }
-
-            reset_hump_measurement(monitor);
+    uint32_t elapsed = m->hump_elapsed_us + dt;
+    if (elapsed >= c->maximum_hump_duration_ms * 1000U) { reset_hump(m); return; }
+    m->hump_elapsed_us = elapsed;
+    /* 1 mg = 9806.65 micrometres/s^2. Trapezoidal integration; products
+     * use 64-bit working arithmetic before checking every stored bound. */
+    int64_t velocity = m->vertical_velocity_um_s +
+        (int64_t)(m->previous_vertical_acceleration_mg + m->vertical_acceleration_mg)
+        * 980665 * dt / 200000000;
+    int64_t height = m->current_hump_height_um +
+        ((int64_t)m->vertical_velocity_um_s + velocity) * dt / 2000000;
+    int64_t height_limit = (int64_t)c->maximum_hump_height_mm * 1000;
+    if (velocity < -500000000 || velocity > 500000000 ||
+        height < -height_limit || height > height_limit) { reset_hump(m); return; }
+    m->vertical_velocity_um_s = (int32_t)velocity;
+    m->current_hump_height_um = (int32_t)height;
+    m->previous_vertical_acceleration_mg = m->vertical_acceleration_mg;
+    if (height > (int64_t)m->peak_hump_height_um) m->peak_hump_height_um = (uint32_t)height;
+    if (next == IMU_HUMP_IDLE) {
+        if (m->hump_descent_seen) {
+            m->last_completed_hump_height_mm = (m->peak_hump_height_um + 500U) / 1000U;
+            if (m->completed_hump_count != UINT32_MAX) m->completed_hump_count++;
+            m->hump_completed = 1;
+            if (m->last_completed_hump_height_mm > m->maximum_hump_height_mm)
+                m->maximum_hump_height_mm = m->last_completed_hump_height_mm;
+            reset_hump(m);
+        } else {
+            uint32_t wait = m->hump_level_wait_us + dt;
+            if (wait >= c->hump_level_abort_ms * 1000U) reset_hump(m);
+            else m->hump_level_wait_us = wait;
         }
-        else
-        {
-            /*
-             * The car became level after climbing, but we have not
-             * observed the descent yet. Allow a short period for a
-             * level hump crest.
-             */
-            monitor->hump_level_wait_s += dt_s;
-
-            if (monitor->hump_level_wait_s >=
-                config->hump_level_abort_s)
-            {
-                /*
-                 * Sequence was only:
-                 * climbing -> idle
-                 *
-                 * Cancel it without recording a completed hump.
-                 */
-                reset_hump_measurement(monitor);
-            }
-        }
-    }
-    else
-    {
-        monitor->hump_level_wait_s = 0.0F;
-    }
+    } else m->hump_level_wait_us = 0;
 }
-
-static void classify_motion(imu_monitor_t *monitor,
-                            const imu_monitor_config_t *config)
-{
-    if (monitor->collision_detected)
-    {
-        monitor->motion_event = IMU_EVENT_SUDDEN_IMPACT;
-    }
-    else if (monitor->hump_state == IMU_HUMP_CLIMBING)
-    {
-        monitor->motion_event = IMU_EVENT_CLIMBING_HUMP;
-    }
-    else if (monitor->hump_state == IMU_HUMP_DESCENDING)
-    {
-        monitor->motion_event = IMU_EVENT_DESCENDING_HUMP;
-    }
-    else if (fabsf(monitor->turn_rate_dps) >=
-             config->turn_rate_threshold_dps)
-    {
-        monitor->motion_event = IMU_EVENT_TURNING;
-    }
-
-    else if ((fabsf(monitor->pitch_deg) <=
-          config->acceleration_level_pitch_deg) &&
-         (fabsf(monitor->roll_deg) <=
-          config->acceleration_level_roll_deg) &&
-         (fabsf(monitor->forward_acceleration_mps2) >=
-          config->acceleration_threshold_mps2))
-    {
-        /*
-        * Only use X acceleration when the sensor is approximately level.
-        * Otherwise gravity projected onto X could look like acceleration.
-        */
-        monitor->motion_event = IMU_EVENT_ACCELERATING;
-    }
-    else if ((fabsf(monitor->vertical_acceleration_mps2) <=
-            config->stationary_threshold_mps2) &&
-            (fabsf(monitor->turn_rate_dps) <
-            config->turn_rate_threshold_dps))
-    {
-        monitor->motion_event = IMU_EVENT_STATIONARY;
-    }
-    else
-    {
-        monitor->motion_event = IMU_EVENT_MOVING;
-    }
+static void classify(imu_monitor_t *m, const imu_monitor_config_t *c) {
+    if (m->collision_detected) m->motion_event = IMU_EVENT_SUDDEN_IMPACT;
+    else if (m->hump_state == IMU_HUMP_CLIMBING) m->motion_event = IMU_EVENT_CLIMBING_HUMP;
+    else if (m->hump_state == IMU_HUMP_DESCENDING) m->motion_event = IMU_EVENT_DESCENDING_HUMP;
+    else if (abs(m->turn_ddps) >= (int)c->turn_threshold_ddps) m->motion_event = IMU_EVENT_TURNING;
+    else if (abs(m->pitch_cd) <= (int)c->acceleration_level_pitch_cd &&
+             abs(m->roll_cd) <= (int)c->acceleration_level_roll_cd &&
+             abs(m->forward_acceleration_mg) >= (int)c->acceleration_threshold_mg)
+        m->motion_event = IMU_EVENT_ACCELERATING;
+    else if (abs(m->vertical_acceleration_mg) <= (int)c->stationary_threshold_mg)
+        m->motion_event = IMU_EVENT_STATIONARY;
+    else m->motion_event = IMU_EVENT_MOVING;
 }
-
-imu_monitor_config_t imu_monitor_default_config(void)
-{
-    imu_monitor_config_t config;
-
-    config.tilt_filter_alpha = 0.70F;
-    config.heading_filter_alpha = 0.80F;
-    config.climb_pitch_deg = 4.0F;
-    config.descend_pitch_deg = 4.0F;
-    config.level_pitch_deg = 2.0F;
-    config.turn_rate_threshold_dps = 25.0F;
-    config.impact_threshold_g = 1.5F;
-    config.acceleration_threshold_mps2 = 0.8F;
-    config.stationary_threshold_mps2 = 0.25F;
-    config.collision_hold_s = 0.30F;
-
-    /*
-    * Allow up to 0.5 seconds at a level crest while waiting
-    * for the downward side of the hump.
-    */
-    config.hump_level_abort_s = 0.5F;
-
-    /*
-    * Cancel any incomplete hump after three seconds.
-    */
-    config.maximum_hump_duration_s = 3.0F;
-
-    /*
-    * Reject impossible car-hump estimates above one metre.
-    */
-    config.maximum_hump_height_limit_m = 1.0F;
-
-    /* Only classify X-axis acceleration while approximately level. */
-    config.acceleration_level_pitch_deg = 3.0F;
-    config.acceleration_level_roll_deg = 5.0F;
-
-    config.maximum_dt_s = 0.05F;
-
-    return config;
+imu_monitor_config_t imu_monitor_default_config(void) {
+    imu_monitor_config_t c = {0};
+    c.tilt_alpha_milli = 700; c.heading_alpha_milli = 800;
+    c.climb_pitch_cd = c.descend_pitch_cd = 400; c.level_pitch_cd = 200;
+    c.turn_threshold_ddps = 250; c.impact_threshold_mg = 1500;
+    c.acceleration_threshold_mg = 82; c.stationary_threshold_mg = 25;
+    c.collision_hold_ms = 300; c.hump_level_abort_ms = 500;
+    c.maximum_hump_duration_ms = 3000; c.maximum_hump_height_mm = 1000;
+    c.acceleration_level_pitch_cd = 300; c.acceleration_level_roll_cd = 500;
+    c.maximum_dt_us = 50000;
+    return c;
 }
-
-void imu_monitor_init(imu_monitor_t *monitor)
-{
-    if (monitor != NULL)
-    {
-        (void)memset(monitor, 0, sizeof(*monitor));
-        monitor->hump_state = IMU_HUMP_IDLE;
-        monitor->motion_event = IMU_EVENT_STATIONARY;
-    }
-}
-
-void imu_accel_calibration_begin(imu_accel_calibration_t *calibration)
-{
-    if (calibration != NULL)
-    {
-        (void)memset(calibration, 0, sizeof(*calibration));
-    }
-}
-
-bool imu_accel_calibration_add(imu_accel_calibration_t *calibration,
-                               const imu_sample_t *sample)
-{
-    if ((calibration == NULL) || (sample == NULL))
-    {
-        return false;
-    }
-
-    calibration->sum_ax += sample->ax_mps2;
-    calibration->sum_ay += sample->ay_mps2;
-    calibration->sum_az += sample->az_mps2;
-    calibration->sample_count++;
+void imu_monitor_init(imu_monitor_t *m) { if (m) memset(m, 0, sizeof(*m)); }
+void imu_accel_calibration_begin(imu_accel_calibration_t *c) { if (c) memset(c, 0, sizeof(*c)); }
+bool imu_accel_calibration_add(imu_accel_calibration_t *c, const imu_sample_t *s) {
+    if (!c || !s || !s->valid || abs(s->ax_mg) > 4096 || abs(s->ay_mg) > 4096 ||
+        abs(s->az_mg) > 4096 || c->sample_count == UINT16_MAX) return false;
+    c->sum_ax += s->ax_mg; c->sum_ay += s->ay_mg; c->sum_az += s->az_mg;
+    c->square_ax += (int64_t)s->ax_mg * s->ax_mg;
+    c->square_ay += (int64_t)s->ay_mg * s->ay_mg;
+    c->square_az += (int64_t)s->az_mg * s->az_mg;
+    c->sample_count++;
     return true;
 }
-
-bool imu_accel_calibration_finish(imu_monitor_t *monitor,
-                                  const imu_accel_calibration_t *calibration)
-{
-    float sample_count;
-
-    if ((monitor == NULL) || (calibration == NULL) ||
-        (calibration->sample_count < MIN_CALIBRATION_SAMPLES))
-    {
-        return false;
-    }
-
-    sample_count = (float)calibration->sample_count;
-    monitor->accel_bias_x_mps2 = (float)(calibration->sum_ax / sample_count);
-    monitor->accel_bias_y_mps2 = (float)(calibration->sum_ay / sample_count);
-    monitor->accel_bias_z_mps2 =
-        (float)(calibration->sum_az / sample_count) - STANDARD_GRAVITY_MPS2;
-
+bool imu_accel_calibration_finish(imu_monitor_t *m, const imu_accel_calibration_t *c) {
+    if (!m || !c || c->sample_count < 100) return false;
+    m->accel_bias_x_mg = c->sum_ax / c->sample_count;
+    m->accel_bias_y_mg = c->sum_ay / c->sample_count;
+    m->accel_bias_z_mg = c->sum_az / c->sample_count - 1000;
     return true;
 }
-
-void imu_monitor_set_magnetometer_offsets(imu_monitor_t *monitor,
-                                          float x_offset_gauss,
-                                          float y_offset_gauss,
-                                          float z_offset_gauss)
-{
-    if (monitor != NULL)
-    {
-        monitor->mag_offset_x_gauss = x_offset_gauss;
-        monitor->mag_offset_y_gauss = y_offset_gauss;
-        monitor->mag_offset_z_gauss = z_offset_gauss;
-    }
+void imu_monitor_set_magnetometer_offsets(imu_monitor_t *m, int32_t x, int32_t y, int32_t z) {
+    if (!m) return;
+    m->mag_offset_x_mgauss = fx_clamp(x, -65536, 65535);
+    m->mag_offset_y_mgauss = fx_clamp(y, -65536, 65535);
+    m->mag_offset_z_mgauss = fx_clamp(z, -65536, 65535);
 }
-
-bool imu_monitor_update(imu_monitor_t *monitor,
-                        const imu_monitor_config_t *config,
-                        const imu_sample_t *sample)
-{
-    float ax;
-    float ay;
-    float az;
-    float mx;
-    float my;
-    float mz;
-    float roll_rad;
-    float pitch_rad;
-    float raw_roll_deg;
-    float raw_pitch_deg;
-    float horizontal_x;
-    float horizontal_y;
-    float raw_heading_deg;
-    float acceleration_magnitude;
-    float dt_s;
-    float previous_heading;
-
-    if ((monitor == NULL) || (config == NULL) || (sample == NULL))
-    {
-        return false;
+bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const imu_sample_t *s) {
+    if (!m || !c || !s || !s->valid || abs(s->ax_mg) > 4096 ||
+        abs(s->ay_mg) > 4096 || abs(s->az_mg) > 4096 || c->tilt_alpha_milli > 1000 ||
+        c->heading_alpha_milli > 1000 || c->maximum_dt_us < 100 || c->maximum_dt_us > 50000 ||
+        c->maximum_hump_height_mm > 1000 || c->climb_pitch_cd > 9000 ||
+        c->descend_pitch_cd > 9000 || c->level_pitch_cd > 9000 ||
+        c->acceleration_level_pitch_cd > 9000 || c->acceleration_level_roll_cd > 18000 ||
+        (m->initialized && s->timestamp_us <= m->previous_timestamp_us)) return false;
+    int32_t ax = s->ax_mg - m->accel_bias_x_mg;
+    int32_t ay = s->ay_mg - m->accel_bias_y_mg;
+    int32_t az = s->az_mg - m->accel_bias_z_mg;
+    if (abs(ax) > 8191 || abs(ay) > 8191 || abs(az) > 8191) return false;
+    uint32_t magnitude = fx_isqrt((int64_t)ax*ax + (int64_t)ay*ay + (int64_t)az*az);
+    if (!magnitude) return false; /* gravity-based orientation undefined */
+    int32_t mx = s->mx_mgauss - m->mag_offset_x_mgauss;
+    int32_t my = s->my_mgauss - m->mag_offset_y_mgauss;
+    int32_t mz = s->mz_mgauss - m->mag_offset_z_mgauss;
+    int32_t raw_roll = fx_atan2_cd(ay, az);
+    int32_t raw_pitch = fx_atan2_cd(-ax, (int32_t)fx_isqrt((int64_t)ay*ay + (int64_t)az*az));
+    int32_t roll = raw_roll, pitch = raw_pitch;
+    if (m->initialized) {
+        roll = (c->tilt_alpha_milli*m->roll_cd + (1000-(int)c->tilt_alpha_milli)*raw_roll)/1000;
+        pitch = (c->tilt_alpha_milli*m->pitch_cd + (1000-(int)c->tilt_alpha_milli)*raw_pitch)/1000;
     }
-
-    if (!isfinite(sample->ax_mps2) || !isfinite(sample->ay_mps2) ||
-        !isfinite(sample->az_mps2) || !isfinite(sample->mx_gauss) ||
-        !isfinite(sample->my_gauss) || !isfinite(sample->mz_gauss)) return false;
-
-    ax = sample->ax_mps2 - monitor->accel_bias_x_mps2;
-    ay = sample->ay_mps2 - monitor->accel_bias_y_mps2;
-    az = sample->az_mps2 - monitor->accel_bias_z_mps2;
-    mx = sample->mx_gauss - monitor->mag_offset_x_gauss;
-    my = sample->my_gauss - monitor->mag_offset_y_gauss;
-    mz = sample->mz_gauss - monitor->mag_offset_z_gauss;
-
-    raw_roll_deg = atan2f(ay, az) * RAD_TO_DEG;
-    raw_pitch_deg = atan2f(-ax, sqrtf((ay * ay) + (az * az))) * RAD_TO_DEG;
-
-    if (!monitor->initialized)
-    {
-        monitor->roll_deg = raw_roll_deg;
-        monitor->pitch_deg = raw_pitch_deg;
+    int32_t sr, cr, sp, cp;
+    fx_sincos_q15(roll, &sr, &cr); fx_sincos_q15(pitch, &sp, &cp);
+    int32_t hx = (int32_t)(((int64_t)mx*cp + (int64_t)mz*sp)/32768);
+    int32_t hy = (int32_t)(((int64_t)mx*sr*sp / 32768 + (int64_t)my*cr -
+                          (int64_t)mz*sr*cp / 32768)/32768);
+    if (!hx && !hy) return false; /* compass direction undefined */
+    int32_t raw_heading = fx_atan2_cd(-hy, hx);
+    if (raw_heading < 0) raw_heading += 36000;
+    m->roll_cd = roll; m->pitch_cd = pitch;
+    m->acceleration_mg = magnitude;
+    m->forward_acceleration_mg = ax;
+    m->vertical_acceleration_mg = (int)magnitude - 1000;
+    if (magnitude >= c->impact_threshold_mg)
+        m->collision_hold_until_us = s->timestamp_us + (uint64_t)c->collision_hold_ms*1000;
+    m->collision_detected = m->collision_hold_until_us && s->timestamp_us < m->collision_hold_until_us;
+    if (!m->initialized) {
+        m->heading_cd = raw_heading; m->turn_ddps = 0;
+        m->previous_vertical_acceleration_mg = m->vertical_acceleration_mg;
+        m->initialized = 1;
+    } else {
+        uint64_t actual_dt = s->timestamp_us - m->previous_timestamp_us;
+        uint32_t dt = actual_dt > c->maximum_dt_us ? c->maximum_dt_us : (uint32_t)actual_dt;
+        if (dt < 100) dt = 100;
+        int32_t delta = heading_difference(raw_heading, m->heading_cd);
+        int32_t heading = (int32_t)m->heading_cd + (1000-(int)c->heading_alpha_milli)*delta/1000;
+        if (heading < 0) heading += 36000;
+        if (heading >= 36000) heading -= 36000;
+        m->turn_ddps = fx_clamp((int64_t)heading_difference(heading,m->heading_cd)*100000/dt, -7200,7200);
+        m->heading_cd = heading;
+        update_hump(m,c,dt);
     }
-    else
-    {
-        monitor->roll_deg =
-            (config->tilt_filter_alpha * monitor->roll_deg) +
-            ((1.0F - config->tilt_filter_alpha) * raw_roll_deg);
-        monitor->pitch_deg =
-            (config->tilt_filter_alpha * monitor->pitch_deg) +
-            ((1.0F - config->tilt_filter_alpha) * raw_pitch_deg);
-    }
-
-    roll_rad = monitor->roll_deg * DEG_TO_RAD;
-    pitch_rad = monitor->pitch_deg * DEG_TO_RAD;
-
-    horizontal_x = (mx * cosf(pitch_rad)) + (mz * sinf(pitch_rad));
-    horizontal_y = (mx * sinf(roll_rad) * sinf(pitch_rad)) +
-                   (my * cosf(roll_rad)) -
-                   (mz * sinf(roll_rad) * cosf(pitch_rad));
-    raw_heading_deg = wrap_heading_deg(atan2f(-horizontal_y,
-                                             horizontal_x) * RAD_TO_DEG);
-
-    acceleration_magnitude = sqrtf((ax * ax) + (ay * ay) + (az * az));
-    monitor->acceleration_magnitude_g =
-        acceleration_magnitude / STANDARD_GRAVITY_MPS2;
-    /*
-     * With no gyroscope, gravity and vehicle acceleration cannot be fully
-     * separated from the accelerometer alone. X is still the most useful
-     * forward-acceleration indicator when the chassis is approximately level.
-     */
-    monitor->forward_acceleration_mps2 = ax;
-    monitor->vertical_acceleration_mps2 =
-        acceleration_magnitude - STANDARD_GRAVITY_MPS2;
-    /*
-    * Keep a detected collision active for 300 ms so that the
-    * serial reporter and vehicle controller cannot miss it.
-    */
-    if (monitor->acceleration_magnitude_g >= config->impact_threshold_g)
-    {
-        monitor->collision_hold_until_us =
-            sample->timestamp_us +
-            (uint64_t)(config->collision_hold_s * 1000000.0F);
-    }
-
-    monitor->collision_detected =
-        (monitor->collision_hold_until_us != 0U) &&
-        (sample->timestamp_us < monitor->collision_hold_until_us);
-
-    if (!monitor->initialized)
-    {
-        monitor->heading_deg = raw_heading_deg;
-        monitor->previous_heading_deg = raw_heading_deg;
-        monitor->previous_timestamp_us = sample->timestamp_us;
-        monitor->previous_vertical_acceleration_mps2 =
-            monitor->vertical_acceleration_mps2;
-        monitor->turn_rate_dps = 0.0F;
-        monitor->initialized = true;
-        classify_motion(monitor, config);
-        return true;
-    }
-
-    if (sample->timestamp_us <= monitor->previous_timestamp_us)
-    {
-        return false;
-    }
-
-    dt_s = (float)(sample->timestamp_us - monitor->previous_timestamp_us) /
-           1000000.0F;
-    dt_s = clamp_value(dt_s, 0.0001F, config->maximum_dt_s);
-
-    previous_heading = monitor->heading_deg;
-    monitor->heading_deg = blend_heading(monitor->heading_deg,
-                                         raw_heading_deg,
-                                         config->heading_filter_alpha);
-    monitor->turn_rate_dps = heading_difference_deg(monitor->heading_deg,
-                                                    previous_heading) / dt_s;
-    monitor->turn_rate_dps = clamp_value(monitor->turn_rate_dps,
-                                         -720.0F,
-                                         720.0F);
-
-    update_hump_state(monitor, config, dt_s);
-    classify_motion(monitor, config);
-
-    monitor->previous_heading_deg = monitor->heading_deg;
-    monitor->previous_timestamp_us = sample->timestamp_us;
+    classify(m,c);
+    m->previous_timestamp_us = s->timestamp_us;
     return true;
 }
 

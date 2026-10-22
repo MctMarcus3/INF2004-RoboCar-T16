@@ -47,6 +47,7 @@ LOCAL const UW module_tbl[] = {
 	RESETS_RESET_IO_BANK0,		/* IO_BANK0 */
 	RESETS_RESET_PADS_BANK0,	/* PADS_BANK0 */
 	RESETS_RESET_UART0,		/* UART0 */
+	RESETS_RESET_TIMER,		/* application microsecond clock */
 
 #if TM_WIFI_CYW43
 	/* The Pico W radio transport runs a PIO state machine with two DMA
@@ -77,11 +78,14 @@ LOCAL const T_SETUP_REG pinfnc_tbl[] = {
 	// {GPIO_CTRL(BOARD_LED_PIN),	GPIO_CTRL_FUNCSEL_SIO},	/* LED pin GPIO */
 	// {GPIO_OE, (1<<BOARD_LED_PIN)},				/* LED pin output enable */
 	/* P0,P1 : UART0 */
+#if TM_CONSOLE_UART
 	{GPIO_CTRL(0),	GPIO_CTRL_FUNCSEL_UART},	/* P0 UART0-TX */
 	{GPIO_CTRL(1),	GPIO_CTRL_FUNCSEL_UART},	/* P1 UART0-RX */
+#endif
 
 #if USE_SDEV_DRV	// Do not use sample device driver
 	/* P26 : ADC0 */
+#if DEVCNF_USE_ADC
 	{GPIO_CTRL(26),	GPIO_CTRL_FUNCSEL_NULL},
 	{GPIO(26), GPIO_DRIVE_4MA | GPIO_SHEMITT},	/* Disable input & pull-up & pull-down */
 
@@ -92,6 +96,7 @@ LOCAL const T_SETUP_REG pinfnc_tbl[] = {
 	/* P28 : ADC2 */
 	{GPIO_CTRL(28),	GPIO_CTRL_FUNCSEL_NULL},
 	{GPIO(28), GPIO_DRIVE_4MA | GPIO_SHEMITT},	/* Disable input & pull-up & pull-down */
+#endif
 
 	/* P8 : I2C0_SDA */
 	{GPIO_CTRL(4),	GPIO_CTRL_FUNCSEL_I2C},
@@ -205,6 +210,11 @@ EXPORT void knl_startup_hw(void)
 
 	/* Startup System Clock */
 	startup_clock(CLKATR_USB | CLKATR_ADC | CLKATR_RTC | CLKATR_PREI);
+	/* clk_ref is now the 12 MHz crystal. The RP2040 TIMER is driven by
+	 * this watchdog tick, independently of the kernel's SysTick clock.
+	 * Configure one tick/us without enabling watchdog resets. Do not rely
+	 * on a previous image or the boot ROM to have left this configured. */
+	out_w(0x4005802cU, (1U << 9) | XOSC_MHz); /* WATCHDOG_TICK */
 
 	for(INT i = 0; (rst = module_tbl[i]); i++) {
 		set_w(RESETS_RESET, rst);
@@ -215,6 +225,7 @@ EXPORT void knl_startup_hw(void)
 	for(p = pinfnc_tbl; p->addr != 0; p++) {
 		out_w(p->addr, p->data);
 	}
+	out_w(TIMER_PAUSE, 0);
 
 #if BOARD_DIAG_GPIO_SCAN
 	knl_diag_attention();		/* start of ladder */

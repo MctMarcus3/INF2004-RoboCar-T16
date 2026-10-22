@@ -38,3 +38,13 @@ config/mqtt_broker.h
 *.log
 
 tests/test_robot_state
+tests/test_pid
+tests/test_encoder
+tests/test_fixed_math
+tests/test_imu_numeric
+tests/test_robot_protocol
+tests/test_motion_feedback
+tests/test_speed_loop
+tests/test_mqtt_receive
+tests/test_wifi_retry
+tests/test_offline_test

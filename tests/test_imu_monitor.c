@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "imu_monitor.h"
 
@@ -17,13 +18,14 @@ static imu_sample_t make_sample(float pitch_deg,
     float heading_rad = heading_deg * DEG_TO_RAD;
     float magnitude = GRAVITY_MPS2 + vertical_acceleration_mps2;
 
-    sample.ax_mps2 = -magnitude * sinf(pitch_rad);
-    sample.ay_mps2 = 0.0F;
-    sample.az_mps2 = magnitude * cosf(pitch_rad);
-    sample.mx_gauss = 0.4F * cosf(heading_rad);
-    sample.my_gauss = -0.4F * sinf(heading_rad);
-    sample.mz_gauss = 0.0F;
+    sample.ax_mg = (int)lroundf((-magnitude * sinf(pitch_rad)) / GRAVITY_MPS2 * 1000.0F);
+    sample.ay_mg = (int)lroundf((0.0F) / GRAVITY_MPS2 * 1000.0F);
+    sample.az_mg = (int)lroundf((magnitude * cosf(pitch_rad)) / GRAVITY_MPS2 * 1000.0F);
+    sample.mx_mgauss = (int)lroundf((0.4F * cosf(heading_rad)) * 1000.0F);
+    sample.my_mgauss = (int)lroundf((-0.4F * sinf(heading_rad)) * 1000.0F);
+    sample.mz_mgauss = (int)lroundf((0.0F) * 1000.0F);
     sample.timestamp_us = timestamp_us;
+    sample.valid = 1;
     return sample;
 }
 
@@ -70,12 +72,12 @@ int main(void)
     assert(imu_accel_calibration_finish(&monitor, &calibration));
 
     run_samples(&monitor, &config, 0.0F, 0.0F, 0.0F, 30U, &timestamp_us);
-    assert(fabsf(monitor.pitch_deg) < 0.1F);
+    assert(abs(monitor.pitch_cd) < 10);
     assert(monitor.motion_event == IMU_EVENT_STATIONARY);
 
     timestamp_us += 10000U;
     sample = make_sample(0.0F, 0.0F, 0.0F, timestamp_us);
-    sample.ax_mps2 = 1.2F;
+    sample.ax_mg = 122;
     assert(imu_monitor_update(&monitor, &config, &sample));
     assert(monitor.motion_event == IMU_EVENT_ACCELERATING);
 
@@ -106,7 +108,7 @@ int main(void)
 
     assert(monitor.hump_state == IMU_HUMP_IDLE);
     assert(monitor.completed_hump_count == 0U);
-    assert(monitor.current_hump_height_m == 0.0F);
+    assert(monitor.current_hump_height_um == 0);
 
     /*
      * Proper completed hump:
@@ -121,10 +123,10 @@ int main(void)
     run_samples(&monitor, &config, 0.0F, 0.0F, 0.0F, 50U, &timestamp_us);
     assert(monitor.hump_state == IMU_HUMP_IDLE);
     assert(monitor.completed_hump_count == 1U);
-    assert(monitor.last_completed_hump_height_m >= 0.0F);
+    assert(monitor.last_completed_hump_height_mm <= 1000);
 
     run_samples(&monitor, &config, 0.0F, 0.0F, 40.0F, 5U, &timestamp_us);
-    assert(fabsf(monitor.turn_rate_dps) >= config.turn_rate_threshold_dps);
+    assert(abs(monitor.turn_ddps) >= (int)config.turn_threshold_ddps);
 
     timestamp_us += 10000U;
     sample = make_sample(0.0F,
@@ -167,12 +169,12 @@ int main(void)
 
     /* Corrupt sensor data must not contaminate the filter/history. */
     {
-        const float saved_pitch = monitor.pitch_deg;
+        const int saved_pitch = monitor.pitch_cd;
         const uint64_t saved_time = monitor.previous_timestamp_us;
         sample = make_sample(0.0F, 0.0F, 0.0F, timestamp_us + 10000U);
-        sample.ax_mps2 = NAN;
+        sample.valid = 0;
         assert(!imu_monitor_update(&monitor, &config, &sample));
-        assert(monitor.pitch_deg == saved_pitch);
+        assert(monitor.pitch_cd == saved_pitch);
         assert(monitor.previous_timestamp_us == saved_time);
     }
     printf("All imu_monitor tests passed.\n");
