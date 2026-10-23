@@ -47,10 +47,10 @@
 /* Calibrate over 100 cm; enter the absolute count CHANGE for each wheel.
  * Zero means uncalibrated: cm/s regulation remains disabled, motors stop. */
 #ifndef ROBOT_ENCODER_LEFT_COUNTS_PER_METRE
-#define ROBOT_ENCODER_LEFT_COUNTS_PER_METRE 12128U
+#define ROBOT_ENCODER_LEFT_COUNTS_PER_METRE 10300U
 #endif
 #ifndef ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE
-#define ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE 11937U
+#define ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE 9397U
 #endif
 /* Gavin's right IR sensor remains on GP16.
  * Marcus's original ultrasonic TRIG=16 conflicts with that input.
