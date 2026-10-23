@@ -62,11 +62,12 @@ power the encoder electronics. Power off before changing connections.
 
 ## Calibrate without resolution or gearbox specifications
 
-The current `config/robot_hardware.h` settings use the user's forward 100 cm run
-recorded on 2026-10-23: left `31 -> 12159` gives **12128 counts/metre**, and right
-`20 -> 11957` gives **11937 counts/metre**. Both forward deltas are positive, so
-both polarity settings remain `1`. These are initial calibration measurements;
-repeat the run to check consistency and avoid wheel slip.
+The current `config/robot_hardware.h` settings checked on 2026-10-23 are
+**10300 counts/metre left** and **9397 counts/metre right**, with both polarity
+settings at `1`. These replace the earlier 100 cm measurements of 12128 and
+11937 counts/metre. Repeat calibration to check consistency and avoid wheel slip.
+See the [build and test guide](../ROBOCAR_BUILD_AND_TEST.md) for a repeatable
+200 cm measurement procedure.
 
 The settings were initially **zero**, which deliberately keeps the motors stopped,
 including manual commands. To return to uncalibrated mode, set both constants to
@@ -163,8 +164,10 @@ make -C build_make -j8 SMP=1 CONSOLE=usb_cdc WIFI=none \
   PICO_SDK_PATH=../sdk/pico-sdk
 ```
 
-The output is `build_make/mtk3pico_smp1_usb_cdc.uf2`; the wheel test is also provided
-as `build_make/robocar_speed_pid_test.uf2` and `build_make/robocar_speed_pid_tolerant.uf2`.
+The output is `build_make/mtk3pico_smp1_usb_cdc.uf2`. The named files
+`build_make/robocar_speed_pid_test.uf2` and `build_make/robocar_speed_pid_tolerant.uf2`
+are manual copies from earlier builds; make does not refresh them automatically.
+Flash the generated output to include your latest settings.
 No Wi-Fi, broker, dashboard, line or
 IMU calibration is needed. The IMU, diagnostics and perception tasks are not
 started for this bench test. Lift the drive wheels for the first run. Once

@@ -1,5 +1,8 @@
 # µT-Kernel 3.0 - RP2040 dual-core SMP Port
 
+> For the robot application, start with [RoboCar changes, modes, build and test guide](ROBOCAR_BUILD_AND_TEST.md).
+> It covers offline wheel testing, offline line following and online dashboard operation.
+>
 > This copy includes the INF2004 Buddy 4 LSM303DLHC application. See
 > [`BUDDY4_INTEGRATION.md`](BUDDY4_INTEGRATION.md) for the GP4/GP5 wiring,
 > build command, task design, serial monitor and verification steps.
