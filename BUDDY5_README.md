@@ -176,7 +176,7 @@ This output supports repeatable experiments without copying the entire serial lo
 
 ## 5. Hardware Tests and Findings
 
-Tests were conducted using a LEGO box with two different sides:
+Tests were conducted using a box with two different sides:
 
 - 19 cm wide face.
 - 7 cm wide face.
