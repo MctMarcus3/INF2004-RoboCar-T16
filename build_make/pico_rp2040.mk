@@ -191,7 +191,18 @@ endif
 # a live hazard: an SMP=1 build was once flashed in place of an SMP=0 one and
 # only the banner in the log revealed it.
 #
-EXE_FILE := mtk3pico_smp$(SMP)_$(CONSOLE)$(WIFI_SUFFIX)
+BUDDY4_IMU_TEST ?= 0
+ifneq ($(filter $(BUDDY4_IMU_TEST),0 1),$(BUDDY4_IMU_TEST))
+$(error BUDDY4_IMU_TEST must be 0 or 1)
+endif
+ifeq ($(BUDDY4_IMU_TEST),1)
+ifneq ($(WIFI),none)
+$(error IMU-only test requires WIFI=none)
+endif
+IMU_TEST_SUFFIX := _imu_test
+endif
+
+EXE_FILE := mtk3pico_smp$(SMP)_$(CONSOLE)$(WIFI_SUFFIX)$(IMU_TEST_SUFFIX)
 
 GCC := arm-none-eabi-gcc
 AS := arm-none-eabi-gcc
@@ -239,6 +250,8 @@ LFLAGS := -mcpu=cortex-m0plus -mthumb -ffreestanding --specs=nosys.specs \
     -O2 -g3 \
     -mfloat-abi=soft \
 
+CFLAGS += -DROBOT_BUDDY4_IMU_TEST=$(BUDDY4_IMU_TEST)
+
 LNKFILE := "../etc/linker/pico_rp2040/tkernel_map.ld"
 
 # Applied here, after CFLAGS/ASFLAGS are assigned with ':=', which would
@@ -275,7 +288,7 @@ endif
 # before any recipe executes.
 ################################################################################
 
-PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)
+PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)-imu$(BUDDY4_IMU_TEST)
 PROFILE_FILE := .build_profile
 
 ifneq ($(strip $(shell cat $(PROFILE_FILE) 2>/dev/null)),$(PROFILE_ID))

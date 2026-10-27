@@ -1,5 +1,18 @@
 #ifndef ROBOT_HARDWARE_H
 #define ROBOT_HARDWARE_H
+/* Selected by the dedicated IMU build profile. */
+#ifndef ROBOT_BUDDY4_IMU_TEST
+#define ROBOT_BUDDY4_IMU_TEST 0
+#endif
+#ifndef ROBOT_BUDDY5_ULTRASONIC_TEST
+#define ROBOT_BUDDY5_ULTRASONIC_TEST 0
+#endif
+#if ROBOT_BUDDY4_IMU_TEST != 0 && ROBOT_BUDDY4_IMU_TEST != 1
+#error "ROBOT_BUDDY4_IMU_TEST must be 0 or 1"
+#endif
+#if ROBOT_BUDDY4_IMU_TEST && ROBOT_BUDDY5_ULTRASONIC_TEST
+#error "Select only one isolated subsystem test"
+#endif
 /* Offline line-follow test: IMU/encoder readiness, 5 s delay, 10 s run, stop.
  * Set to 0 and rebuild with the Wi-Fi profile to restore dashboard control. */
 #ifndef ROBOT_OFFLINE_TEST

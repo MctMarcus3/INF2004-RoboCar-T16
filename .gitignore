@@ -48,3 +48,5 @@ tests/test_speed_loop
 tests/test_mqtt_receive
 tests/test_wifi_retry
 tests/test_offline_test
+
+tests/test_buddy4_requirements

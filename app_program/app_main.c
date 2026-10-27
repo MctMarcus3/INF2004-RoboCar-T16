@@ -1071,6 +1071,28 @@ static BOOL start_task(
     return task > 0 && tk_sta_tsk(task, 0) >= E_OK;
 }
 
+#if ROBOT_BUDDY4_IMU_TEST
+EXPORT INT usermain(void)
+{
+    motor_init();
+    motor_stop();
+    tm_printf((UB *)"[BOOT] BUDDY4 IMU-ONLY: motors stopped; no motion or MQTT tasks\n");
+    tm_printf((UB *)"[BOOT] Keep the car level and still for calibration\n");
+    if (!robot_shared_init()) {
+        tm_printf((UB *)"[BOOT] IMU shared-state initialization failed\n");
+        return -1;
+    }
+    if (!start_task(buddy4_task, BUDDY4_TASK_PRIORITY, 4096, TRUE) ||
+        !start_task(buddy4_diagnostics_task, 14, 2048, FALSE)) {
+        tm_printf((UB *)"[BOOT] IMU task creation failed; reboot required\n");
+    }
+    for (;;) {
+        motor_stop();
+        (void)tk_dly_tsk(1000);
+    }
+    return 0;
+}
+#else
 EXPORT INT usermain(void)
 {
     motor_init();
@@ -1149,4 +1171,5 @@ EXPORT INT usermain(void)
     return 0;
 }
 
+#endif /* ROBOT_BUDDY4_IMU_TEST */
 #endif /* ROBOT_BUDDY5_ULTRASONIC_TEST */

@@ -1,9 +1,12 @@
 CC ?= cc
 CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -Werror -O2
 CPPFLAGS += -I../app_program
-TARGETS = test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
+TARGETS = test_buddy4_requirements test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
 .PHONY: all test clean syntax
 all: $(TARGETS)
+
+test_buddy4_requirements: test_buddy4_requirements.c ../app_program/imu_monitor.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
 
 test_offline_test: test_offline_test.c ../app_program/offline_test.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config $^ -o $@
@@ -47,6 +50,8 @@ syntax:
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DROBOT_WHEEL_SPEED_TEST=0 -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/task_motion.c ../app_program/task_display.c
 # Execute independently so a failing binary stops make immediately.
 test: all syntax
+	CC="$(CC)" CFLAGS="$(CFLAGS)" python3 test_imu_startup.py
+	./test_buddy4_requirements
 	./test_offline_test
 	./test_wifi_retry
 	./test_encoder
