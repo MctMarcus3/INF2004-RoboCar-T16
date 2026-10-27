@@ -21,12 +21,14 @@ from serial.tools import list_ports
 from common import Settings, TelemetryState, decode, encode_command, fault_labels, new_client, wire
 from provision_robot import encode_profile, transact
 from credential_store import forget_passwords, load_passwords, profile_identity, save_passwords
-from manual_controls import ManualSession
+from manual_controls import ManualSession, readiness_message
 
 NAV_STATES = tuple(name.replace("_", " ") for name in wire.NAV_STATES)
 LINE_STATES = tuple(name.replace("_", " ") for name in wire.LINE_STATES)
 HUMP_STATES = tuple(name.replace("_", " ") for name in wire.HUMP_STATES)
 MOTION_EVENTS = tuple(name.replace("_", " ") for name in wire.MOTION_EVENTS)
+SCAN_STATUS = ("IDLE • click Scan while stopped", "QUEUED", "SCANNING • keep robot still", "COMPLETE",
+               "PARTIAL • some rays/boundaries unavailable", "NO VALID RETURNS", "DISABLED • check hardware gate", "ABORTED")
 SCAN_PHASES = ("FORWARD", "COARSE", "FINE", "FULL")
 
 
@@ -259,7 +261,8 @@ class Dashboard(QMainWindow):
                 ("maximum_height_mm", "Highest hump • estimate"), ("current_height_mm", "Current height • estimate"),
                 ("motion_event", "Motion event"), ("height_source", "Height method"))),
             ("Obstacle sensing • Buddy 5", (
-                ("distance", "Forward distance"), ("scan_phase", "Scan phase"),
+                ("distance", "Forward distance"), ("scan_phase", "Scan phase"), ("scan_status", "Scan result"),
+                ("scan_valid_rays", "Valid profile rays"),
                 ("scan_angle_deg", "Servo direction"), ("closest_distance_cm", "Closest return"),
                 ("apparent_width_cm", "Apparent width • uncalibrated"),
                 ("left_clearance_cm", "Left clearance"), ("right_clearance_cm", "Right clearance"),
@@ -305,6 +308,10 @@ class Dashboard(QMainWindow):
         self.send.clicked.connect(self.send_command)
         for widget in (QLabel("Diagnostic only"), self.command, self.rate, self.send):
             commands.addWidget(widget)
+        self.scan_button = QPushButton("Scan while stopped")
+        self.scan_button.setEnabled(False)
+        self.scan_button.clicked.connect(self.request_scan)
+        commands.addWidget(self.scan_button)
         commands.addStretch()
         layout.addLayout(commands)
         self.log = QPlainTextEdit()
@@ -462,6 +469,11 @@ class Dashboard(QMainWindow):
             result = self.client.publish(self.settings.command_topic, payload, qos=0, retain=False)
             self.log.appendPlainText(f"Diagnostic queued ({len(payload)} bytes, result {result.rc}); verify resulting telemetry")
 
+    def request_scan(self):
+        if self.client and self.scan_button.isEnabled():
+            result = self.client.publish(self.settings.command_topic, encode_command("REQUEST_SCAN"), qos=0, retain=False)
+            self.log.appendPlainText(f"Stopped scan queued (result {result.rc}); keep the robot still, allow about 8–15 seconds. Check Scan result for completion.")
+
     def manual_publish(self, operation):
         if not self.client or not self.state.connected:
             return False
@@ -524,8 +536,7 @@ class Dashboard(QMainWindow):
         if self.manual.active:
             self.manual_status.setText("MANUAL TEST • " + self.manual.direction + " • hold-to-run, 5 cm/s target")
         elif not self.manual.arm_pending:
-            self.manual_status.setText("Press GP20 locally, then START manual session." if capable
-                                      else "Manual controls unavailable: assessment firmware, stale data, or local permission required.")
+            self.manual_status.setText(readiness_message(self.state, now))
 
     def event(self, event):
         if event.type() == QEvent.Type.WindowDeactivate and hasattr(self, "manual"):
@@ -597,8 +608,14 @@ class Dashboard(QMainWindow):
         if name == "distance" and (not data.get("range_valid") or data.get("range_age_ms", 65535) > 300):
             return "— invalid / stale"
         if name in ("closest_distance_cm", "left_clearance_cm", "right_clearance_cm", "apparent_width_cm"):
-            if not data.get("profile_valid") or data.get("profile_age_ms", 65535) > 15000:
-                return "— unknown"
+            if not data.get("profile_ready") or data.get("profile_age_ms", 65535) > 15000:
+                return "— scan required / expired"
+            if name == "apparent_width_cm" and not data.get("apparent_width_available", data.get("profile_valid")):
+                return "— edges unresolved"
+            if name != "apparent_width_cm" and not value:
+                return "— no valid returns"
+        if name == "scan_status": return self.enum_label(value, SCAN_STATUS)
+        if name == "scan_valid_rays": return f"{value} / 13"
         if name == "ultrasonic_enabled":
             return "CONFIRMED" if value else "DISABLED • check wiring"
         if name in ("left_speed", "right_speed"):
@@ -678,6 +695,10 @@ class Dashboard(QMainWindow):
         self.source.setStyleSheet("padding: 7px 12px; font-weight: bold; background: "
                                   + ("#fff0ce; color: #6b4a08" if source == "simulator"
                                      else "#e4f2ed; color: #1a6654" if fresh else "#e9eef4; color: #4a5d72"))
+        # Advance acquisition ages locally between MQTT packets.
+        data = dict(data)
+        for key in ("profile_age_ms",):
+            if key in data: data[key] = min(65535, data[key] + max(0, int((age or 0)*1000)))
         normalized = dict(data)
         normalized["state"] = self.enum_label(data.get("nav_state"), NAV_STATES) if "nav_state" in data else data.get("state")
         normalized["barcode"] = data.get("code", data.get("barcode"))
@@ -686,8 +707,13 @@ class Dashboard(QMainWindow):
             label.setText(self.display_value(name, normalized.get(name), data, fresh))
             label.setToolTip("Latest complete binary snapshot" if fresh else "No fresh telemetry; stored values are not current")
         self.faults.setText("Faults: " + (fault_labels(data.get("faults")) if fresh else "unknown • communication stale"))
-        self.scan_plot.set_scan(data.get("scan_distances_cm"), fresh and data.get("profile_valid") and data.get("profile_age_ms", 65535) <= 15000)
+        self.scan_plot.set_scan(data.get("scan_distances_cm"), fresh and data.get("profile_ready") and any(data.get("scan_distances_cm", [])) and data.get("profile_age_ms", 65535) <= 15000)
         self.send.setEnabled(self.state.connected)
+        self.scan_button.setEnabled(bool(fresh and data.get("version",0) >= 3 and
+            data.get("source") == "pico" and data.get("ultrasonic_enabled") and
+            data.get("motor_stopped") and not data.get("running") and
+            not data.get("manual") and not data.get("diagnostic_scan") and
+            not data.get("motion_busy")))
         self.manual_tick(now)
 
     def closeEvent(self, event):

@@ -25,13 +25,14 @@ static bool healthy(const RobotState *s, uint32_t now)
 {
     return s->application_ready && s->wifi_connected && s->mqtt_connected && s->encoder_valid &&
            s->encoder_calibrated && s->ultrasonic_enabled && s->range_valid &&
-           s->front_distance_cm > 25U && !s->motion_failed &&
+           s->front_distance_cm > 25U && !s->motion_failed && !s->diagnostic_scan &&
            (uint32_t)(now - s->range_timestamp_ms) <= 300U &&
            (uint32_t)(now - s->motion_timestamp_ms) <= 100U &&
            (uint32_t)(now - s->navigation_timestamp_ms) <= 100U;
 }
 void robot_manual_stop_locked(RobotState *s)
 {
+    ++s->control_epoch;
     control.armed = control.received = 0;
     control.direction = MANUAL_HOLD;
     s->is_running = s->manual_override = 0;

@@ -4,6 +4,7 @@ Build first with tests/Makefile. This runner never connects to/programs a robot.
 """
 import datetime
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -11,7 +12,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
-NATIVE = """test_mqtt_manual test_manual_assessment test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height
+NATIVE = """test_diagnostic_scan test_mqtt_manual test_manual_assessment test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height
 test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge
 test_buddy1_network test_buddy1_network_manual test_offline_test test_wifi_retry test_encoder test_fixed_math
 test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop
@@ -29,7 +30,8 @@ def main():
         started = time.monotonic()
         try:
             run = subprocess.run(command, cwd=TESTS, capture_output=True, text=True,
-                                 timeout=90, encoding="utf-8", errors="replace")
+                                 timeout=90, encoding="utf-8", errors="replace",
+                                 env=dict(os.environ, PYTHONIOENCODING="utf-8"))
             code, output = run.returncode, run.stdout + run.stderr
         except (OSError, subprocess.TimeoutExpired) as exc:
             code, output = -1, str(exc)

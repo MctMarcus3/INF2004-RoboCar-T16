@@ -81,10 +81,15 @@ typedef struct
     unsigned int range_valid : 1;
     unsigned int profile_ready : 1;
     unsigned int profile_valid : 1;
-    unsigned int width_valid : 1;    /* physical width calibrated: false for raw acoustic span */
-    unsigned int scan_phase : 2;     /* forward/coarse/fine/full */
-    unsigned int scan_angle_deg : 8; /* 0..180 */
-    unsigned int closest_distance_cm : 9; /* 0 invalid, 1..400 */
+    unsigned int width_valid : 1;     /* physical width calibrated: false for raw acoustic span */
+    unsigned int diagnostic_scan : 1; /* stopped-only diagnostic owns servo */
+    unsigned int scan_status
+        : 3; /* idle/queued/scanning/complete/partial/no returns/disabled/aborted */
+    unsigned int scan_valid_rays : 4;          /* 0..13 coarse/full medians */
+    unsigned int apparent_width_available : 1; /* bounded acoustic chord, not calibrated width */
+    unsigned int scan_phase : 2;               /* forward/coarse/fine/full */
+    unsigned int scan_angle_deg : 8;           /* 0..180 */
+    unsigned int closest_distance_cm : 9;      /* 0 invalid, 1..400 */
     unsigned int closest_angle_deg : 8;
     unsigned int apparent_width_cm : 10; /* 0..800; NOT validated physical width */
     unsigned int left_clearance_cm : 9;
@@ -101,6 +106,7 @@ typedef struct
     uint32_t range_timestamp_ms, profile_timestamp_ms, line_timestamp_ms;
     uint32_t motion_timestamp_ms;
     uint32_t navigation_timestamp_ms;
+    uint32_t control_epoch;         /* wrapping ownership generation; mutex protected */
     uint32_t barcode_dropped_edges; /* full-range saturating diagnostic */
     uint32_t motion_deadline_misses, motion_max_execution_us;
 } RobotState;

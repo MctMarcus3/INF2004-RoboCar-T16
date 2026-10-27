@@ -60,7 +60,7 @@ int main(void)
     for (unsigned value = 0; value < 256; ++value)
     {
         uint8_t byte = (uint8_t)value;
-        assert(robot_command_decode(&byte, 1, &command) == (value == 0));
+        assert(robot_command_decode(&byte, 1, &command) == (value == 0 || value == 4));
     }
     uint8_t bad[] = {0xff, 0xff};
     assert(!robot_command_decode(bad, 2, &command));

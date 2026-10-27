@@ -1,9 +1,9 @@
 record,header,scalar_reference_bytes,current_bytes,saved_bytes,saving_percent,current_alignment
-RobotState,robot_state.h,288,144,144,50.0,8
+RobotState,robot_state.h,312,152,160,51.28,8
 MotionRequest,motion_plan.h,28,12,16,57.14,4
 MotionPlan,motion_plan.h,32,20,12,37.5,4
 NavigationCore,navigation_logic.h,60,24,36,60.0,4
-ObstacleProfile,obstacle_profile.h,32,8,24,75.0,4
+ObstacleProfile,obstacle_profile.h,36,8,28,77.78,4
 BarcodeDecoder,barcode_decode.h,44,24,20,45.45,4
 TerrainHeight,terrain_height.h,80,56,24,30.0,8
 EncoderCounter,encoder.h,12,8,4,33.33,4

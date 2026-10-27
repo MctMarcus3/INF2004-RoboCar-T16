@@ -91,3 +91,7 @@ copy. Run `check_release.py` before committing. No build flashes a Pico.
 Tests and hardware limitations are in [validation/README.md](validation/README.md).
 `python tools/package_release.py` creates an archive of this standalone layout;
 generated archives are ignored.
+
+
+For the updated build/readiness messages, manual button unlock steps and stopped
+ultrasonic scan workflow, see [GUI controls and scan testing](docs/GUI_CONTROL_AND_SCAN.md).

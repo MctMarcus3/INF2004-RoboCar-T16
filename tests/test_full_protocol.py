@@ -16,6 +16,15 @@ assert s['pitch_deg']==-12.34 and s['motion_event']==7 and s['height_valid']==1 
 assert s['range_age_ms']==40 and s['profile_age_ms']==60 and s['line_age_ms']==20 and s['motion_age_ms']==40
 assert s['scan_distances_cm']==[0,1,4,12,33,70,100,200,250,300,350,399,400]
 assert p.encode_telemetry(s)==packet
+assert len(packet)==105 and s['start_blockers']==0x607 and s['manual_test_enabled']==0
+assert p.decode_command(p.encode_command('REQUEST_SCAN'))=={'command':'REQUEST_SCAN'}
+legacy=bytearray(packet[:102]);legacy[0]=(legacy[0]&~3)|2
+old=p.decode_telemetry(bytes(legacy))
+assert old['version']==2 and 'manual_test_enabled' not in old
+bad=p._pack(p.FULL_FIELDS,dict(p._unpack(p.FULL_FIELDS,packet),scan_valid_rays=14))
+try: p.decode_telemetry(bad)
+except ValueError: pass
+else: raise AssertionError('Reserved ray count accepted')
 for value in range(65536):
     payload=value.to_bytes(2,'little')
     valid=(value&3==1 and value>>2<=9900) or (value&3==2 and value>>11==0 and (value>>2)&63<39 and (value>>8)&7<7)

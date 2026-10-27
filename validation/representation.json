@@ -2,7 +2,7 @@
   "method": "Cortex-M0+ compiler .size symbols of sizeof(type), no execution needed",
   "source_hash_encoding": "crlf_to_lf",
   "compiler": "arm-none-eabi-gcc.exe (Arm GNU Toolchain 15.2.Rel1 (Build arm-15.86)) 15.2.1 20251203",
-  "compiler_executable": "C:\\Users\\wongt\\.pico-sdk\\toolchain\\15_2_Rel1\\bin\\arm-none-eabi-gcc.exe",
+  "compiler_executable": "C:/Users/wongt/.pico-sdk/toolchain/15_2_Rel1/bin/arm-none-eabi-gcc.exe",
   "compiler_flags": [
     "-std=gnu11",
     "-mcpu=cortex-m0plus",
@@ -18,7 +18,7 @@
   "header_sha256": {
     "app_program/barcode.h": "7f2a4dd07f074a7a5ac4bcaa5cb59393f39cbc59edd747942802d6313f3cf260",
     "app_program/barcode_decode.h": "476ce8e70604369e5fad4a91af7c878cc265d775f956f3dd854c3bdefcb12f26",
-    "app_program/buddy1.h": "19a727565d2324d6cb8d9459367250868a0267349e847d671ddc69dbfbb84b36",
+    "app_program/buddy1.h": "ed1bdf366fa9292289718b727d6aac19ce9873dd6221365bf2872dda4c05afc4",
     "app_program/buddy4_codec.h": "3afbd7fc983a0e710e5a924f36de6c4c723ab0e6510077c9ce09c975fbb5f4d7",
     "app_program/buddy4_data.h": "7ce60de4466a0caa2e42bea26fa492f3d3e8a1442bcc67b0c3061fe26e058de8",
     "app_program/buddy4_kernel.h": "bc207ce94370e11f2d2a4691f9cc7f07368bbb3eda68dbe172e59dde408cef81",
@@ -43,15 +43,17 @@
     "app_program/mqtt_publish_packet.h": "2456a013cc75bfe91c7a23d52abd5987b3f2beea899508cc97cc31e0b094a1bd",
     "app_program/mqtt_receive.h": "468f4c74a8d818982ba53cfdf79325499da2618f96664952d2babdf5ee81fe91",
     "app_program/navigation_logic.h": "52769777a959bf73aac6746ae624e4d8e2d9dd6bdf795f13b717fcd10ec784f9",
-    "app_program/obstacle_profile.h": "dcd5a55dbd11f40b59b95f8c08890b2c609917aff75e9fd280ff08fc97ce0f17",
+    "app_program/obstacle_profile.h": "425ce83a8261cc9e16007af7b35aef4380d895bc21fe292fd1d3267c4c7cfcdd",
     "app_program/offline_test.h": "04edf28d00cd369580a6dea54848c3ca3e7bdd46f95a0d7925c1ef4154a7a373",
     "app_program/PID.h": "af6d4eaf226e0388fff5e29a6ae0b69ebe27e0793cdd86b6c8f4ce9fbb842056",
     "app_program/robot_actions.h": "b5ecda2c0970913bad8f9b9ce1da6df81985ccb410e8876005176edf515b2029",
     "app_program/robot_local_mission.h": "d4aab6ba3bb8eb332f1727ab258b5957f04f5164b65a72c45b08bf878b882c0f",
-    "app_program/robot_navigation.h": "0353f2ec034804abe2ef231d269b34af051f1f70136cbb696a7a03e6970b9ccf",
-    "app_program/robot_protocol.h": "28df3a3a7a789712d53498623b3828f0141e79b93c3b49abb0ea09a533a4c108",
+    "app_program/robot_navigation.h": "24eeb7c11f7fab0e1a4c66487d4d8208018aba1f7f37983a841542fb6dfb6149",
+    "app_program/robot_protocol.h": "ecd47744adfecfdf476a00b9bcb960581423f77813199f04c03c8522c27ff9db",
+    "app_program/robot_readiness.h": "f36c0ee7ea30a789d42d6e817ff10f48fd3daa06304931c0b6aff60252eed1ff",
+    "app_program/robot_scan.h": "5787f3e379f051b71119e9e1022c9e8862ee0d1470592b1552661a17c0db0820",
     "app_program/robot_shared.h": "a22114f00fd84002c8eba7b64cdc6355f7e675c6bda751b741bd286079c3629e",
-    "app_program/robot_state.h": "83d1c3e8434988375d9bcde99d0fee43d93fd0b4580e767d89e189aa16e641aa",
+    "app_program/robot_state.h": "540ff1e7d55c85d227c021925afeba49d9a2b42ae0b65c77844684b6e66725fb",
     "app_program/robot_values.h": "7d15c6170d26d7e1f9d19a0d937cac34843c4b9c0c738b32cfee423dc82c6f8e",
     "app_program/runtime_profile.h": "068a3dd515039d9d276e8e2b8566b712fa7d5acd994a0b683f7ec8f8564443e2",
     "app_program/servo.h": "04c1af5f75dbc458f81ae4f6e1b7cc3fa8c3fa9e963bd4ac0985589886ecad1f",
@@ -67,19 +69,19 @@
     "app_program/barcode.c": "b3c79f424db896eb22e339d08d0ae65482fe4f55803bb68a601f141722eb6302",
     "app_program/buddy1_kernel.c": "279b9f0925186ca4cb9ffa51bd184ad0770b6ee5da6c00f0a0dff4e6833c74e8",
     "app_program/buddy1_network.c": "fbf54e6c05a1020a182bdaead69e11ee60997d166832ef265e9e964c95dafa77",
-    "app_program/manual_test.c": "822e62aba0565e1bb5268c4d3c4052928808eb2d29482acd7dd96004af2ba921",
-    "app_program/robot_navigation.c": "ef016f774d78a8dd5774ab99e78f1f9176371079a5ab7f579a1f8b0fd09cc44c",
+    "app_program/manual_test.c": "a12ada86aef0b8fe0321b261308309db106b735d2cdc3426605891c944e6390c",
+    "app_program/robot_navigation.c": "34d0f00d1d0267c55be3778e8111a3df18964c080f144d0f40b742e218bf27eb",
     "app_program/robot_shared.c": "8fabdb41212a788f98ddc0e5152dd7c6a7da78b005799f2f88cd1855b9d555dc",
-    "app_program/task_perception.c": "a654a39321862773cfe949bcb83ec68c7823498e2a868c234ddaece6b3d9e5b5"
+    "app_program/task_perception.c": "e30a18118282d2b3f52f6515aa94ba83ed6e0a1f1e0d3e8c83e0b26a67d4e2d1"
   },
   "sizes": [
     {
       "record": "RobotState",
       "header": "robot_state.h",
-      "scalar_reference_bytes": 288,
-      "current_bytes": 144,
-      "saved_bytes": 144,
-      "saving_percent": 50.0,
+      "scalar_reference_bytes": 312,
+      "current_bytes": 152,
+      "saved_bytes": 160,
+      "saving_percent": 51.28,
       "current_alignment": 8
     },
     {
@@ -112,10 +114,10 @@
     {
       "record": "ObstacleProfile",
       "header": "obstacle_profile.h",
-      "scalar_reference_bytes": 32,
+      "scalar_reference_bytes": 36,
       "current_bytes": 8,
-      "saved_bytes": 24,
-      "saving_percent": 75.0,
+      "saved_bytes": 28,
+      "saving_percent": 77.78,
       "current_alignment": 4
     },
     {
@@ -886,6 +888,42 @@
     {
       "record": "RobotState",
       "header": "robot_state.h",
+      "member": "diagnostic_scan",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "scan_status",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "scan_valid_rays",
+      "c_type": "unsigned int",
+      "bitfield_bits": 4,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "apparent_width_available",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
       "member": "scan_phase",
       "c_type": "unsigned int",
       "bitfield_bits": 2,
@@ -1076,6 +1114,15 @@
       "record": "RobotState",
       "header": "robot_state.h",
       "member": "navigation_timestamp_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "control_epoch",
       "c_type": "uint32_t",
       "bitfield_bits": null,
       "array_elements": null,
@@ -1400,6 +1447,15 @@
       "record": "ObstacleProfile",
       "header": "obstacle_profile.h",
       "member": "boundary_open",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "ObstacleProfile",
+      "header": "obstacle_profile.h",
+      "member": "apparent_width_available",
       "c_type": "unsigned int",
       "bitfield_bits": 1,
       "array_elements": null,
@@ -3816,17 +3872,50 @@
       "field": "height_source",
       "bit_offset": 815,
       "bits": 1
+    },
+    {
+      "field": "manual_test_enabled",
+      "bit_offset": 816,
+      "bits": 1
+    },
+    {
+      "field": "start_blockers",
+      "bit_offset": 817,
+      "bits": 14
+    },
+    {
+      "field": "diagnostic_scan",
+      "bit_offset": 831,
+      "bits": 1
+    },
+    {
+      "field": "scan_status",
+      "bit_offset": 832,
+      "bits": 3
+    },
+    {
+      "field": "scan_valid_rays",
+      "bit_offset": 835,
+      "bits": 4
+    },
+    {
+      "field": "apparent_width_available",
+      "bit_offset": 839,
+      "bits": 1
     }
   ],
-  "full_wire_bits": 816,
-  "full_wire_bytes": 102,
+  "full_wire_bits": 840,
+  "full_wire_bytes": 105,
   "heartbeat_bits": 84,
   "heartbeat_bytes": 11,
   "heartbeat_padding_bits": 4,
   "commands": {
-    "status_bits": 2,
+    "status_bits": 3,
     "status_bytes": 1,
-    "status_padding_bits": 6,
+    "status_padding_bits": 5,
+    "scan_bits": 3,
+    "scan_bytes": 1,
+    "scan_padding_bits": 5,
     "rate_bits": 16,
     "rate_bytes": 2,
     "map_bits": 11,
@@ -3835,19 +3924,19 @@
   },
   "same_field_message_comparison": {
     "fixture": "tests/full_protocol_golden.hex",
-    "binary_bytes": 102,
-    "compact_json_bytes": 1335,
-    "binary_reduction_percent": 92.36,
+    "binary_bytes": 105,
+    "compact_json_bytes": 1466,
+    "binary_reduction_percent": 92.84,
     "reference": "JSON object of identical ordered raw field/value pairs, separators=(',',':'); not a historical capture; MQTT topic/TCP/IP/link headers excluded"
   },
   "linked_firmware_snapshot": {
-    "verified_utc": "2026-10-27T15:55:15.315594+00:00",
-    "elf_sha256": "19f0e59ef0c76afdf5e6f2fd24a7ac01d909e06872dc52d2116f0c0de9ac3e24",
-    "static_main_ram_bytes": 65348,
+    "verified_utc": "2026-10-27T16:53:05.504303+00:00",
+    "elf_sha256": "81e6396a246ca68c1cfc54c22dccc1c6e08e33cbd7102fe496af0d6e38616a03",
+    "static_main_ram_bytes": 65364,
     "main_ram_bytes": 262144,
-    "remaining_main_ram_for_kernel_allocations_bytes": 196796,
+    "remaining_main_ram_for_kernel_allocations_bytes": 196780,
     "separate_core1_stack_sram_bytes": 8192,
-    "flash_image_bytes": 423948,
+    "flash_image_bytes": 425228,
     "reserved_config_bytes": 8192,
     "limitation": "Static allocation/link evidence only; not hardware stack high-water or timing measurements",
     "note": "Separate current-image measurement only; no equivalent whole-firmware scalar-reference build is claimed. Rerun after final link."

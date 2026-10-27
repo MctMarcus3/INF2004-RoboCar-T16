@@ -329,8 +329,8 @@ def wire_inventory(root: Path) -> list[dict]:
         bits = int(count)
         rows.append(dict(field=name, bit_offset=offset, bits=bits))
         offset += bits
-    if offset != 816:
-        raise ValueError(f"Full wire schema changed: expected 816 bits, got {offset}; update evidence")
+    if offset != 840:
+        raise ValueError(f"Full wire schema changed: expected 840 bits, got {offset}; update evidence")
     return rows
 
 
@@ -422,9 +422,10 @@ def main() -> None:
                  "atomic_container_bytes": {name: measurements["current"][("size", name)]
                                             for name in ("atomic_uchar", "atomic_ushort", "atomic_uint")},
                  "fields": fields, "full_wire_fields": wire,
-                 "full_wire_bits": 816, "full_wire_bytes": 102, "heartbeat_bits": 84,
+                 "full_wire_bits": 840, "full_wire_bytes": 105, "heartbeat_bits": 84,
                  "heartbeat_bytes": 11, "heartbeat_padding_bits": 4,
-                 "commands": {"status_bits": 2, "status_bytes": 1, "status_padding_bits": 6,
+                 "commands": {"status_bits": 3, "status_bytes": 1, "status_padding_bits": 5,
+                              "scan_bits": 3, "scan_bytes": 1, "scan_padding_bits": 5,
                               "rate_bits": 16, "rate_bytes": 2,
                               "map_bits": 11, "map_bytes": 2, "map_padding_bits": 5}}
     artifacts["same_field_message_comparison"] = {

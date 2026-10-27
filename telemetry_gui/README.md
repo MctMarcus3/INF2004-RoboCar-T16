@@ -169,7 +169,7 @@ equivalent disable command is **ROBOSONAR 0**.
   verified physical width. Invalid/old profiles are grey.
 - Speeds use cm/s, distances the displayed cm/mm units, and orientation degrees.
   Physical accuracy still requires calibration and trials.
-- Commands are **REQUEST_STATUS** and **SET_TELEMETRY_RATE** (100–10000 ms).
+- Commands are **REQUEST_STATUS**, stopped-only **REQUEST_SCAN**, and **SET_TELEMETRY_RATE** (100–10000 ms).
   Queuing a command is not an execution ACK; verify the resulting interval in
   telemetry or USB diagnostics.
 
@@ -203,8 +203,12 @@ broker stays online, reboot sessions and bounded queues.
 It renders actual native Qt widgets to **dashboard-integrated-preview.png**.
 **integration-results.json** records observed checks and wire sizes. The older
 dashboard-preview.png is an archived image of the former JSON GUI. The current
-protocol v2 uses 102 telemetry bytes, 11 heartbeat bytes and 1–2 byte diagnostics.
+protocol v3 uses 105 telemetry bytes, 11 heartbeat bytes and 1–2 byte diagnostics.
 
 These PC tests do not verify Pico USB provisioning, device-flash recovery, actual
 Wi-Fi/assessment-network access, motor timing, navigation, hump accuracy or
 physical obstacle-width accuracy. Those require hardware.
+
+
+For the updated build/readiness messages, manual button unlock steps and stopped
+ultrasonic scan workflow, see [GUI controls and scan testing](../docs/GUI_CONTROL_AND_SCAN.md).

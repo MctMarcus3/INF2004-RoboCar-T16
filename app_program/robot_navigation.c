@@ -8,6 +8,8 @@
 #include "line_sensor.h"
 #include "ultrasonic.h"
 #include "manual_test.h"
+#include "robot_readiness.h"
+#include "robot_scan.h"
 #include <stdlib.h>
 static MotionRequest latest_request;
 void robot_motion_read(MotionRequest *out)
@@ -20,6 +22,10 @@ void robot_hardware_confirm(bool confirmed)
 {
     robot_state_lock();
     RobotState *s = robot_state_get();
+    ++s->control_epoch;
+    s->diagnostic_scan = 0;
+    s->scan_status = confirmed ? SCAN_IDLE : SCAN_DISABLED;
+    s->apparent_width_available = 0;
     s->ultrasonic_enabled = confirmed;
     ultrasonic_set_enabled(confirmed);
     s->range_valid = 0;
@@ -47,6 +53,12 @@ void robot_local_mission_stop(void)
 {
     robot_state_lock();
     RobotState *s = robot_state_get();
+    ++s->control_epoch;
+    if (s->diagnostic_scan)
+    {
+        s->scan_status = SCAN_ABORTED;
+    }
+    s->diagnostic_scan = 0;
     s->is_running = 0;
     robot_manual_stop_locked(s);
     s->manual_override = 0;
@@ -57,23 +69,22 @@ void robot_local_mission_stop(void)
 void robot_local_mission_start(void)
 {
     uint64_t now = buddy4_time_us();
-    buddy4_snapshot_t imu;
+    buddy4_snapshot_t imu = {0};
     uint8_t faults;
     bool imu_ready = robot_shared_read_imu(now, &imu, &faults) && (imu.flags & IMU_VALID) &&
                      (imu.flags & IMU_CALIBRATED) && !(imu.state & (1U << 5));
     uint32_t ms = (uint32_t)(now / 1000U);
     robot_state_lock();
     RobotState *s = robot_state_get();
-    if (imu_ready && s->application_ready && s->ultrasonic_enabled && s->encoder_calibrated &&
-        s->encoder_valid && s->range_valid && s->front_distance_cm > 25U &&
-        (uint32_t)(ms - s->range_timestamp_ms) <= 300U &&
-        (uint32_t)(ms - s->line_timestamp_ms) <= 100U &&
-        (uint32_t)(ms - s->motion_timestamp_ms) <= 100U &&
-        (uint32_t)(ms - s->navigation_timestamp_ms) <= 100U)
+    unsigned blockers = robot_start_blockers(s, &imu, ms);
+    unsigned ignored =
+        ROBOT_MQTT_MANUAL_TEST ? 0U : BLOCK_ASSESSMENT | BLOCK_NETWORK | BLOCK_MOTION;
+    if (imu_ready && !(blockers & ~ignored))
     {
 #if ROBOT_MQTT_MANUAL_TEST
         robot_manual_enable_locked(s, ms);
 #else
+        ++s->control_epoch;
         s->is_running = 1;
         s->manual_override = 0;
         s->safety_stop = 0;
@@ -232,6 +243,34 @@ void safety_task(INT code, void *arg)
         (void)tk_dly_tsk(10);
     }
 }
+bool robot_navigation_commit_locked(const RobotState *snapshot, const MotionRequest *request,
+                                    uint32_t now)
+{
+    RobotState *shared = robot_state_get();
+    shared->navigation_timestamp_ms = now;
+    if (shared->control_epoch != snapshot->control_epoch || shared->manual_override ||
+        shared->diagnostic_scan)
+    {
+        return false;
+    }
+    if (!snapshot->is_running)
+    {
+        shared->is_running = 0;
+    }
+    if (snapshot->safety_stop)
+    {
+        shared->safety_stop = 1;
+    }
+    shared->nav_state = snapshot->nav_state;
+    shared->current_action = snapshot->current_action;
+    if (snapshot->scan_request_sequence != shared->scan_request_sequence)
+    {
+        shared->scan_request_sequence = snapshot->scan_request_sequence;
+        shared->profile_ready = 0;
+    }
+    latest_request = *request;
+    return true;
+}
 void navigation_task(INT code, void *arg)
 {
     (void)code;
@@ -257,26 +296,7 @@ void navigation_task(INT code, void *arg)
         robot_state_unlock();
         navigation_core_step(&core, &s, mapped, now);
         robot_state_lock();
-        RobotState *shared = robot_state_get();
-        /* Safety may revoke between copy and publish: never restore its latch
-         * or restart a mission from a stale navigation copy. */
-        if (!s.is_running)
-        {
-            shared->is_running = 0;
-        }
-        if (s.safety_stop)
-        {
-            shared->safety_stop = 1;
-        }
-        shared->nav_state = s.nav_state;
-        shared->current_action = s.current_action;
-        if (s.scan_request_sequence != shared->scan_request_sequence)
-        {
-            shared->scan_request_sequence = s.scan_request_sequence;
-            shared->profile_ready = 0;
-        }
-        shared->navigation_timestamp_ms = now;
-        latest_request = core.request;
+        robot_navigation_commit_locked(&s, &core.request, now);
         robot_state_unlock();
         (void)tk_dly_tsk(20);
     }

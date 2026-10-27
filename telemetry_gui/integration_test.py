@@ -226,7 +226,7 @@ def main():
         assert "invalid" in window.values["distance"].text()
         assert "invalid" in window.values["left_speed"].text()
         assert "stale" in window.values["line_state"].text()
-        assert "unknown" in window.values["apparent_width_cm"].text()
+        assert any(word in window.values["apparent_width_cm"].text() for word in ("unresolved", "expired"))
         invalid.update(sequence=(invalid["sequence"]+1) & 0xffff,
                        imu_flags=3, height_valid=0, imu_age_ms=5)
         sim.client.publish(settings.telemetry_topic, wire.encode_telemetry(invalid), retain=False)

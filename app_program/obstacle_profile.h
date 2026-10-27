@@ -14,6 +14,7 @@ typedef struct
     unsigned int valid : 1;
     unsigned int width_valid : 1;
     unsigned int boundary_open : 1;
+    unsigned int apparent_width_available : 1;
 } ObstacleProfile;
 bool obstacle_distance_set(uint8_t packed[OBSTACLE_PACKED_BYTES], unsigned index, unsigned cm);
 unsigned obstacle_distance_get(const uint8_t packed[OBSTACLE_PACKED_BYTES], unsigned index);

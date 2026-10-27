@@ -2,6 +2,7 @@
 #include "robot_state.h"
 #include "ultrasonic.h"
 #include "robot_shared.h"
+#include "robot_scan.h"
 #include <assert.h>
 #include <pthread.h>
 #include <sched.h>
@@ -213,6 +214,30 @@ int main(void)
     assert(!state->range_valid && !state->profile_valid && !state->profile_ready);
     robot_state_unlock();
     atomic_store(&race_enabled, false);
+    /* Pause a real navigation publication across a local stop/new permission.
+     * No scheduler timing assumption: exercise the same commit used by the task. */
+    robot_state_lock();
+    RobotState old = *state;
+    MotionRequest request = {0};
+    robot_state_unlock();
+    robot_local_mission_stop();
+    robot_state_lock();
+    assert(!robot_navigation_commit_locked(&old, &request, 500));
+    state->manual_override = 1;
+    state->safety_stop = 0;
+    state->nav_state = 9;
+    assert(!robot_navigation_commit_locked(&old, &request, 501));
+    assert(state->manual_override && !state->safety_stop && state->nav_state == 9);
+    state->manual_override = 0;
+    state->ultrasonic_enabled = state->application_ready = state->motor_stopped = 1;
+    state->motion_busy = 0;
+    old = *state;
+    assert(robot_scan_request_locked(state));
+    assert(!robot_navigation_commit_locked(&old, &request, 502));
+    assert(state->diagnostic_scan);
+    state->diagnostic_scan = 0;
+    robot_state_unlock();
+
     robot_hardware_confirm(true);
     assert(robot_ultrasonic_begin(400000U));
     ultrasonic_cancel();

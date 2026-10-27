@@ -3,7 +3,7 @@ CC ?= cc
 PYTHON ?= python3
 CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -Werror -O2
 CPPFLAGS += -I../app_program
-TARGETS = test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
+TARGETS = test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
 ifneq ($(strip $(PICO_SDK_PATH)),)
 TARGETS += test_buddy1_network
 TARGETS += test_buddy1_network_manual
@@ -92,6 +92,7 @@ syntax:
 test: all syntax
 	./test_mqtt_manual
 	./test_manual_assessment
+	./test_diagnostic_scan
 	./test_sonar_gate
 	./test_navigation_integration
 	./test_barcode_capture
@@ -128,3 +129,7 @@ endif
 	$(PYTHON) test_decode_imu.py
 clean:
 	rm -f $(TARGETS)
+
+
+test_diagnostic_scan: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config $^ -pthread -o $@

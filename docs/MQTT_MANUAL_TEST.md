@@ -68,7 +68,7 @@ Commands use QoS0 and retain=false. No textual driving messages or raw PWM are
 accepted. Speeds/directions are fixed; LEFT reverses the left wheel and advances
 the right wheel, and RIGHT does the opposite. Bench state adds three navigation
 codes9..11 (ready, armed, driving) within the existing four-bit field. Full
-telemetry remains **102 bytes**; the updated GUI interprets these reserved codes.
+telemetry remains **105 bytes**; the updated GUI interprets these reserved codes.
 
 The GUI renews HOLD/direction at its nominal 100 ms tick. ARM/movement must arrive
 before the **500 ms issue-time deadline**; the lease is not extended from a late
@@ -119,3 +119,7 @@ Software checks passed:
 Physical motor direction, achievable speed, PID behaviour at the output ceiling,
 local/remote stopping latency, Wi-Fi loss during movement and safe chassis motion
 remain unverified. No movement commands were sent to the connected real robot.
+
+
+For the updated build/readiness messages, manual button unlock steps and stopped
+ultrasonic scan workflow, see [GUI controls and scan testing](GUI_CONTROL_AND_SCAN.md).

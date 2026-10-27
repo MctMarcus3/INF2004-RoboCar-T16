@@ -16,9 +16,9 @@
 	.bss
 	.align	2
 	.type	audit_size_RobotState, %object
-	.size	audit_size_RobotState, 288
+	.size	audit_size_RobotState, 312
 audit_size_RobotState:
-	.space	288
+	.space	312
 	.global	audit_align_RobotState
 	.align	2
 	.type	audit_align_RobotState, %object
@@ -64,9 +64,9 @@ audit_align_NavigationCore:
 	.global	audit_size_ObstacleProfile
 	.align	2
 	.type	audit_size_ObstacleProfile, %object
-	.size	audit_size_ObstacleProfile, 32
+	.size	audit_size_ObstacleProfile, 36
 audit_size_ObstacleProfile:
-	.space	32
+	.space	36
 	.global	audit_align_ObstacleProfile
 	.align	2
 	.type	audit_align_ObstacleProfile, %object

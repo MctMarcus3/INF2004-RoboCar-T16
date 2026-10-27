@@ -17,7 +17,7 @@ The complete mechanically extracted inventory is
 [representation_fields.csv](../validation/representation_fields.csv), including
 private anonymous structs copied from the actual C sources. It records each
 member's C type, bit width, array size and declared range/unit. The inventory
-currently contains 333 members in 36 measured records. It includes task-lifetime
+currently contains 339 members in 36 measured records. It includes task-lifetime
 local scan, line-filter and button state, rather than auditing header types only.
 
 ## State, control, sensor and message contracts
@@ -26,7 +26,11 @@ local scan, line-filter and button state, rather than auditing header types only
 |---|---|---:|
 | Boolean run, validity, calibrated, safety, link, scan and publication flags | 0/1 individually | 1 each |
 | Robot action | Seven actions | 3 |
-| Navigation state | Nine states, disarmed through fault | 4 |
+| Navigation state | Nine assessment states plus three optional manual states | 4 |
+| Start readiness blockers | Fourteen independent conditions, each 0/1 | 14 on wire |
+| Scan result / valid profile-ray count | Eight result states / 0..13 valid medians | 3 / 4 |
+| Acoustic chord availability / stopped diagnostic ownership | Individual flags, independent of physical width calibration | 1 each |
+| Navigation ownership generation | Full-range wrapping generation; checked under mutex at publication | 32 |
 | Line state | Unknown, on track, left, right, lost, junction | 3 |
 | Wi-Fi phase | Seven connection phases | 3 |
 | Wi-Fi elapsed seconds | Full uint32 millisecond difference / 1000, maximum 4294967 | 23 |
@@ -183,10 +187,10 @@ or firmware build output is changed.
 
 | Record | Scalar reference bytes | Current ARM bytes | Bytes saved |
 |---|---:|---:|---:|
-| RobotState | 288 | 144 | 144 |
+| RobotState | 312 | 152 | 160 |
 | MotionRequest / MotionPlan | 28 / 32 | 12 / 20 | 16 / 12 |
 | NavigationCore | 60 | 24 | 36 |
-| ObstacleProfile / scan task state | 32 / 44 | 8 / 8 | 24 / 36 |
+| ObstacleProfile / scan task state | 36 / 44 | 8 / 8 | 28 / 36 |
 | BarcodeDecoder | 44 | 24 | 20 |
 | EncoderCounter / EncoderReading | 12 / 12 | 8 / 12 | 4 / 0 |
 | MotionFeedback | 96 | 80 | 16 |
@@ -221,8 +225,8 @@ one value:
 
 The linked firmware's actual static RAM, image hash and flash reservation are
 measured separately in [firmware_manifest.json](../validation/firmware_manifest.json).
-The measurement snapshot used here records 65348 bytes of static main RAM out
-of 262144, leaving 196796 before dynamic kernel allocations, plus the separate
+The measurement snapshot used here records 65364 bytes of static main RAM out
+of 262144, leaving 196780 before dynamic kernel allocations, plus the separate
 8192-byte core1 stack SRAM region. This is current-image link evidence, not a
 runtime free-heap, stack high-water or timing measurement. There is no claimed
 whole-firmware before/after RAM saving because a feature-equivalent complete
@@ -231,9 +235,9 @@ manifest hash/time used; rerun after relinking for an updated snapshot.
 
 ## Binary message evidence
 
-The active full-system frame is **816 meaningful bits = 102 bytes**, with no
+The active full-system frame is **840 meaningful bits = 105 bytes**, with no
 padding. The heartbeat is **84 meaningful bits = 11 bytes**, with four checked
-zero padding bits. Both carry version2 in two bits, a simulator/hardware bit,
+zero padding bits. Both carry version3 in two bits, a simulator/hardware bit,
 32-bit boot session and sequence/uptime fields. The full field offsets/widths
 are mechanically exported to
 [representation_wire_fields.csv](../validation/representation_wire_fields.csv)
@@ -248,17 +252,17 @@ Speeds are biased by 1000, pitch by 9000, roll by 18000, turn rate by 7200 and
 current height by 1000. Full signed 32-bit odometry uses explicit two's complement.
 Ranges, enum values, packet length and any padding are checked before use.
 
-REQUEST_STATUS occupies one byte (opcode2 + six zero bits). SET_TELEMETRY_RATE
+REQUEST_STATUS and REQUEST_SCAN each occupy one byte (opcode2 + diagnostic subcode1 + five zero bits). SET_TELEMETRY_RATE
 occupies two bytes (opcode2 + offset14). MAP occupies two bytes (opcode2 +
 symbol6 + action3 + five zero bits). The kernel command buffer has a 128-byte
 budget and maximum message size two; it copies explicit lengths including
 embedded zero bytes. The four-byte decoded RobotCommand is not the transmitted
 format. A legacy 26-byte codec remains for archived diagnostics/tests; the full
-firmware publishes only the 102-byte frame.
+firmware publishes only the 105-byte frame.
 
 For the shared full-protocol golden fixture, the same ordered raw field/value
-object encoded as compact JSON is **1335 bytes**, versus **102 bytes** binary:
-**92.36% less payload**. The script reproduces this result with compact JSON
+object encoded as compact JSON is **1466 bytes**, versus **105 bytes** binary:
+**92.84% less payload**. The script reproduces this result with compact JSON
 separators. It is a controlled like-for-like representation comparison, not a
 historical traffic capture. MQTT topics, packet headers, TCP/IP and Wi-Fi framing
 are additional overhead and are excluded from both numbers.
@@ -287,7 +291,7 @@ bits. Its motion word contains opcode2, operation3, boot-session32, sequence16,
 issue-time32 and three checked padding bits. Seven operations require three bits;
 the retained direction also uses three bits and enable/received flags one each.
 Default assessment commands/bridge remain one/two bytes. Extra manual navigation
-states 9..11 fit the same four-bit field; full telemetry stays 102 bytes. The
+states 9..11 fit the same four-bit field; full telemetry stays 105 bytes. The
 measured private bench state is absent from the default linked image. Default
 ABI inventory substitutes the compile-time length width with 2; the bench build
 uses 4. Refer to the separate manifests for actual whole-image storage.

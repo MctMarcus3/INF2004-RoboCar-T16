@@ -130,6 +130,9 @@ int main(void)
     assert(!robot_manual_permitted_locked(s, 3000));
     s->front_distance_cm = 26;
     assert(robot_manual_permitted_locked(s, 3000));
+    s->diagnostic_scan = 1;
+    assert(!robot_manual_permitted_locked(s, 3000));
+    s->diagnostic_scan = 0;
     s->encoder_valid = 0;
     assert(!robot_manual_permitted_locked(s, 3000));
     s->encoder_valid = 1;

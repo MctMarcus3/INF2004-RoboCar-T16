@@ -167,7 +167,7 @@ class BinaryTests(unittest.TestCase):
         packet = wire.encode_telemetry(sample_data())
         version_mask = (1 << dict(wire.FULL_FIELDS)["version"])-1
         malformed = [b"{}", b"[]", b"\xff", b"", packet[:-1], packet+b"\0",
-                     bytes(((packet[0] & ~version_mask)|version_mask,))+packet[1:]]
+                     bytes(((packet[0] & ~version_mask),))+packet[1:]]
         if wire.FULL_BITS % 8:
             malformed.append(packet[:-1]+bytes((packet[-1] | 128,)))
         for bad in malformed:

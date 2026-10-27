@@ -124,7 +124,7 @@ def decode(payload, kind):
 
 
 def encode_command(name, value_ms=None):
-    if name not in ("REQUEST_STATUS", "SET_TELEMETRY_RATE"):
+    if name not in ("REQUEST_STATUS", "REQUEST_SCAN", "SET_TELEMETRY_RATE"):
         raise ValueError("Only diagnostic/configuration commands are permitted")
     if name == "SET_TELEMETRY_RATE":
         if type(value_ms) is not int or not 100 <= value_ms <= 10000:

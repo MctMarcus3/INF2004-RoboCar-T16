@@ -87,7 +87,9 @@ ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
     {
         ++hi;
     }
-    out.boundary_open = lo == 0 || hi == OBSTACLE_SCAN_COUNT - 1U;
+    out.boundary_open = lo == 0 || hi == OBSTACLE_SCAN_COUNT - 1U ||
+                        !obstacle_distance_get(p, lo - 1U) || !obstacle_distance_get(p, hi + 1U);
+    out.apparent_width_available = !out.boundary_open && hi > lo;
     /* Apparent chord, deliberately NOT physical width: acoustic beam spread
      * already made the 7 cm test face appear wider than the 19 cm face. */
     int32_t sine, cosine;

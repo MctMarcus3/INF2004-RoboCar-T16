@@ -1,5 +1,5 @@
 {
-  "executed_utc": "2026-10-27T15:59:11.717093+00:00",
+  "executed_utc": "2026-10-27T16:49:28.362712+00:00",
   "scope": "PC fixture + real isolated loopback Mosquitto + Qt; no physical robot or USB",
   "manual_command_bits": 85,
   "manual_command_bytes": 11,
@@ -8,6 +8,7 @@
     "ARM traverses actual Mosquitto and awaits telemetry acknowledgement",
     "All four held directions renew binary commands; every release sends HOLD",
     "STOP/disarm reaches the broker and controls do not resume automatically",
-    "Stale telemetry ends the manual session and sends STOP"
+    "Stale telemetry ends the manual session and sends STOP",
+    "Stopped scan crosses real broker; partial rays and uncalibrated span reach GUI without enabling motion"
   ]
 }

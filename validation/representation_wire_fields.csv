@@ -76,3 +76,9 @@ motion_age_ms,766,16
 barcode_dropped_edges,782,32
 height_valid,814,1
 height_source,815,1
+manual_test_enabled,816,1
+start_blockers,817,14
+diagnostic_scan,831,1
+scan_status,832,3
+scan_valid_rays,835,4
+apparent_width_available,839,1

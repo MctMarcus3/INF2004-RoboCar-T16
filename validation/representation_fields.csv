@@ -49,6 +49,10 @@ RobotState,robot_state.h,range_valid,unsigned int,1,,boolean 0/1
 RobotState,robot_state.h,profile_ready,unsigned int,1,,boolean 0/1
 RobotState,robot_state.h,profile_valid,unsigned int,1,,boolean 0/1
 RobotState,robot_state.h,width_valid,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,diagnostic_scan,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,scan_status,unsigned int,3,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,scan_valid_rays,unsigned int,4,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,apparent_width_available,unsigned int,1,,boolean 0/1
 RobotState,robot_state.h,scan_phase,unsigned int,2,,"four scan phases, 0..3"
 RobotState,robot_state.h,scan_angle_deg,unsigned int,8,,"0..180 degrees, 1 degree precision"
 RobotState,robot_state.h,closest_distance_cm,unsigned int,9,,"0 invalid/unavailable; 1..400 cm, 1 cm precision"
@@ -71,6 +75,7 @@ RobotState,robot_state.h,profile_timestamp_ms,uint32_t,,,full-range uint32 modul
 RobotState,robot_state.h,line_timestamp_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
 RobotState,robot_state.h,motion_timestamp_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
 RobotState,robot_state.h,navigation_timestamp_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+RobotState,robot_state.h,control_epoch,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
 RobotState,robot_state.h,barcode_dropped_edges,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
 RobotState,robot_state.h,motion_deadline_misses,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
 RobotState,robot_state.h,motion_max_execution_us,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
@@ -107,6 +112,7 @@ ObstacleProfile,obstacle_profile.h,right_clearance_cm,unsigned int,9,,"0 invalid
 ObstacleProfile,obstacle_profile.h,valid,unsigned int,1,,boolean 0/1
 ObstacleProfile,obstacle_profile.h,width_valid,unsigned int,1,,boolean 0/1
 ObstacleProfile,obstacle_profile.h,boundary_open,unsigned int,1,,boolean 0/1
+ObstacleProfile,obstacle_profile.h,apparent_width_available,unsigned int,1,,boolean 0/1
 BarcodeDecoder,barcode_decode.h,widths,uint8_t,,21,"9 x 18-bit unsigned widths, 0..200000 us or um; six zero padding bits"
 BarcodeDecoder,barcode_decode.h,index,unsigned int,4,,0..9 barcode elements
 BarcodeDecoder,barcode_decode.h,collecting,unsigned int,1,,boolean 0/1

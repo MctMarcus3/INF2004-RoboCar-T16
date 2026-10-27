@@ -1,6 +1,7 @@
 #include "robot_protocol.h"
 #include "buddy4_data.h"
 #include "manual_test.h"
+#include "robot_readiness.h"
 #include <string.h>
 bool robot_command_decode(const uint8_t *p, size_t size, RobotCommand *out)
 {
@@ -10,7 +11,7 @@ bool robot_command_decode(const uint8_t *p, size_t size, RobotCommand *out)
     }
     unsigned value = p[0] | (size == 2 ? (unsigned)p[1] << 8U : 0U);
     unsigned kind = value & 3U;
-    if ((kind == 0 && (size != 1 || value != 0)) ||
+    if ((kind == 0 && (size != 1 || value > 4 || (value & 3U))) ||
         (kind == 1 && (size != 2 || (value >> 2U) > 9900U)) ||
         (kind == 2 && (size != 2 || (value >> 11U) || ((value >> 2U) & 63U) >= 39U ||
                        ((value >> 8U) & 7U) > ACT_STOP)) ||
@@ -20,6 +21,10 @@ bool robot_command_decode(const uint8_t *p, size_t size, RobotCommand *out)
     }
     memset(out, 0, sizeof(*out));
     out->kind = kind;
+    if (kind == 0)
+    {
+        out->code = value >> 2U;
+    }
     if (kind == 1)
     {
         out->period_offset = value >> 2U;
@@ -117,10 +122,10 @@ bool robot_full_encode(const RobotState *s, const buddy4_snapshot_t *imu, uint8_
         s->nav_state > (ROBOT_MQTT_MANUAL_TEST ? MANUAL_DRIVING : 8U) || s->line_state > 5U ||
         s->scan_angle_deg > 180U || s->closest_distance_cm > 400U || s->closest_angle_deg > 180U ||
         s->apparent_width_cm > 800U || s->left_clearance_cm > 400U ||
-        s->right_clearance_cm > 400U || imu->pitch_cd < -9000 || imu->pitch_cd > 9000 ||
-        imu->roll_cd < -18000 || imu->roll_cd > 18000 || imu->heading_cd > 35999U ||
-        imu->turn_ddps < -7200 || imu->turn_ddps > 7200 || (imu->state & 3U) > 2U ||
-        imu->current_height_mm < -1000 || imu->current_height_mm > 1000 ||
+        s->right_clearance_cm > 400U || s->scan_valid_rays > 13U || imu->pitch_cd < -9000 ||
+        imu->pitch_cd > 9000 || imu->roll_cd < -18000 || imu->roll_cd > 18000 ||
+        imu->heading_cd > 35999U || imu->turn_ddps < -7200 || imu->turn_ddps > 7200 ||
+        (imu->state & 3U) > 2U || imu->current_height_mm < -1000 || imu->current_height_mm > 1000 ||
         imu->last_height_mm > 1000U || imu->maximum_height_mm > 1000U)
     {
         return false;
@@ -212,6 +217,12 @@ bool robot_full_encode(const RobotState *s, const buddy4_snapshot_t *imu, uint8_
     PUT(s->barcode_dropped_edges, 32);
     PUT(imu->height_valid, 1);
     PUT(imu->height_source, 1);
+    PUT(ROBOT_MQTT_MANUAL_TEST ? 1U : 0U, 1);
+    PUT(robot_start_blockers(s, imu, uptime), 14);
+    PUT(s->diagnostic_scan, 1);
+    PUT(s->scan_status, 3);
+    PUT(s->scan_valid_rays, 4);
+    PUT(s->apparent_width_available, 1);
 #undef PUT
     return at == ROBOT_FULL_BITS;
 }

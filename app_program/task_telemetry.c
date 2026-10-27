@@ -7,6 +7,7 @@
 #include "robot_protocol.h"
 #include "buddy4_runtime.h"
 #include "manual_test.h"
+#include "robot_scan.h"
 _Static_assert(ROBOT_FULL_BYTES == BUDDY1_SNAPSHOT_BYTES, "Wire snapshot size mismatch");
 
 void telemetry_mqtt_task(INT stacd, void *exinf)
@@ -39,6 +40,12 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
             }
             if (command.kind == 0)
             {
+                if (command.code == 1)
+                {
+                    robot_state_lock();
+                    (void)robot_scan_request_locked(robot_state_get());
+                    robot_state_unlock();
+                }
                 buddy1_request_status();
             }
             else if (command.kind == 1)

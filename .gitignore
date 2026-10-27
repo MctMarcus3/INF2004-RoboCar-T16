@@ -75,3 +75,5 @@ validation/representation_*/
 .env.*
 !.env.example
 *.secrets
+
+tests/test_diagnostic_scan

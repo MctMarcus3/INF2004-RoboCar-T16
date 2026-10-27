@@ -40,11 +40,18 @@ def main():
         operations=[]
         nav=[9]
         stream=[True]
+        scan_requested=[False]
+        scan_complete=[False]
         sequence=[0]
         next_publish=[0.0]
         started=time.monotonic()
         results=[]
         def message(client,userdata,msg):
+            if bytes(msg.payload) == wire.encode_command("REQUEST_SCAN"):
+                assert not msg.retain
+                scan_requested[0] = True
+                scan_complete[0] = True  # PC fixture only; acquisition is tested in native C.
+                return
             item=decode_manual(bytes(msg.payload))
             assert not msg.retain
             assert item["session"]==1234
@@ -56,8 +63,15 @@ def main():
             now=time.monotonic()
             if stream[0] and fixture.is_connected() and now>=next_publish[0]:
                 uptime=int((now-started)*1000)+10000
-                data=sample_data(source="pico",session_id=1234,sequence=sequence[0],uptime_ms=uptime,
+                data=sample_data(source="pico",manual_test_enabled=1,session_id=1234,sequence=sequence[0],uptime_ms=uptime,
                                  nav_state=nav[0],running=0,action="STOP")
+                if nav[0] == 0:
+                    data.update(motor_stopped=1, motion_busy=0, diagnostic_scan=0)
+                if scan_complete[0]:
+                    data.update(profile_ready=1, profile_valid=0, scan_status=4, scan_valid_rays=12,
+                                apparent_width_available=1, apparent_width_cm=28,
+                                closest_distance_cm=80, profile_age_ms=100,
+                                scan_distances_cm=[0,200,200,200,200,80,80,80,200,200,200,200,200])
                 fixture.publish(settings.telemetry_topic,wire.encode_telemetry(data),retain=False)
                 fixture.publish(settings.heartbeat_topic,wire.encode_heartbeat(1234,sequence[0],uptime),retain=False)
                 sequence[0]=(sequence[0]+1)&65535
@@ -120,6 +134,23 @@ def main():
                 until(lambda: not window.manual.active)
                 until(lambda: operations[-1]=="STOP")
                 passed("Stale telemetry ends the manual session and sends STOP")
+                nav[0]=0
+                stream[0]=True
+                until(lambda: window.scan_button.isEnabled())
+                window.scan_button.click()
+                until(lambda: scan_requested[0] and window.state.data.get("scan_status")==4)
+                until(lambda: window.values["scan_valid_rays"].text()=="12 / 13")
+                assert window.values["apparent_width_cm"].text()=="28 cm"
+                assert window.values["closest_distance_cm"].text()=="80 cm"
+                assert window.scan_plot.valid
+                assert not window.manual.active
+                passed("Stopped scan crosses real broker; partial rays and uncalibrated span reach GUI without enabling motion")
+                window.timer.stop()
+                window.source.setText("SYNTHETIC SCAN TEST DATA - no physical Pico")
+                window.findChild(QTabWidget).setCurrentIndex(2)
+                window.resize(1500,1000)
+                app.processEvents()
+                window.grab().save(str(root/"scan-controls-preview.png"))
             report=dict(executed_utc=datetime.now(timezone.utc).isoformat(),
                         scope="PC fixture + real isolated loopback Mosquitto + Qt; no physical robot or USB",
                         manual_command_bits=85,manual_command_bytes=11,results=results)

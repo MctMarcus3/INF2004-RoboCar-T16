@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 from PySide6.QtWidgets import QApplication
 from common import TelemetryState, wire, FIRMWARE_ROOT
 from dashboard import Dashboard
-from manual_controls import ManualSession, encode_manual, decode_manual
+from manual_controls import ManualSession, encode_manual, decode_manual, readiness_message
 from test_telemetry import sample_data
 
 
@@ -28,7 +28,7 @@ class ManualTests(unittest.TestCase):
         state.connection_changed(True, self.now)
         state.receive("heartbeat", dict(session_id=1234, sequence=1, status="online"), self.now)
         state.receive("telemetry", wire.decode_telemetry(wire.encode_telemetry(sample_data(
-            source="pico", nav_state=9, running=0, action="STOP", uptime_ms=10000))), self.now)
+            source="pico",manual_test_enabled=1, nav_state=9, running=0, action="STOP", uptime_ms=10000))), self.now)
 
     def tearDown(self):
         self.window.manual.reset()
@@ -110,6 +110,53 @@ class ManualTests(unittest.TestCase):
         self.window.state.data["session_id"] += 1
         self.window.manual_tick(time.monotonic())
         self.assertFalse(self.window.manual.active)
+
+    def test_exact_lock_reasons_and_local_permission(self):
+        data = self.window.state.data
+        data.update(nav_state=0, manual=0, manual_test_enabled=0)
+        self.assertIn("assessment firmware", readiness_message(self.window.state, self.now))
+        data.update(manual_test_enabled=1, start_blockers=(1 << 6) | (1 << 8))
+        reason = readiness_message(self.window.state, self.now)
+        self.assertIn("hardware confirmation", reason)
+        self.assertIn("25 cm", reason)
+        data["start_blockers"] = 0
+        self.assertIn("GP20", readiness_message(self.window.state, self.now))
+        self.window.manual_tick(self.now)
+        self.assertFalse(self.window.manual_start.isEnabled())
+        data["nav_state"] = 9
+        self.window.manual_check.setChecked(True)
+        self.window.manual_tick(self.now)
+        self.assertTrue(self.window.manual_start.isEnabled())
+
+    def test_stopped_scan_is_diagnostic_and_cannot_run_during_driving(self):
+        data = self.window.state.data
+        data.update(nav_state=0, manual=0, running=0, motor_stopped=1, motion_busy=0,
+                    ultrasonic_enabled=1, diagnostic_scan=0)
+        self.window.tick()
+        self.assertTrue(self.window.scan_button.isEnabled())
+        self.window.request_scan()
+        call = self.window.client.publish.call_args
+        self.assertEqual(call.args[1], b"\x04")
+        self.assertFalse(call.kwargs["retain"])
+        for changed in ({"diagnostic_scan":1}, {"running":1}, {"manual":1},
+                        {"motor_stopped":0}, {"ultrasonic_enabled":0}, {"motion_busy":1}):
+            before = dict(data)
+            data.update(changed)
+            self.window.tick()
+            self.assertFalse(self.window.scan_button.isEnabled())
+            data.clear()
+            data.update(before)
+
+    def test_partial_profile_shows_returns_but_unresolved_edges_hide_width(self):
+        data = dict(profile_ready=1, profile_valid=0, profile_age_ms=100,
+                    apparent_width_available=1)
+        self.assertEqual(self.window.display_value("closest_distance_cm",80,data,True), "80 cm")
+        self.assertEqual(self.window.display_value("apparent_width_cm",28,data,True), "28 cm")
+        data["apparent_width_available"] = 0
+        self.assertIn("unresolved", self.window.display_value("apparent_width_cm",28,data,True))
+        self.assertIn("no valid", self.window.display_value("left_clearance_cm",0,data,True))
+        data["profile_age_ms"] = 15001
+        self.assertIn("expired", self.window.display_value("closest_distance_cm",80,data,True))
 
     def test_sender_clock_and_sequence_wrap(self):
         manual = ManualSession()

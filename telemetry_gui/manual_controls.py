@@ -1,6 +1,35 @@
 """Opt-in MQTT bench controls. Assessment command codec remains diagnostic-only."""
 import time
 
+BLOCK_REASONS = (
+    "assessment firmware loaded: flash firmware/robocar_mqtt_bench.uf2",
+    "application tasks not ready", "robot Wi-Fi/MQTT link not ready",
+    "IMU invalid, uncalibrated or stale", "impact latch active",
+    "encoders invalid or uncalibrated", "ultrasonic hardware confirmation required",
+    "forward range invalid or stale", "forward clearance must exceed 25 cm",
+    "robot must be stopped", "motion/navigation task data stale",
+    "line task data stale", "motion fault: inspect robot before restarting",
+    "diagnostic scan is in progress")
+
+
+def readiness_message(state, now):
+    if not state.connected: return "Connect the GUI to the broker first."
+    if state.robot_status(now) != "ONLINE": return "Waiting for a live robot heartbeat."
+    if state.received_at is None or now-state.received_at > .5:
+        return "Robot telemetry is stale; manual testing requires updates at 500 ms or faster (use 200 ms)."
+    data = state.data
+    if data.get("source") != "pico": return "Manual controls require a real Pico, not simulated data."
+    if "manual_test_enabled" not in data and data.get("nav_state") not in (9,10,11):
+        return "Older firmware: flash the updated robocar_mqtt_bench.uf2 for build/readiness diagnostics, then press GP20."
+    if data.get("manual_test_enabled") == 0:
+        return BLOCK_REASONS[0] + "; GP20 starts autonomy in that image."
+    if data.get("nav_state") in (9,10,11): return "Local permission received. Tick enable, then START manual session within 15 seconds."
+    blockers = data.get("start_blockers",0)
+    reasons = [reason for bit,reason in enumerate(BLOCK_REASONS) if blockers & (1 << bit)]
+    if reasons: return "Cannot enable manual test: " + "; ".join(reasons) + "."
+    return "Ready for local permission: with wheels lifted, press and release the Robo Pico GP20 button, then click START within 15 seconds."
+
+
 OPERATIONS = ("STOP", "ARM", "HOLD", "FORWARD", "BACKWARD", "LEFT", "RIGHT")
 
 
@@ -40,7 +69,8 @@ class ManualSession:
     def capable(state, now):
         return (state.connected and state.robot_status(now) == "ONLINE" and
                 state.received_at is not None and now-state.received_at <= .5 and
-                state.data.get("source") == "pico" and state.data.get("nav_state") in (9, 10, 11))
+                state.data.get("source") == "pico" and state.data.get("manual_test_enabled", 1) == 1 and
+                state.data.get("nav_state") in (9, 10, 11))
 
     def packet(self, operation, state, now=None):
         now = time.monotonic() if now is None else now

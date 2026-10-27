@@ -1,6 +1,6 @@
-"""CSC16 minimum-bit wire protocol v2. Binary MQTT, LSB-first fields.
+"""CSC16 minimum-bit wire protocol v3. Binary MQTT, LSB-first fields.
 
-The full-system frame is 816 meaningful bits (102 bytes). Reserved padding must
+The full-system frame is 840 meaningful bits (105 bytes). Reserved padding must
 be zero. Legacy 26-byte telemetry is readable for archived diagnostics only.
 """
 SYMBOLS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-* "
@@ -9,7 +9,7 @@ NAV_STATES = ("DISARMED", "READY", "FOLLOW", "BARCODE", "OBSTACLE_STOP", "SCAN",
 LINE_STATES = ("UNKNOWN", "ON_TRACK", "LEFT", "RIGHT", "LOST", "JUNCTION")
 HUMP_STATES = ("IDLE", "CLIMBING", "DESCENDING")
 MOTION_EVENTS = ("STATIONARY", "MOVING", "ACCELERATING", "TURNING", "CLIMBING_HUMP", "DESCENDING_HUMP", "SUDDEN_IMPACT", "HUMP_INCOMPLETE")
-WIRE_VERSION = 2
+WIRE_VERSION = 3
 FIELDS = (("sequence",16),("action",3),("running",1),("manual",1),("obstacle",1),
           ("l",1),("r",1),("barcode",6),("calibrated",1),("valid",1),
           ("left_speed",11),("right_speed",11),("left_target",11),("right_target",11),
@@ -31,6 +31,9 @@ FULL_FIELDS = (
     ("closest_angle_deg",8),("apparent_width_cm",10),("left_clearance_cm",9),
     ("right_clearance_cm",9),("profile_sequence",16),("completed_humps",32),("impact_count",32),
 ) + tuple((f"scan_{i}",9) for i in range(13)) + (("ultrasonic_enabled",1),("profile_age_ms",16),("line_age_ms",16),("motion_age_ms",16),("barcode_dropped_edges",32),("height_valid",1),("height_source",1))
+V2_FIELDS = FULL_FIELDS
+FULL_FIELDS += (("manual_test_enabled",1),("start_blockers",14),("diagnostic_scan",1),
+                ("scan_status",3),("scan_valid_rays",4),("apparent_width_available",1))
 FULL_BITS = sum(bits for _,bits in FULL_FIELDS)
 FULL_BYTES = (FULL_BITS+7)//8
 HEARTBEAT_FIELDS = (("version",2),("simulator",1),("online",1),("session_id",32),("sequence",16),("uptime_ms",32))
@@ -83,8 +86,10 @@ def decode_telemetry(payload):
         result = _vehicle(_unpack(FIELDS,payload))
         result.update(version=1,source="legacy",session_id=0)
         return result
-    result = _unpack(FULL_FIELDS,payload)
-    if result["version"] != WIRE_VERSION: raise ValueError("Unsupported protocol version")
+    legacy_v2 = len(payload) == 102
+    result = _unpack(V2_FIELDS if legacy_v2 else FULL_FIELDS,payload)
+    if result["version"] != (2 if legacy_v2 else WIRE_VERSION): raise ValueError("Unsupported protocol version")
+    if not legacy_v2 and result["scan_valid_rays"] > 13: raise ValueError("Invalid valid-ray count")
     result["source"] = "simulator" if result.pop("simulator") else "pico"
     if result["nav_state"] >= len(NAV_STATES) or result["line_state"] >= len(LINE_STATES):
         raise ValueError("Invalid navigation/line state")
@@ -154,6 +159,7 @@ def encode_telemetry(data):
 
 def encode_command(name, value_ms=None):
     if name == "REQUEST_STATUS": return b"\x00"
+    if name == "REQUEST_SCAN": return b"\x04"
     if name == "SET_TELEMETRY_RATE":
         if not isinstance(value_ms,int) or isinstance(value_ms,bool) or not 100 <= value_ms <= 10000:
             raise ValueError("Telemetry period must be 100..10000 ms")
@@ -163,6 +169,7 @@ def encode_command(name, value_ms=None):
 
 def decode_command(payload):
     if payload == b"\x00": return {"command":"REQUEST_STATUS"}
+    if payload == b"\x04": return {"command":"REQUEST_SCAN"}
     if len(payload) != 2: raise ValueError("Invalid command length")
     value = int.from_bytes(payload,"little")
     if value & 3 == 1:
@@ -190,7 +197,7 @@ def encode_heartbeat(session_id, sequence, uptime_ms, status="online", source="p
 
 def decode_heartbeat(payload):
     result = _unpack(HEARTBEAT_FIELDS,payload)
-    if result.pop("version") != WIRE_VERSION: raise ValueError("Unsupported heartbeat version")
+    if result.pop("version") not in (2,WIRE_VERSION): raise ValueError("Unsupported heartbeat version")
     result["source"] = "simulator" if result.pop("simulator") else "pico"
     result["status"] = "online" if result.pop("online") else "offline"
     return result

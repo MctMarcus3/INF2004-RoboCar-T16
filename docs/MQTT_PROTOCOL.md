@@ -57,8 +57,8 @@ mission start/stop state or motion permissions.
 ## Compact binary format
 
 `robot_protocol.py` and `app_program/robot_wire_fields.def` define the ordered
-LSB-first full-system fields. Version 2 full telemetry has **816 meaningful
-bits in 102 bytes**, with no unused padding. Raw PWM is deliberately
+LSB-first full-system fields. Version 3 full telemetry has **840 meaningful
+bits in 105 bytes**, with no unused padding. Raw PWM is deliberately
 excluded from the full-system stream; measured/target speeds and encoder-derived
 distance remain available. The archived 26-byte legacy telemetry decoder remains
 for old log inspection only. The full build does not publish legacy frames.
@@ -85,7 +85,8 @@ must be zero.
 
 ## Diagnostic commands
 
-- REQUEST_STATUS: one byte `00` (two opcode bits plus six checked zero padding).
+- REQUEST_STATUS: one byte `00` (opcode2 + diagnostic subcode1 + five zero padding bits).
+- REQUEST_SCAN: one byte `04` (same opcode0, diagnostic subcode1). It requests a stopped-only servo scan; no motor movement. Accepted only with hardware confirmation, application ready, stopped motors, no motion request, and no active manual/autonomous session. A repeated request during scanning is ignored.
 - SET_TELEMETRY_RATE: two bytes, opcode 1 in bits 1:0 and milliseconds minus 100
   in the following 14 bits; accepted range is 100..10000 ms.
 - MAP: two bytes, opcode 2, Code39 symbol index6, action3 and five zero padding
@@ -97,9 +98,9 @@ inter-task command buffer has a 128-byte budget and maximum message size 2.
 
 ## Software evidence and limits
 
-The cross-language golden full-system sample is 102 bytes. An explicit
+The cross-language golden full-system sample is 105 bytes. An explicit
 compact-JSON reference containing the same ordered raw field/value records is
-1335 bytes, a 92.36% payload reduction. This is a
+1466 bytes, a 92.84% payload reduction. This is a
 like-for-like representation comparison, not a measured historical firmware
 traffic capture and not a comparison with the narrower old 26-byte frame.
 MQTT/TCP headers and topic strings are additional transport overhead.
@@ -112,3 +113,31 @@ checks callback ownership, binary last will, fragmentation, stale-snapshot
 suppression, broker switching, obsolete DNS results and timeout/backoff. These
 are software tests; real Pico Wi-Fi/authentication, USB provisioning, save/reboot,
 network-outage timing and motion isolation still require hardware verification.
+
+
+## Version 3 readiness and stopped scan extension (28 October 2026)
+
+The original 816 field bits retain their offsets; version bits now identify 3.
+The final 24 bits are manual_test_enabled1, start_blockers14, diagnostic_scan1,
+scan_status3, scan_valid_rays4, apparent_width_available1. This makes 840 bits /
+105 bytes. Both firmware images publish this layout. The new GUI also reads
+archived v2 102-byte frames and v2 heartbeats; old frames cannot identify build
+capability before local manual permission. Restart the GUI after updating.
+
+The blocker bits, in order, are assessment build, application not ready, robot
+network not ready, IMU invalid/uncalibrated/stale, impact, encoders invalid or
+uncalibrated, sonar hardware disabled, invalid/stale forward range, clearance
+<=25 cm, not stopped, stale motion/navigation, stale line data, motion fault,
+and diagnostic scan active. These describe arming prerequisites, not general
+fault bits: for example, assessment firmware is healthy but cannot drive by MQTT.
+Readiness does not grant GP20 permission or an ARM lease.
+
+Scan result codes 0..7 are idle, queued, acquiring, complete, partial, no valid
+returns, hardware disabled, aborted. Valid ray count 0..13 requires four bits;
+14/15 are rejected. A partial completed acquisition has profile_ready=1 but
+profile_valid=0; the GUI can show its nonzero rays and per-side valid clearance
+without granting autonomous bypass permission. Width availability requires a
+multi-ray cluster with observed, nonzero exterior returns on both sides.
+Physical width_valid remains zero pending calibration. A broad wall, an object
+outside the scan limits, or a sensor that never physically rotates cannot
+produce a bounded width. The profile expires in the GUI after 15 seconds.

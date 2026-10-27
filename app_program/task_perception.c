@@ -4,6 +4,7 @@
 #include "robot_hardware.h"
 #include "navigation_logic.h"
 #include "robot_navigation.h"
+#include "robot_scan.h"
 #include "obstacle_profile.h"
 #include "buddy4_runtime.h"
 #include "servo.h"
@@ -104,6 +105,9 @@ void perception_task(INT code, void *arg)
             robot_state_lock();
             RobotState *out = robot_state_get();
             out->range_valid = out->profile_valid = out->profile_ready = 0;
+            out->apparent_width_available = out->diagnostic_scan = 0;
+            out->scan_status = s.ultrasonic_enabled ? SCAN_IDLE : SCAN_DISABLED;
+            out->scan_valid_rays = 0;
             out->front_distance_cm = 0;
             out->scan_phase = 0;
             out->scan_angle_deg = 90;
@@ -125,7 +129,7 @@ void perception_task(INT code, void *arg)
             (void)tk_dly_tsk(20);
             continue;
         }
-        if (scan.stage && (!s.is_running || s.nav_state != NAV_SCAN || !s.motor_stopped))
+        if (scan.stage && !robot_scan_owned(&s, request_sequence))
         {
             scan.stage = 0;
             scan.waiting = 0;
@@ -136,8 +140,17 @@ void perception_task(INT code, void *arg)
             angle = 90;
             servo_set_angle((INT)angle + ROBOT_SERVO_OFFSET_DEG);
             ready_ms = now + 200U;
+            robot_state_lock();
+            RobotState *out = robot_state_get();
+            if (out->scan_request_sequence == request_sequence)
+            {
+                out->diagnostic_scan = 0;
+                out->scan_status = SCAN_ABORTED;
+                out->profile_ready = out->profile_valid = out->apparent_width_available = 0;
+            }
+            robot_state_unlock();
         }
-        if (!scan.stage && !scan.waiting && s.nav_state == NAV_SCAN && s.motor_stopped &&
+        if (!scan.stage && !scan.waiting && robot_scan_owned(&s, s.scan_request_sequence) &&
             s.scan_request_sequence != request_sequence)
         {
             request_sequence = s.scan_request_sequence;
@@ -154,9 +167,12 @@ void perception_task(INT code, void *arg)
             ready_ms = now + 200U;
             robot_state_lock();
             RobotState *out = robot_state_get();
-            out->range_valid = 0;
-            if (out->ultrasonic_enabled && authorization == ultrasonic_authorization_generation())
+            if (robot_scan_owned(out, request_sequence) &&
+                authorization == ultrasonic_authorization_generation())
             {
+                out->range_valid = out->profile_ready = out->profile_valid = 0;
+                out->scan_valid_rays = out->apparent_width_available = 0;
+                out->scan_status = SCAN_ACQUIRING;
                 out->scan_phase = 1;
                 out->scan_angle_deg = 30;
             }
@@ -267,6 +283,22 @@ void perception_task(INT code, void *arg)
         {
             obstacle_distance_set(rays, ray, filtered);
             scan.visited |= 1U << ray;
+            unsigned count = 0;
+            for (unsigned i = 0; i < 13U; ++i)
+            {
+                if (obstacle_distance_get(rays, i))
+                {
+                    ++count;
+                }
+            }
+            robot_state_lock();
+            RobotState *out = robot_state_get();
+            if (robot_scan_owned(out, request_sequence) &&
+                authorization == ultrasonic_authorization_generation())
+            {
+                out->scan_valid_rays = count;
+            }
+            robot_state_unlock();
         }
         scan.count = 0;
         scan.attempts = 0;
@@ -292,11 +324,16 @@ void perception_task(INT code, void *arg)
                  * there is no additional acquisition between fine and report. */
                 ObstacleProfile profile = obstacle_profile_analyze(rays);
                 bool all_valid = true;
+                unsigned valid_rays = 0;
                 for (unsigned i = 0; i < 13U; ++i)
                 {
                     if (!obstacle_distance_get(rays, i))
                     {
                         all_valid = false;
+                    }
+                    else
+                    {
+                        ++valid_rays;
                     }
                 }
                 for (unsigned i = 0; i < 5U; ++i)
@@ -314,8 +351,24 @@ void perception_task(INT code, void *arg)
                 }
                 robot_state_lock();
                 RobotState *out = robot_state_get();
-                bool current = out->ultrasonic_enabled &&
+                bool current = robot_scan_owned(out, request_sequence) &&
                                authorization == ultrasonic_authorization_generation();
+                if (!current)
+                {
+                    if (out->scan_request_sequence == request_sequence)
+                    {
+                        out->scan_status = SCAN_ABORTED;
+                        out->diagnostic_scan = 0;
+                        out->profile_ready = out->profile_valid = out->apparent_width_available = 0;
+                    }
+                    robot_state_unlock();
+                    scan.stage = 0;
+                    scan.count = 0;
+                    angle = 90;
+                    servo_set_angle((INT)angle + ROBOT_SERVO_OFFSET_DEG);
+                    ready_ms = now + 200U;
+                    break;
+                }
                 memcpy(out->scan_distances, rays, sizeof(rays));
                 out->closest_distance_cm = profile.closest_cm;
                 out->closest_angle_deg = profile.closest_angle;
@@ -325,6 +378,12 @@ void perception_task(INT code, void *arg)
                 out->profile_valid =
                     current && profile.valid && all_valid && !profile.boundary_open;
                 out->width_valid = 0;
+                out->apparent_width_available = profile.apparent_width_available;
+                out->scan_valid_rays = valid_rays;
+                out->scan_status = !valid_rays          ? SCAN_NO_RETURNS
+                                   : out->profile_valid ? SCAN_COMPLETE
+                                                        : SCAN_PARTIAL;
+                out->diagnostic_scan = 0;
                 out->profile_timestamp_ms = now;
                 if (current)
                 {

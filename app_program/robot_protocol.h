@@ -5,9 +5,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #define ROBOT_TELEMETRY_BYTES 26U /* 202 meaningful bits, 6 zero pad bits */
-#define ROBOT_WIRE_VERSION 2U
-#define ROBOT_FULL_BITS 816U
-#define ROBOT_FULL_BYTES 102U
+#define ROBOT_WIRE_VERSION 3U
+#define ROBOT_FULL_BITS 840U
+#define ROBOT_FULL_BYTES 105U
 #define ROBOT_HEARTBEAT_BYTES 11U /* 84 meaningful bits; four zero pad bits */
 typedef struct
 {
