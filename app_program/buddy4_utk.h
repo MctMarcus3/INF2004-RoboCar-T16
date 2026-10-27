@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "hump_result.h"
 
 #include "imu_monitor.h"
 #include "lsm303dlhc_utk.h"
@@ -22,6 +23,11 @@ typedef struct
     signed int current_height_mm : 11;
     unsigned int last_height_mm : 10;
     unsigned int maximum_height_mm : 10;
+    unsigned int height_valid : 1;
+    unsigned int last_height_valid : 1;
+    unsigned int maximum_height_valid : 1;
+    unsigned int current_peak_height_mm : 10;
+    hump_result_t hump_result;
     uint32_t completed_hump_count;
     imu_hump_state_t hump_state : 2;
     imu_motion_event_t motion_event : 3;

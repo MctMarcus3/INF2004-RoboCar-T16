@@ -1,6 +1,9 @@
 #ifndef ROBOT_SHARED_H
 #define ROBOT_SHARED_H
 #include "buddy4_data.h"
+#include "imu_odometry.h"
+bool robot_shared_publish_odometry(const imu_odometry_t *sample);
+bool robot_shared_read_odometry(imu_odometry_t *sample);
 /* Call init once from usermain before starting any application tasks.
  * TASK CONTEXT ONLY: never call from ISR or network callback context.
  * The kernel priority-inheritance mutex protects tasks on both SMP cores.

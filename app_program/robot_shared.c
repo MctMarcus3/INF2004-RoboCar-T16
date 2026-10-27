@@ -3,6 +3,7 @@
 #include <string.h>
 static ID state_mutex;
 static buddy4_snapshot_t latest;
+static imu_odometry_t odometry;
 static struct { unsigned int mask : 5; } fault_state;
 #define faults fault_state.mask
 bool robot_shared_init(void)
@@ -45,4 +46,17 @@ bool robot_shared_update_fault(uint8_t owned, bool active)
     if (active) faults |= owned;
     else faults &= (uint8_t)~owned;
     return tk_unl_mtx(state_mutex) == E_OK;
+}
+
+bool robot_shared_publish_odometry(const imu_odometry_t *s) {
+    if (!s || !lock_state()) return false;
+    uint32_t discontinuities=odometry.discontinuities + (s->valid ? 0U : 1U);
+    odometry=*s;
+    odometry.discontinuities=discontinuities;
+    return tk_unl_mtx(state_mutex)==E_OK;
+}
+bool robot_shared_read_odometry(imu_odometry_t *s) {
+    if (!s || !lock_state()) return false;
+    *s=odometry;
+    return tk_unl_mtx(state_mutex)==E_OK;
 }

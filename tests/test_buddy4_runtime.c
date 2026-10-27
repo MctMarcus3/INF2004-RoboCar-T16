@@ -1,5 +1,6 @@
 #include "buddy4_runtime.h"
 #include "lsm303dlhc_utk.h"
+#include "hump_result.h"
 #include <assert.h>
 #include <math.h>
 #include <stdarg.h>
@@ -47,6 +48,7 @@ bool lsm303dlhc_read(lsm303dlhc_t *d,lsm303dlhc_sample_t *s) {
         acquisitions++;
         clock_us += 100; /* simulated sensor/processing time */
         s->timestamp_us=clock_us;
+        if (acquisitions==2 || acquisitions==3) { s->ay_mg=-600; s->az_mg=800; }
         if (acquisitions==4) return false;
         if (acquisitions==8) clock_us += 25000; /* measured overrun */
     }
@@ -61,6 +63,10 @@ int main(void) {
     assert(robot_shared_read_imu(clock_us,&s,&faults));
     assert(s.read_errors==1 && s.sequence>=11);
     assert(s.completed_humps==0 && s.current_height_mm==0);
+    assert(!s.height_valid && !s.last_height_valid && !s.maximum_height_valid);
+    assert(s.hump_result.kind==HUMP_RESULT_INCOMPLETE);
+    assert(s.hump_result.reason==HUMP_REASON_SENSOR_GAP);
+    assert(s.hump_result.sequence==1 && s.hump_result.incomplete_count==1);
     assert(s.max_execution_us>=25100 && s.deadline_misses>=2);
     assert(buddy4_startup_ready());
     puts("Runtime: real processing + initialization retry, calibration rejection, read fault, recovery and overrun accounting passed (simulated sensor/kernel).");

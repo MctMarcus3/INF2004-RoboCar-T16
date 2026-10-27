@@ -2,9 +2,12 @@
 #define IMU_MONITOR_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "hump_result.h"
+#include "hump_height.h"
 /* Acceleration: mg (+/-4.096 g sensor range). Magnetic field: milli-gauss.
  * Angles: centidegrees. Every producer must set valid after a complete read. */
 typedef struct {
+    imu_odometry_t odometry;
     uint64_t timestamp_us;
     signed int ax_mg : 14; /* +/-4096: rotation can negate -4096 */
     signed int ay_mg : 14;
@@ -32,7 +35,8 @@ typedef struct {
     unsigned int stationary_threshold_mg : 14; /* 0..14188 */
     uint16_t collision_hold_ms;
     unsigned int hump_level_abort_ms : 12; /* 0..4095 */
-    unsigned int maximum_hump_duration_ms : 12;
+    uint16_t maximum_hump_duration_ms;
+    unsigned int use_encoder_height : 1;
     unsigned int maximum_hump_height_mm : 10; /* 0..1000 */
     unsigned int acceleration_level_pitch_cd : 14;
     unsigned int acceleration_level_roll_cd : 15; /* 0..18000 */
@@ -73,11 +77,16 @@ typedef struct {
     unsigned int peak_hump_height_um : 20; /* 0..1000000 */
     unsigned int last_completed_hump_height_mm : 10;
     unsigned int maximum_hump_height_mm : 10;
+    hump_height_t distance_height;
+    unsigned int height_valid : 1;
+    unsigned int last_height_valid : 1;
+    unsigned int maximum_height_valid : 1;
+    hump_result_t hump_result;
     uint32_t completed_hump_count; /* saturates at UINT32_MAX */
     uint64_t previous_timestamp_us;
     uint64_t collision_hold_until_us;
     signed int previous_vertical_acceleration_mg : 15;
-    unsigned int hump_elapsed_us : 22; /* <=4095000 */
+    uint32_t hump_elapsed_us; /* <=65535000 */
     unsigned int hump_level_wait_us : 22;
 } imu_monitor_t;
 imu_monitor_config_t imu_monitor_default_config(void);
@@ -88,5 +97,7 @@ bool imu_accel_calibration_finish(imu_monitor_t *monitor, const imu_accel_calibr
 void imu_monitor_set_magnetometer_offsets(imu_monitor_t *monitor, int32_t x, int32_t y, int32_t z);
 bool imu_monitor_update(imu_monitor_t *monitor, const imu_monitor_config_t *config, const imu_sample_t *sample);
 const char *imu_motion_event_name(imu_motion_event_t event);
+void imu_monitor_abort_hump(imu_monitor_t *monitor, hump_result_reason_t reason);
+const char *imu_hump_reason_name(unsigned reason);
 const char *imu_hump_state_name(imu_hump_state_t state);
 #endif

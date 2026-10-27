@@ -155,9 +155,49 @@ static void classifications(void)
     assert(!m.collision_detected && m.motion_event==IMU_EVENT_CLIMBING_HUMP);
     puts("PASS FR21-CLASS-01: all seven classifications, stationary/impact boundaries and impact precedence/expiry");
 }
+static void persistent_results(void)
+{
+    imu_monitor_config_t c=unfiltered(); imu_monitor_t m; uint64_t t=0;
+    imu_monitor_init(&m);
+    step(&m,&c,0,0,1100,0,&t,10000);
+    unsigned height=complete_height(&m,&c,&t,10);
+    assert(m.hump_result.kind==HUMP_RESULT_COMPLETED && m.hump_result.sequence==1);
+    step(&m,&c,0,0,1000,0,&t,10000);
+    assert(!m.hump_completed && m.hump_result.kind==HUMP_RESULT_COMPLETED);
+    step(&m,&c,-600,0,800,0,&t,10000);
+    for(unsigned i=0;i<50;i++) step(&m,&c,0,0,1000,0,&t,10000);
+    assert(m.hump_result.kind==HUMP_RESULT_INCOMPLETE && m.hump_result.reason==HUMP_REASON_LEVEL);
+    assert(m.hump_result.sequence==2 && m.hump_result.incomplete_count==1);
+    assert(m.completed_hump_count==1 && m.last_completed_hump_height_mm==height && m.maximum_hump_height_mm==height);
+    for(unsigned i=0;i<60;i++) step(&m,&c,0,0,1000,0,&t,10000);
+    assert(m.hump_result.sequence==2 && m.hump_result.incomplete_count==1);
+    c.maximum_hump_duration_ms=30;
+    for(unsigned i=0;i<3;i++) step(&m,&c,-600,0,800,0,&t,10000);
+    assert(m.hump_result.reason==HUMP_REASON_TIMEOUT && m.hump_result.sequence==3);
+    step(&m,&c,0,0,1000,0,&t,10000);
+    c.maximum_hump_duration_ms=3000; c.maximum_hump_height_mm=0;
+    step(&m,&c,-660,0,880,0,&t,10000);
+    assert(m.hump_result.reason==HUMP_REASON_LIMIT && m.hump_result.sequence==4);
+    step(&m,&c,0,0,1000,0,&t,10000);
+    c.maximum_hump_height_mm=1000;
+    step(&m,&c,-600,0,800,0,&t,10000);
+    step(&m,&c,600,0,800,0,&t,10000);
+    step(&m,&c,-600,0,800,0,&t,10000);
+    assert(m.hump_result.reason==HUMP_REASON_RESTART && m.hump_result.sequence==5);
+    imu_monitor_abort_hump(&m,HUMP_REASON_SENSOR_GAP);
+    assert(m.hump_result.reason==HUMP_REASON_SENSOR_GAP && m.hump_result.sequence==6);
+    imu_monitor_abort_hump(&m,HUMP_REASON_SENSOR_GAP);
+    assert(m.hump_result.sequence==6 && m.hump_result.incomplete_count==5);
+    step(&m,&c,0,0,1000,0,&t,10000);
+    step(&m,&c,-600,0,800,0,&t,10000);
+    m.hump_result.sequence=UINT32_MAX; m.hump_result.incomplete_count=UINT32_MAX;
+    imu_monitor_abort_hump(&m,HUMP_REASON_SENSOR_GAP);
+    assert(m.hump_result.sequence==0 && m.hump_result.incomplete_count==UINT32_MAX);
+    puts("PASS FR20-REPORT-01: persistent completion/cancellation, reasons, once-only counting, history, wrap/saturation");
+}
 int main(void)
 {
-    calibration_bias();turn_rates();hump_sequences();height_history();classifications();
+    persistent_results();calibration_bias();turn_rates();hump_sequences();height_history();classifications();
     puts("Buddy 4 requirement-linked host cases passed; see docs/BUDDY4_REQUIREMENT_TESTS.md for uncovered clauses.");
     return 0;
 }

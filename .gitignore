@@ -50,3 +50,5 @@ tests/test_wifi_retry
 tests/test_offline_test
 
 tests/test_buddy4_requirements
+
+tests/test_hump_height

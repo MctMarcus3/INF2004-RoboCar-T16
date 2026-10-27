@@ -71,6 +71,8 @@ void buddy4_task(INT stacd, void *exinf)
                     start - snapshot.timestamp_us > IMU_STALE_US)) {
             /* Retain calibration and historical hump totals, discard the
              * incomplete sequence and stale velocity BEFORE new processing. */
+            imu_monitor_abort_hump(&imu.monitor, HUMP_REASON_SENSOR_GAP);
+            imu.monitor.hump_completed = false;
             imu.monitor.initialized = false;
             imu.monitor.hump_state = IMU_HUMP_IDLE;
             imu.monitor.hump_sequence_active = false;
@@ -84,6 +86,11 @@ void buddy4_task(INT stacd, void *exinf)
             history.gap = false;
         }
         if (!buddy4_update(&imu)) {
+            imu_monitor_abort_hump(&imu.monitor, HUMP_REASON_SENSOR_GAP);
+            snapshot.hump_result = imu.monitor.hump_result;
+            snapshot.height_valid=0;
+            snapshot.current_height_mm=0;
+            snapshot.current_peak_height_mm=0;
             snapshot.flags |= IMU_READ_ERROR;
             snapshot.read_errors++;
             history.healthy = 0;
@@ -104,6 +111,11 @@ void buddy4_task(INT stacd, void *exinf)
             snapshot.last_height_mm = r->last_height_mm;
             snapshot.maximum_height_mm = r->maximum_height_mm;
             snapshot.completed_humps = r->completed_hump_count;
+            snapshot.hump_result = r->hump_result;
+            snapshot.height_valid=r->height_valid;
+            snapshot.last_height_valid=r->last_height_valid;
+            snapshot.maximum_height_valid=r->maximum_height_valid;
+            snapshot.current_peak_height_mm=r->current_peak_height_mm;
             snapshot.state = (uint8_t)((unsigned)r->hump_state |
                 ((unsigned)r->motion_event << 2U) |
                 (r->collision_detected ? 32U : 0U) |
@@ -138,11 +150,24 @@ static void imu_print_decimal(const char *label, int value, unsigned scale,
 }
 void buddy4_diagnostics_task(INT stacd, void *exinf)
 {
+    uint32_t last_result_sequence = 0;
     (void)stacd; (void)exinf;
     for (;;) {
         buddy4_snapshot_t s;
         uint8_t faults;
         if (robot_shared_read_imu(buddy4_time_us(), &s, &faults)) {
+            if (s.hump_result.sequence != last_result_sequence) {
+                uint32_t delta = s.hump_result.sequence - last_result_sequence;
+                if (delta > 1U) tm_printf((UB *)"HUMP: %u new results; showing latest only\n", (unsigned)delta);
+                if (s.hump_result.kind == HUMP_RESULT_COMPLETED && s.last_height_valid)
+                    tm_printf((UB *)"HUMP COMPLETED: height=%u mm [experimental]\n", (unsigned)s.last_height_mm);
+                else if (s.hump_result.kind == HUMP_RESULT_COMPLETED)
+                    tm_printf((UB *)"HUMP COMPLETED: height unavailable (encoder path invalid)\n");
+                else if (s.hump_result.kind == HUMP_RESULT_INCOMPLETE)
+                    tm_printf((UB *)"HUMP INCOMPLETE: %s\n", imu_hump_reason_name(s.hump_result.reason));
+                last_result_sequence = s.hump_result.sequence;
+            }
+            tm_printf((UB *)"incomplete humps=%u\n", (unsigned)s.hump_result.incomplete_count);
             bool valid = (s.flags & IMU_VALID) && !(s.flags & IMU_STALE);
             tm_printf((UB *)"\n--- IMU sample %u ---\n", (unsigned)s.sequence);
             if (valid) {
@@ -158,8 +183,13 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
                 tm_printf((UB *)" g\nstate=%s | event=%s\n",
                     imu_hump_state_name((imu_hump_state_t)(s.state & 3U)),
                     imu_motion_event_name((imu_motion_event_t)((s.state >> 2U) & 7U)));
-                tm_printf((UB *)"height [experimental]: current=%d mm | last=%d mm | max=%d mm\n",
-                    (int)s.current_height_mm, (int)s.last_height_mm, (int)s.maximum_height_mm);
+                tm_printf((UB *)"height method: pitch + encoder [experimental]\n");
+                if (s.height_valid) tm_printf((UB *)"current=%d mm | current peak=%u mm\n", (int)s.current_height_mm, (unsigned)s.current_peak_height_mm);
+                else tm_printf((UB *)"current height unavailable (inactive or invalid encoder path)\n");
+                if (s.last_height_valid) tm_printf((UB *)"last=%u mm\n", (unsigned)s.last_height_mm);
+                else tm_printf((UB *)"last height unavailable\n");
+                if (s.maximum_height_valid) tm_printf((UB *)"max completed=%u mm\n", (unsigned)s.maximum_height_mm);
+                else tm_printf((UB *)"max completed unavailable\n");
             } else tm_printf((UB *)"Readings unavailable: %s\n",
                     (s.flags & IMU_STALE) ? "stale or no samples yet" : "invalid");
             tm_printf((UB *)"sensor=%s | calibrated=%s | timing=%s\n",

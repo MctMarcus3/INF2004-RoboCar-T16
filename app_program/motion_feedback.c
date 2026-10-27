@@ -48,6 +48,14 @@ void motion_feedback_update(MotionFeedback *feedback, uint64_t now) {
         feedback->valid = valid;
         feedback->left_dcms = valid ? left : 0;
         feedback->right_dcms = valid ? right : 0;
+        imu_odometry_t odometry = {0};
+        odometry.timestamp_us=now;
+        odometry.left_count=current.left_count; odometry.right_count=current.right_count;
+        odometry.left_counts_per_metre=ROBOT_ENCODER_LEFT_COUNTS_PER_METRE;
+        odometry.right_counts_per_metre=ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE;
+        /* Height is stricter than speed control: missing transitions invalidate the path. */
+        odometry.valid=calibrated && valid && !left_bad && !right_bad;
+        (void)robot_shared_publish_odometry(&odometry);
         feedback->previous = current;
         feedback->sample_us = now;
         (void)robot_shared_update_fault(FAULT_ENCODER, calibrated && !valid);

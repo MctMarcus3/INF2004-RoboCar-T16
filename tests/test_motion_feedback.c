@@ -267,8 +267,24 @@ static void test_offline_fault_does_not_restart(void) {
     }
 }
 
+static void test_height_odometry(void) {
+    MotionFeedback f;imu_odometry_t o;
+    reset_feedback(&f);
+    sample(&f,5,10,0,0,50000);
+    assert(robot_shared_read_odometry(&o));
+    assert(o.valid && o.timestamp_us==now_us && o.left_count==5 && o.right_count==10);
+    assert(o.left_counts_per_metre==1000 && o.right_counts_per_metre==1000);
+    sample(&f,5,5,1,0,50000);
+    assert(robot_shared_read_odometry(&o));
+    assert(!o.valid && f.valid); /* stricter height path, unchanged speed policy */
+    uint32_t discontinuities=o.discontinuities;
+    sample(&f,5,5,0,0,50000);
+    assert(robot_shared_read_odometry(&o));
+    assert(o.valid && o.discontinuities==discontinuities); /* lost interval remains observable */
+}
 int main(void) {
     assert(robot_shared_init());
+    test_height_odometry();
     test_tolerated_edges_use_fresh_speed();
     test_bursts_and_consecutive_samples();
     test_timing_and_speed_guards();

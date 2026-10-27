@@ -2,6 +2,7 @@
 #define BUDDY4_DATA_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "hump_result.h"
 /* Local status byte: software validity, not a measured accuracy guarantee. */
 #define IMU_VALID          UINT8_C(0x01)
 #define IMU_CALIBRATED     UINT8_C(0x02)
@@ -26,6 +27,11 @@
 typedef struct {
     uint64_t timestamp_us;
     uint32_t sequence;
+    unsigned int height_valid : 1;
+    unsigned int last_height_valid : 1;
+    unsigned int maximum_height_valid : 1;
+    unsigned int current_peak_height_mm : 10;
+    hump_result_t hump_result;
     uint32_t completed_humps;
     uint32_t impact_count; /* rising edges; consumers use counter deltas */
     uint32_t read_errors;

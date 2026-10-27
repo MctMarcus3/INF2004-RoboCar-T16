@@ -16,8 +16,28 @@ static void reset_hump(imu_monitor_t *m) {
     m->vertical_velocity_um_s = 0;
     m->current_hump_height_um = 0;
     m->peak_hump_height_um = 0;
+    m->height_valid = 0;
 }
-static void update_hump(imu_monitor_t *m, const imu_monitor_config_t *c, uint32_t dt) {
+void imu_monitor_abort_hump(imu_monitor_t *m, hump_result_reason_t reason) {
+    if (!m || !m->hump_sequence_active) return;
+    m->hump_result.kind = HUMP_RESULT_INCOMPLETE;
+    m->hump_result.reason = reason;
+    m->hump_result.sequence++;
+    if (m->hump_result.incomplete_count != UINT32_MAX) m->hump_result.incomplete_count++;
+    m->hump_completed = 0;
+    reset_hump(m);
+}
+const char *imu_hump_reason_name(unsigned reason) {
+    switch (reason) {
+    case HUMP_REASON_LEVEL: return "returned to level without descent";
+    case HUMP_REASON_TIMEOUT: return "timed out";
+    case HUMP_REASON_LIMIT: return "integration limit exceeded";
+    case HUMP_REASON_RESTART: return "new climb before completion";
+    case HUMP_REASON_SENSOR_GAP: return "sensor read failure or stale data";
+    default: return "none";
+    }
+}
+static void update_hump(imu_monitor_t *m, const imu_monitor_config_t *c, uint32_t dt, const imu_sample_t *sample) {
     imu_hump_state_t old = m->hump_state, next = old;
     m->hump_completed = 0;
     if (m->pitch_cd >= (int)c->climb_pitch_cd) next = IMU_HUMP_CLIMBING;
@@ -25,8 +45,11 @@ static void update_hump(imu_monitor_t *m, const imu_monitor_config_t *c, uint32_
     else if (abs(m->pitch_cd) <= (int)c->level_pitch_cd) next = IMU_HUMP_IDLE;
     m->hump_state = next;
     if (next == IMU_HUMP_CLIMBING && old != IMU_HUMP_CLIMBING) {
+        imu_monitor_abort_hump(m, HUMP_REASON_RESTART);
         reset_hump(m);
         m->hump_sequence_active = 1;
+        if (c->use_encoder_height)
+            hump_height_begin(&m->distance_height,&sample->odometry,sample->timestamp_us,m->pitch_cd);
         m->previous_vertical_acceleration_mg = m->vertical_acceleration_mg;
     }
     if (next == IMU_HUMP_DESCENDING && m->hump_sequence_active) {
@@ -38,8 +61,16 @@ static void update_hump(imu_monitor_t *m, const imu_monitor_config_t *c, uint32_
         return;
     }
     uint32_t elapsed = m->hump_elapsed_us + dt;
-    if (elapsed >= c->maximum_hump_duration_ms * 1000U) { reset_hump(m); return; }
+    if (elapsed >= c->maximum_hump_duration_ms * 1000U) { imu_monitor_abort_hump(m, HUMP_REASON_TIMEOUT); return; }
     m->hump_elapsed_us = elapsed;
+    if (c->use_encoder_height) {
+        hump_height_step(&m->distance_height,&sample->odometry,sample->timestamp_us,
+                         m->pitch_cd,c->maximum_hump_height_mm);
+        m->height_valid=m->distance_height.valid;
+        m->current_hump_height_um=m->height_valid ? m->distance_height.height_um : 0;
+        m->peak_hump_height_um=m->height_valid ? m->distance_height.peak_um : 0;
+    } else {
+        m->height_valid=1; /* Legacy experimental arithmetic, explicitly selected. */
     /* 1 mg = 9806.65 micrometres/s^2. Trapezoidal integration; products
      * use 64-bit working arithmetic before checking every stored bound. */
     int64_t velocity = m->vertical_velocity_um_s +
@@ -49,22 +80,31 @@ static void update_hump(imu_monitor_t *m, const imu_monitor_config_t *c, uint32_
         ((int64_t)m->vertical_velocity_um_s + velocity) * dt / 2000000;
     int64_t height_limit = (int64_t)c->maximum_hump_height_mm * 1000;
     if (velocity < -500000000 || velocity > 500000000 ||
-        height < -height_limit || height > height_limit) { reset_hump(m); return; }
+        height < -height_limit || height > height_limit) { imu_monitor_abort_hump(m, HUMP_REASON_LIMIT); return; }
     m->vertical_velocity_um_s = (int32_t)velocity;
     m->current_hump_height_um = (int32_t)height;
     m->previous_vertical_acceleration_mg = m->vertical_acceleration_mg;
     if (height > (int64_t)m->peak_hump_height_um) m->peak_hump_height_um = (uint32_t)height;
+    }
     if (next == IMU_HUMP_IDLE) {
         if (m->hump_descent_seen) {
-            m->last_completed_hump_height_mm = (m->peak_hump_height_um + 500U) / 1000U;
+            m->last_height_valid=m->height_valid;
+            if (m->height_valid)
+                m->last_completed_hump_height_mm = (m->peak_hump_height_um + 500U) / 1000U;
             if (m->completed_hump_count != UINT32_MAX) m->completed_hump_count++;
             m->hump_completed = 1;
-            if (m->last_completed_hump_height_mm > m->maximum_hump_height_mm)
-                m->maximum_hump_height_mm = m->last_completed_hump_height_mm;
+            m->hump_result.kind = HUMP_RESULT_COMPLETED;
+            m->hump_result.reason = HUMP_REASON_NONE;
+            m->hump_result.sequence++;
+            if (m->height_valid) {
+                if (!m->maximum_height_valid || m->last_completed_hump_height_mm > m->maximum_hump_height_mm)
+                    m->maximum_hump_height_mm = m->last_completed_hump_height_mm;
+                m->maximum_height_valid=1;
+            }
             reset_hump(m);
         } else {
             uint32_t wait = m->hump_level_wait_us + dt;
-            if (wait >= c->hump_level_abort_ms * 1000U) reset_hump(m);
+            if (wait >= c->hump_level_abort_ms * 1000U) imu_monitor_abort_hump(m, HUMP_REASON_LEVEL);
             else m->hump_level_wait_us = wait;
         }
     } else m->hump_level_wait_us = 0;
@@ -172,7 +212,7 @@ bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const i
         if (heading >= 36000) heading -= 36000;
         m->turn_ddps = fx_clamp((int64_t)heading_difference(heading,m->heading_cd)*100000/dt, -7200,7200);
         m->heading_cd = heading;
-        update_hump(m,c,dt);
+        update_hump(m,c,dt,s);
     }
     classify(m,c);
     m->previous_timestamp_us = s->timestamp_us;

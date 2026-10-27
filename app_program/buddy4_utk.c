@@ -1,10 +1,12 @@
 #include "buddy4_utk.h"
 #include <stdlib.h>
 #include <string.h>
+#include "robot_shared.h"
 
 static void convert_sample(const lsm303dlhc_sample_t *sensor_sample,
                            imu_sample_t *monitor_sample)
 {
+    memset(monitor_sample,0,sizeof(*monitor_sample));
     /* Sensor is mounted 90 degrees relative to the vehicle. */
     monitor_sample->ax_mg = sensor_sample->ay_mg;
     monitor_sample->ay_mg = -sensor_sample->ax_mg;
@@ -29,6 +31,11 @@ static void update_report(buddy4_t *buddy, uint64_t timestamp_us)
     buddy->report.maximum_height_mm = buddy->monitor.maximum_hump_height_mm;
     buddy->report.completed_hump_count =
         buddy->monitor.completed_hump_count;
+    buddy->report.height_valid=buddy->monitor.height_valid;
+    buddy->report.last_height_valid=buddy->monitor.last_height_valid;
+    buddy->report.maximum_height_valid=buddy->monitor.maximum_height_valid;
+    buddy->report.current_peak_height_mm=(buddy->monitor.peak_hump_height_um+500U)/1000U;
+    buddy->report.hump_result = buddy->monitor.hump_result;
     buddy->report.hump_state = buddy->monitor.hump_state;
     buddy->report.motion_event = buddy->monitor.motion_event;
     buddy->report.collision_detected = buddy->monitor.collision_detected;
@@ -46,6 +53,8 @@ bool buddy4_init(buddy4_t *buddy)
     memset(&buddy->report, 0, sizeof(buddy->report));
     imu_monitor_init(&buddy->monitor);
     buddy->config = imu_monitor_default_config();
+    buddy->config.use_encoder_height = 1;
+    buddy->config.maximum_hump_duration_ms = 15000; /* Candidate traversal guard. */
     buddy->initialized = false;
     buddy->calibrated = false;
 
@@ -125,6 +134,7 @@ bool buddy4_update(buddy4_t *buddy)
     }
 
     convert_sample(&sensor_sample, &monitor_sample);
+    (void)robot_shared_read_odometry(&monitor_sample.odometry);
     if (!imu_monitor_update(&buddy->monitor,
                             &buddy->config,
                             &monitor_sample))
