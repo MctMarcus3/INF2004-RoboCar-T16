@@ -1,0 +1,93 @@
+# Run CSC16 from a fresh GitHub clone
+
+The GUI is now **inside this repository** in `telemetry_gui/`. The shared codec,
+kernel/application sources, build/test tools, configuration examples, test
+evidence and both ready-to-flash images are included. No sibling workspace
+folder is required. Local passwords, saved profiles, virtual environments,
+compiler installations and third-party SDK checkouts are excluded from Git.
+
+## Windows: open the GUI and broker
+
+1. Install Python 3.12 with pip if needed. This is the interpreter version used
+   for the desktop checks. Install Mosquitto for Windows if this computer will
+   host the broker; the helper looks in `C:\Program Files\mosquitto\mosquitto.exe`.
+2. Clone the repository's **TzeXuan1** branch, or download its ZIP and extract it.
+   Open that checkout in File Explorer.
+3. Open `telemetry_gui` and double-click **setup_dashboard.cmd** once. It creates
+   an ignored `.venv` and installs the pinned `requirements.txt` dependencies.
+   Installation needs internet access. Other platforms can use Python's `venv`
+   and `python -m pip install -r requirements.txt` directly.
+4. Double-click **run_broker.cmd** on the broker laptop. Enter its connected
+   Wi-Fi adapter's IPv4 address from `ipconfig`. Keep the broker window open.
+   The helper runs an anonymous development listener on that specific address;
+   it does not alter Windows services, firewall rules or permanent script policy.
+   Use existing broker authentication/ACLs where required.
+5. Double-click **run_dashboard.cmd**. The repository-root `dashboard.py` also
+   launches this same GUI.
+6. Enter the broker's LAN address, port and required MQTT authentication. Default
+   topics are `robot/telemetry`, `robot/heartbeat`, `robot/command`. Enter Wi-Fi
+   credentials in the masked GUI fields for USB provisioning; never put real
+   passwords in tracked files.
+7. Follow [the integrated setup guide](docs/INTEGRATED_SYSTEM.md) for COM-port
+   Apply/Save, heartbeat checks and switching to the professor's broker.
+
+PC profiles are ignored regardless of their JSON filename. Optional Windows
+password sidecars are also ignored. Only example configuration and public test
+result JSON files are tracked in `telemetry_gui`. Do not commit a Python `.venv`.
+
+The Pico supports Open/WPA2-personal Wi-Fi and MQTT TCP, not enterprise Wi-Fi,
+captive portals or embedded MQTT TLS. Clients must be able to reach the broker.
+Changing supported broker/network settings requires no rebuild.
+
+## Firmware included in Git
+
+| File | Purpose |
+|---|---|
+| `firmware/robocar_full_system.uf2` | All five subsystems and autonomous coordination; assessment MQTT diagnostic-only |
+| `firmware/robocar_mqtt_bench.uf2` | Sensing/telemetry plus separate MQTT manual motor testing; local GP20 permission required |
+
+Both boot disarmed with sonar triggering disabled until a physical wiring/ECHO
+check is confirmed. Flash manually through BOOTSEL/RPI-RP2. Keep wheels raised
+for initial tests. [Bench instructions](docs/MQTT_MANUAL_TEST.md) explain the
+controls and software lease. Actual motion/PID/sensor accuracy remains hardware
+work; a populated GUI does not prove safe autonomous operation.
+
+Both manifests in `validation` record binary/source hashes and the different
+linked command scopes. Source checks normalize CRLF to LF so Git's checkout line
+endings do not cause false mismatches; firmware hashes use the exact bytes.
+Verify committed files without third-party dependencies:
+
+```powershell
+python tools/check_release.py
+```
+
+## Rebuild or test
+
+Rebuilding is optional when using the included UF2 files. It needs an ARM
+`arm-none-eabi-gcc` toolchain, MSYS2 with make/g++ and Pico SDK 2.3.1 with
+`lib/tinyusb`, `lib/cyw43-driver` and `lib/lwip` initialized. External tools are
+not vendored into Git. Build-helper path parameters allow other installations;
+the full image needs no populated local credential header.
+
+From the repository root:
+
+```powershell
+.\tools\build_full_system.ps1
+.\tools\build_full_system.ps1 -ManualTest
+.\tools\test_full_system.ps1
+```
+
+If PowerShell blocks a helper, invoke it for that process only:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\build_full_system.ps1
+```
+
+Build outputs go in `build_make`; committed flash copies are in `firmware`.
+When deliberately updating a committed image, rebuild, run `verify_firmware.py`
+for the appropriate ELF/UF2/manifest, then update the corresponding `firmware`
+copy. Run `check_release.py` before committing. No build flashes a Pico.
+
+Tests and hardware limitations are in [validation/README.md](validation/README.md).
+`python tools/package_release.py` creates an archive of this standalone layout;
+generated archives are ignored.

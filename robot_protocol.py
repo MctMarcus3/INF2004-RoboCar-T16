@@ -1,37 +1,196 @@
-"""Minimum-bit vehicle protocol. Field bits are LSB-first; frame = 26 bytes."""
+"""CSC16 minimum-bit wire protocol v2. Binary MQTT, LSB-first fields.
+
+The full-system frame is 816 meaningful bits (102 bytes). Reserved padding must
+be zero. Legacy 26-byte telemetry is readable for archived diagnostics only.
+"""
 SYMBOLS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-* "
 ACTIONS = ("LINE_FOLLOW", "STRAIGHT", "TURN_LEFT", "TURN_RIGHT", "UTURN_LEFT", "UTURN_RIGHT", "STOP")
+NAV_STATES = ("DISARMED", "READY", "FOLLOW", "BARCODE", "OBSTACLE_STOP", "SCAN", "BYPASS", "RECOVERY", "FAULT", "MANUAL_READY", "MANUAL_ARMED", "MANUAL_DRIVING")
+LINE_STATES = ("UNKNOWN", "ON_TRACK", "LEFT", "RIGHT", "LOST", "JUNCTION")
+HUMP_STATES = ("IDLE", "CLIMBING", "DESCENDING")
+MOTION_EVENTS = ("STATIONARY", "MOVING", "ACCELERATING", "TURNING", "CLIMBING_HUMP", "DESCENDING_HUMP", "SUDDEN_IMPACT", "HUMP_INCOMPLETE")
+WIRE_VERSION = 2
 FIELDS = (("sequence",16),("action",3),("running",1),("manual",1),("obstacle",1),
           ("l",1),("r",1),("barcode",6),("calibrated",1),("valid",1),
           ("left_speed",11),("right_speed",11),("left_target",11),("right_target",11),
           ("left_pwm",8),("right_pwm",8),("distance",9),("faults",5),
           ("left_count",32),("right_count",32),("left_invalid",16),("right_invalid",16))
-def decode_telemetry(payload):
-    if len(payload) != 26 or payload[-1] & 0xfc:
-        raise ValueError("Expected 26-byte vehicle frame with zero padding")
+FULL_FIELDS = (
+    ("version",2),("simulator",1),("session_id",32),("sequence",16),("uptime_ms",32),
+    ("telemetry_period_offset",14),("action",3),("running",1),("nav_state",4),("line_state",3),
+    ("safety_stop",1),("motor_stopped",1),("motion_busy",1),("motion_failed",1),
+    ("l",1),("r",1),("barcode",6),("calibrated",1),("valid",1),
+    ("left_speed",11),("right_speed",11),("left_target",11),("right_target",11),
+    ("distance",9),("range_valid",1),("range_age_ms",16),
+    ("faults",5),("left_count",32),("right_count",32),("left_invalid",16),("right_invalid",16),
+    ("left_distance_mm",32),("right_distance_mm",32),("imu_flags",8),
+    ("pitch_cd",15),("roll_cd",16),("heading_cd",16),("turn_ddps",14),
+    ("hump_state",2),("motion_event",3),("current_height_mm",11),("last_height_mm",10),
+    ("maximum_height_mm",10),("imu_age_ms",16),("profile_ready",1),("profile_valid",1),
+    ("width_valid",1),("scan_phase",2),("scan_angle_deg",8),("closest_distance_cm",9),
+    ("closest_angle_deg",8),("apparent_width_cm",10),("left_clearance_cm",9),
+    ("right_clearance_cm",9),("profile_sequence",16),("completed_humps",32),("impact_count",32),
+) + tuple((f"scan_{i}",9) for i in range(13)) + (("ultrasonic_enabled",1),("profile_age_ms",16),("line_age_ms",16),("motion_age_ms",16),("barcode_dropped_edges",32),("height_valid",1),("height_source",1))
+FULL_BITS = sum(bits for _,bits in FULL_FIELDS)
+FULL_BYTES = (FULL_BITS+7)//8
+HEARTBEAT_FIELDS = (("version",2),("simulator",1),("online",1),("session_id",32),("sequence",16),("uptime_ms",32))
+HEARTBEAT_BYTES = 11
+
+
+def _pack(fields, values):
+    value = offset = 0
+    for name,bits in fields:
+        item = values[name]
+        if not isinstance(item,int) or not 0 <= item < 1 << bits:
+            raise ValueError(f"{name} does not fit {bits} bits")
+        value |= item << offset
+        offset += bits
+    return value.to_bytes((offset+7)//8,"little")
+
+
+def _unpack(fields, payload):
+    bits = sum(width for _,width in fields)
+    if len(payload) != (bits+7)//8:
+        raise ValueError("Incorrect binary frame length")
     value = int.from_bytes(payload,"little")
+    if value >> bits: raise ValueError("Nonzero reserved padding")
     result = {}
-    for name,bits in FIELDS:
-        result[name] = value & ((1<<bits)-1)
-        value >>= bits
+    for name,width in fields:
+        result[name] = value & ((1 << width)-1)
+        value >>= width
+    return result
+
+
+def _vehicle(result):
     if result["action"] >= len(ACTIONS) or result["barcode"] not in (*range(39),63):
         raise ValueError("Invalid action/barcode")
     for name in ("left_speed","right_speed","left_target","right_target"):
         if result[name] > 2000: raise ValueError("Speed outside +/-100.0 cm/s")
         result[name] = (result[name]-1000)/10
     for name in ("left_pwm","right_pwm"):
+        if name not in result: continue
         if result[name] > 200: raise ValueError("PWM outside +/-100%")
         result[name] -= 100
     if result["distance"] > 400: raise ValueError("Distance outside 0..400 cm")
-    result["act"] = ACTIONS[result["action"]] if result["running"] or result["manual"] else "STANDBY"
+    result["act"] = ACTIONS[result["action"]] if result["running"] or result.get("manual") else "STANDBY"
     result["code"] = SYMBOLS[result["barcode"]] if result["barcode"] != 63 else "NONE"
     return result
 
-def encode_command(name):
-    names = {"STOP":0,"START":1,"RUN":1,"RESUME":1,"STRAIGHT":2,"LEFT":3,
-             "RIGHT":4,"UTURN_L":5,"UTURN_R":6}
-    return bytes((names[name],))
+
+def decode_telemetry(payload):
+    """Return engineering units after exact-length, padding and range checks."""
+    if len(payload) == 26:
+        result = _vehicle(_unpack(FIELDS,payload))
+        result.update(version=1,source="legacy",session_id=0)
+        return result
+    result = _unpack(FULL_FIELDS,payload)
+    if result["version"] != WIRE_VERSION: raise ValueError("Unsupported protocol version")
+    result["source"] = "simulator" if result.pop("simulator") else "pico"
+    if result["nav_state"] >= len(NAV_STATES) or result["line_state"] >= len(LINE_STATES):
+        raise ValueError("Invalid navigation/line state")
+    result["telemetry_period_ms"] = result.pop("telemetry_period_offset")+100
+    if result["telemetry_period_ms"] > 10000: raise ValueError("Invalid telemetry period")
+    _vehicle(result)
+    if result["nav_state"] >= 9:
+        result["manual"] = 1
+        result["act"] = "MANUAL TEST"
+    for name in ("left_distance_mm","right_distance_mm"):
+        if result[name] & 0x80000000: result[name] -= 0x100000000
+    for name,maximum,offset in (("pitch_cd",18000,9000),("roll_cd",36000,18000),
+        ("heading_cd",35999,0),("turn_ddps",14400,7200),("current_height_mm",2000,1000),
+        ("last_height_mm",1000,0),("maximum_height_mm",1000,0)):
+        if result[name] > maximum: raise ValueError(f"Invalid {name}")
+        result[name] -= offset
+    if result["hump_state"] >= len(HUMP_STATES) or result["motion_event"] >= len(MOTION_EVENTS):
+        raise ValueError("Invalid IMU state")
+    for name in ("closest_distance_cm","left_clearance_cm","right_clearance_cm"):
+        if result[name] > 400: raise ValueError("Invalid ultrasonic distance")
+    if result["scan_angle_deg"] > 180 or result["closest_angle_deg"] > 180 or result["apparent_width_cm"] > 800:
+        raise ValueError("Invalid obstacle profile")
+    result["scan_distances_cm"] = [result.pop(f"scan_{i}") for i in range(13)]
+    if any(distance > 400 for distance in result["scan_distances_cm"]):
+        raise ValueError("Invalid profile return")
+    result.update(pitch_deg=result["pitch_cd"]/100,roll_deg=result["roll_cd"]/100,
+        heading_deg=result["heading_cd"]/100,turn_rate_dps=result["turn_ddps"]/10,
+        state=NAV_STATES[result["nav_state"]],barcode=result["code"],line_left=result["l"],line_right=result["r"],
+        left_speed_mps=result["left_speed"]/100,right_speed_mps=result["right_speed"]/100,
+        left_distance_m=result["left_distance_mm"]/1000,right_distance_m=result["right_distance_mm"]/1000,
+        hump_peak_m=result["maximum_height_mm"]/1000,obstacle_distance_cm=result["distance"])
+    return result
+
+
+def encode_telemetry(data):
+    """PC reference encoder. Simulated data carries a dedicated source bit."""
+    result = {name:0 for name,_ in FULL_FIELDS}
+    result.update(data)
+    result["version"] = WIRE_VERSION
+    source = data.get("source","simulator")
+    if source not in ("pico","simulator"): raise ValueError("Invalid source")
+    result["simulator"] = int(source == "simulator")
+    result["telemetry_period_offset"] = int(data.get("telemetry_period_ms",200))-100
+    result["barcode"] = data.get("barcode",data.get("code",63))
+    if isinstance(result["barcode"],str):
+        result["barcode"] = SYMBOLS.index(result["barcode"]) if result["barcode"] in SYMBOLS else 63
+    result["action"] = data.get("action",6)
+    if isinstance(result["action"],str): result["action"] = ACTIONS.index(result["action"])
+    for name in ("left_speed","right_speed","left_target","right_target"):
+        result[name] = round(data.get(name,0)*10)+1000
+    for name in ("left_pwm","right_pwm"): result[name] = int(data.get(name,0))+100
+    for name in ("left_distance_mm","right_distance_mm"):
+        number = int(data.get(name,0))
+        if not -0x80000000 <= number <= 0x7fffffff: raise ValueError("Distance outside signed32 range")
+        result[name] = number & 0xffffffff
+    for name,engineering,scale,offset in (("pitch_cd","pitch_deg",100,9000),
+        ("roll_cd","roll_deg",100,18000),("heading_cd","heading_deg",100,0),
+        ("turn_ddps","turn_rate_dps",10,7200),("current_height_mm","current_height_mm",1,1000)):
+        result[name] = round(data.get(engineering,0)*scale)+offset
+    scan = data.get("scan_distances_cm",[0]*13)
+    if len(scan) != 13: raise ValueError("Expected 13 profile returns")
+    for i,item in enumerate(scan): result[f"scan_{i}"] = int(item)
+    packet = _pack(FULL_FIELDS,result)
+    decode_telemetry(packet)
+    return packet
+
+
+def encode_command(name, value_ms=None):
+    if name == "REQUEST_STATUS": return b"\x00"
+    if name == "SET_TELEMETRY_RATE":
+        if not isinstance(value_ms,int) or isinstance(value_ms,bool) or not 100 <= value_ms <= 10000:
+            raise ValueError("Telemetry period must be 100..10000 ms")
+        return (1 | ((value_ms-100)<<2)).to_bytes(2,"little")
+    raise ValueError("Only diagnostic/configuration commands are supported")
+
+
+def decode_command(payload):
+    if payload == b"\x00": return {"command":"REQUEST_STATUS"}
+    if len(payload) != 2: raise ValueError("Invalid command length")
+    value = int.from_bytes(payload,"little")
+    if value & 3 == 1:
+        period = (value >> 2)+100
+        if period > 10000: raise ValueError("Invalid telemetry period")
+        return {"command":"SET_TELEMETRY_RATE","value_ms":period}
+    if value & 3 == 2 and value >> 11 == 0:
+        code,action = (value>>2)&63,(value>>8)&7
+        if code < 39 and action < len(ACTIONS):
+            return {"command":"MAP","code":SYMBOLS[code],"action":ACTIONS[action]}
+    raise ValueError("Invalid diagnostic/configuration command")
+
 
 def encode_mapping(code, action):
-    value = 7 | (SYMBOLS.index(code)<<3) | (ACTIONS.index(action)<<9)
-    return value.to_bytes(2,"little")
+    if code not in SYMBOLS or action not in ACTIONS: raise ValueError("Invalid mapping")
+    return (2 | (SYMBOLS.index(code)<<2) | (ACTIONS.index(action)<<8)).to_bytes(2,"little")
+
+
+def encode_heartbeat(session_id, sequence, uptime_ms, status="online", source="pico"):
+    if status not in ("online","offline") or source not in ("pico","simulator"):
+        raise ValueError("Invalid heartbeat status/source")
+    return _pack(HEARTBEAT_FIELDS,dict(version=WIRE_VERSION,simulator=int(source=="simulator"),
+        online=int(status=="online"),session_id=session_id,sequence=sequence,uptime_ms=uptime_ms))
+
+
+def decode_heartbeat(payload):
+    result = _unpack(HEARTBEAT_FIELDS,payload)
+    if result.pop("version") != WIRE_VERSION: raise ValueError("Unsupported heartbeat version")
+    result["source"] = "simulator" if result.pop("simulator") else "pico"
+    result["status"] = "online" if result.pop("online") else "offline"
+    return result

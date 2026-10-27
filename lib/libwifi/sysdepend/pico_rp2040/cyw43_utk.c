@@ -44,8 +44,14 @@
 #define CYW43_DNS_TIMEOUT_US  30000000ULL
 
 #if TM_WIFI_JOIN
-#include "wifi_credentials.h"
 #include "wifi_retry.h"
+#if BUDDY1
+#include <string.h>
+#include "buddy1.h"
+static RuntimeProfile active_wifi_profile;
+static uint32_t wifi_generation;
+#else
+#include "wifi_credentials.h"
 
 static const uint8_t wifi_ssid[] = UTK_WIFI_SSID;
 static const uint8_t wifi_password[] = UTK_WIFI_PASSWORD;
@@ -56,6 +62,7 @@ _Static_assert(UTK_WIFI_AUTH == CYW43_AUTH_OPEN
             || (sizeof(wifi_password) - 1 >= 8
              && sizeof(wifi_password) - 1 <= 63),
                "WPA/WPA2/WPA3 password must contain 8 to 63 bytes");
+#endif /* !BUDDY1 */
 #endif
 
 extern volatile uint32_t cyw43_utk_poll_requested;
@@ -471,10 +478,18 @@ static int32_t start_wifi_join(void)
     radio_status.join_elapsed_ms = 0;
     radio_status.link_up = 0;
     radio_status.link_status = CYW43_LINK_DOWN;
+#if BUDDY1
+    int32_t result = cyw43_wifi_join(&cyw43_state,
+                            strlen(active_wifi_profile.ssid),(const uint8_t*)active_wifi_profile.ssid,
+                            strlen(active_wifi_profile.wifi_password),(const uint8_t*)active_wifi_profile.wifi_password,
+                            active_wifi_profile.auth ? CYW43_AUTH_WPA2_AES_PSK : CYW43_AUTH_OPEN,
+                            NULL,CYW43_CHANNEL_NONE);
+#else
     int32_t result = cyw43_wifi_join(&cyw43_state,
                             sizeof(wifi_ssid) - 1, wifi_ssid,
                             sizeof(wifi_password) - 1, wifi_password,
                             UTK_WIFI_AUTH, NULL, CYW43_CHANNEL_NONE);
+#endif
     radio_status.join_request_result = result;
     if(result != 0) {
         radio_status.join_result = result;
@@ -567,6 +582,31 @@ void cyw43_utk_task(int32_t stacd, void *exinf)
         cyw43_thread_enter();
         if(cyw43_poll != NULL) cyw43_poll();
         status_publish_begin();
+#if TM_WIFI_JOIN && BUDDY1
+        /* Profile transfer is try-lock only; the radio never waits for tasks.
+         * Its private copy keeps SDK credential pointers stable across retries. */
+        if(buddy1_profile_generation()!=wifi_generation) {
+            RuntimeProfile requested;
+            uint32_t requested_generation;
+            if(buddy1_profile_read(&requested,&requested_generation)) {
+                bool wifi_changed=strcmp(requested.ssid,active_wifi_profile.ssid) ||
+                    strcmp(requested.wifi_password,active_wifi_profile.wifi_password) ||
+                    requested.auth!=active_wifi_profile.auth;
+                active_wifi_profile=requested;wifi_generation=requested_generation;
+                memset(&requested,0,sizeof(requested));
+                if(wifi_changed) {
+                    reset_wifi_connection();
+                    radio_status.join_started=radio_status.join_complete=0;
+                    retry.phase=WIFI_RETRY_SCAN;
+                    if(!cyw43_wifi_scan_active(&cyw43_state)) {
+                        join_started_us=time_us_64();
+                        wifi_retry_started(&retry,(uint32_t)(join_started_us/1000U));
+                        if(start_wifi_join()!=0) wifi_retry_wait(&retry,(uint32_t)(join_started_us/1000U));
+                    }
+                }
+            }
+        }
+#endif
 #if TM_WIFI_NETIF
         sys_check_timeouts();
         update_netif_status();
@@ -611,6 +651,9 @@ void cyw43_utk_task(int32_t stacd, void *exinf)
             mp_memory_barrir();
             radio_status.scan_complete = 1;
 #if TM_WIFI_JOIN
+#if BUDDY1
+            if(active_wifi_profile.ssid[0]) {
+#endif
             join_started_us = time_us_64();
             wifi_retry_started(&retry, (uint32_t)(join_started_us / 1000ULL));
             result = start_wifi_join();
@@ -618,6 +661,9 @@ void cyw43_utk_task(int32_t stacd, void *exinf)
                 wifi_retry_wait(&retry, (uint32_t)(join_started_us / 1000ULL));
                 reset_wifi_connection();
             }
+#if BUDDY1
+            }
+#endif
 #endif
         }
 #if TM_WIFI_JOIN
@@ -666,6 +712,26 @@ void cyw43_utk_task(int32_t stacd, void *exinf)
                 reset_wifi_connection();
             }
         }
+#endif
+#if BUDDY1 && TM_WIFI_NETIF
+        struct netif *application_netif=&cyw43_state.netif[CYW43_ITF_STA];
+        bool application_address=!ip4_addr_isany_val(*netif_ip4_addr(application_netif));
+        uint32_t application_ip=0;
+        if(application_address) {
+            const ip4_addr_t *ip=netif_ip4_addr(application_netif);
+            application_ip=((uint32_t)ip4_addr1(ip)<<24U)|((uint32_t)ip4_addr2(ip)<<16U)|
+                           ((uint32_t)ip4_addr3(ip)<<8U)|(uint32_t)ip4_addr4(ip);
+        }
+        int application_link=cyw43_wifi_link_status(&cyw43_state,CYW43_ITF_STA);
+        unsigned application_phase=0;
+        if(application_address && radio_status.link_up) application_phase=3;
+        else if(application_link==CYW43_LINK_BADAUTH) application_phase=5;
+        else if(application_link==CYW43_LINK_NONET) application_phase=4;
+        else if(application_link<0) application_phase=6;
+        else if(radio_status.link_up) application_phase=2;
+        else if(radio_status.join_started) application_phase=1;
+        buddy1_network_link(application_address && radio_status.link_up,application_ip,application_phase);
+        buddy1_network_poll();
 #endif
         status_publish_end();
         cyw43_utk_poll_requested = 0;

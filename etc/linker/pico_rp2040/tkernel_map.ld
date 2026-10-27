@@ -1,7 +1,8 @@
 ENTRY(Reset_Handler)
 
 MEMORY {
-	ROM (rx)	: ORIGIN = 0x10000000, LENGTH = 2048K
+	/* Final two sectors hold redundant runtime connection profiles. */
+	ROM (rx)	: ORIGIN = 0x10000000, LENGTH = 2040K
 	RAM (xrw)	: ORIGIN = 0x20000000, LENGTH = 256K
 }
 
@@ -53,11 +54,15 @@ SECTIONS {
 	} >RAM
 	.data : AT(__data_org) {
 		__data_start = .;
+		*(.ramfunc*)
 		*(.data)
 		*(.data.*)
 		. = ALIGN(4);
 		__data_end = .;
 	} >RAM
+	__flash_image_end = LOADADDR(.data) + SIZEOF(.data);
+	ASSERT(__flash_image_end <= 0x101fe000,
+		"Firmware overlaps reserved runtime configuration sectors")
 	.bss ALIGN(4) (NOLOAD) : {
 		__bss_start = .;
 		PROVIDE (__noinit_start = .);

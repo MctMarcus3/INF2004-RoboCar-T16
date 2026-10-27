@@ -9,8 +9,13 @@ assert s["left_speed"]==-100 and s["right_speed"]==100
 assert s["right_target"]==-50 and s["left_pwm"]==-20 and s["right_pwm"]==55
 assert s["left_count"]==0x12345678 and s["right_count"]==0xfedcba98
 assert s["left_invalid"]==0x4321 and s["right_invalid"]==0x8765
-assert encode_command("STOP")==bytes([0]) and encode_command("RUN")==bytes([1])
-assert encode_mapping("A","TURN_LEFT")==bytes([0x57,0x04])
+assert encode_command("REQUEST_STATUS")==bytes([0])
+assert encode_command("SET_TELEMETRY_RATE",200)==bytes([0x91,0x01])
+for forbidden in ("STOP","RUN","LEFT","RIGHT","STRAIGHT"):
+    try: encode_command(forbidden)
+    except ValueError: pass
+    else: raise AssertionError("Remote motion command accepted")
+assert encode_mapping("A","TURN_LEFT")==bytes([0x2a,0x02])
 for bad in (b"",p[:-1],p[:-1]+bytes([255])):
     try: decode_telemetry(bad)
     except ValueError: pass

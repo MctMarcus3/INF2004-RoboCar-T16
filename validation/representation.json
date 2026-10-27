@@ -1,0 +1,3855 @@
+{
+  "method": "Cortex-M0+ compiler .size symbols of sizeof(type), no execution needed",
+  "source_hash_encoding": "crlf_to_lf",
+  "compiler": "arm-none-eabi-gcc.exe (Arm GNU Toolchain 15.2.Rel1 (Build arm-15.86)) 15.2.1 20251203",
+  "compiler_executable": "C:\\Users\\wongt\\.pico-sdk\\toolchain\\15_2_Rel1\\bin\\arm-none-eabi-gcc.exe",
+  "compiler_flags": [
+    "-std=gnu11",
+    "-mcpu=cortex-m0plus",
+    "-mthumb",
+    "-mfloat-abi=soft",
+    "-ffreestanding",
+    "-D_PICO_RP2040_",
+    "-DCNF_SMP=1",
+    "-DBUDDY1=1"
+  ],
+  "reference_transform": "Only remove : N bitfield widths from copied application headers; preserve scalar base types/member order/nested records/arrays/strings; not historical firmware",
+  "reference_limitations": "Per-record sizes cannot be summed: aggregates contain other listed records. Framework/SDK/stacks and object instance counts excluded. Packed arrays are unchanged by the scalar-header transform and compared separately against addressable scalar arrays.",
+  "header_sha256": {
+    "app_program/barcode.h": "7f2a4dd07f074a7a5ac4bcaa5cb59393f39cbc59edd747942802d6313f3cf260",
+    "app_program/barcode_decode.h": "476ce8e70604369e5fad4a91af7c878cc265d775f956f3dd854c3bdefcb12f26",
+    "app_program/buddy1.h": "19a727565d2324d6cb8d9459367250868a0267349e847d671ddc69dbfbb84b36",
+    "app_program/buddy4_codec.h": "3afbd7fc983a0e710e5a924f36de6c4c723ab0e6510077c9ce09c975fbb5f4d7",
+    "app_program/buddy4_data.h": "7ce60de4466a0caa2e42bea26fa492f3d3e8a1442bcc67b0c3061fe26e058de8",
+    "app_program/buddy4_kernel.h": "bc207ce94370e11f2d2a4691f9cc7f07368bbb3eda68dbe172e59dde408cef81",
+    "app_program/buddy4_runtime.h": "c0b28bc0df376297a10efd567c12128ac9b9d83671f68166d133327110530275",
+    "app_program/buddy4_utk.h": "43f2d91b5efc0ea7b59b368476be23e5bff2b42ee06a451618f5cadf7baa36f5",
+    "app_program/config_record.h": "b90ec436bbe4a83114e07ca7e3f39205cdfa819369b4d0a7c94e21d678f1ab8a",
+    "app_program/config_store.h": "c8072878fa97167cefe6ed1591f0f30d31d845d7a810c07e5163613d43bb1e34",
+    "app_program/encoder.h": "995c1f083fc9b8e1eae0db7c4c35078440ea1e10b3db9b4296d15715e70e2bfd",
+    "app_program/fault_bits.h": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app_program/fixed_math.h": "b409bb61ee760c93f071e72e384c5e65f11b6496922704518668a9d4633e818b",
+    "app_program/imu.h": "f98d6d82222901b6a6eb44cac500c4ee3cfbb3a5f022a2b82ad53de926399329",
+    "app_program/imu_fault_bits.h": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app_program/imu_monitor.h": "6dad484c1c01e9e04c2d2bc651964ad9f30a2a32648b9d6a907ba5a9b0913d33",
+    "app_program/line_sensor.h": "7772313ee5631a24eb0627795d55054ff4a1fe1a0e916da17fb8973de32a458c",
+    "app_program/lsm303dlhc_utk.h": "29200f367d2c2319f4b4e7c26831a0f2b2eb7cc75ba86a0728aef7830915d977",
+    "app_program/lwip_raw.h": "3d7ca30088504e28b00cd14617888ec373b22d13244305b0d30633fe42700c7c",
+    "app_program/manual_test.h": "a03e5597f6e121fded2ac000a3f4e4055aa423af9be6692d4e2e813c448d5c66",
+    "app_program/motion_feedback.h": "7b5398af1d6f6eb5508142e5ef02177503b25f856ff6f4cb2829f89949b3427c",
+    "app_program/motion_plan.h": "273b81abd7dd235dbf2cd3c14b03cfc56c9baf22052d3299feba505bef18e645",
+    "app_program/motor.h": "29275e8eaca65e0d4404817f6f3417825eb4fbc2e41346c4d3b19c1b96465cbb",
+    "app_program/mqtt_client.h": "0e5db551badf1b931a73232a9da5ad0ae86a0a6c51c1758a8a0337b93edb4fca",
+    "app_program/mqtt_publish_packet.h": "2456a013cc75bfe91c7a23d52abd5987b3f2beea899508cc97cc31e0b094a1bd",
+    "app_program/mqtt_receive.h": "468f4c74a8d818982ba53cfdf79325499da2618f96664952d2babdf5ee81fe91",
+    "app_program/navigation_logic.h": "52769777a959bf73aac6746ae624e4d8e2d9dd6bdf795f13b717fcd10ec784f9",
+    "app_program/obstacle_profile.h": "dcd5a55dbd11f40b59b95f8c08890b2c609917aff75e9fd280ff08fc97ce0f17",
+    "app_program/offline_test.h": "04edf28d00cd369580a6dea54848c3ca3e7bdd46f95a0d7925c1ef4154a7a373",
+    "app_program/PID.h": "af6d4eaf226e0388fff5e29a6ae0b69ebe27e0793cdd86b6c8f4ce9fbb842056",
+    "app_program/robot_actions.h": "b5ecda2c0970913bad8f9b9ce1da6df81985ccb410e8876005176edf515b2029",
+    "app_program/robot_local_mission.h": "d4aab6ba3bb8eb332f1727ab258b5957f04f5164b65a72c45b08bf878b882c0f",
+    "app_program/robot_navigation.h": "0353f2ec034804abe2ef231d269b34af051f1f70136cbb696a7a03e6970b9ccf",
+    "app_program/robot_protocol.h": "28df3a3a7a789712d53498623b3828f0141e79b93c3b49abb0ea09a533a4c108",
+    "app_program/robot_shared.h": "a22114f00fd84002c8eba7b64cdc6355f7e675c6bda751b741bd286079c3629e",
+    "app_program/robot_state.h": "83d1c3e8434988375d9bcde99d0fee43d93fd0b4580e767d89e189aa16e641aa",
+    "app_program/robot_values.h": "7d15c6170d26d7e1f9d19a0d937cac34843c4b9c0c738b32cfee423dc82c6f8e",
+    "app_program/runtime_profile.h": "068a3dd515039d9d276e8e2b8566b712fa7d5acd994a0b683f7ec8f8564443e2",
+    "app_program/servo.h": "04c1af5f75dbc458f81ae4f6e1b7cc3fa8c3fa9e963bd4ac0985589886ecad1f",
+    "app_program/sh1106.h": "1fce39263331e79da4b8556eb68791819b02b72bead9716bc7bfefa290bec21b",
+    "app_program/task_display.h": "b9c9e99212a1f853e23789a1739cbe41367a63f316d8d850966c17fe55bbf707",
+    "app_program/task_motion.h": "b73d5dbe8841492edaa632dbbbb6f77b16bdba9e67472d1747d5508b7aedf36b",
+    "app_program/task_perception.h": "bc184f2d6064adf2dbcd14a770b09ebb26927c18a9a97d600c236a7365421cc8",
+    "app_program/task_telemetry.h": "554c67b547ec0bef7a6cb124ea271c968f52e7363d31d24f59a166e222f6e116",
+    "app_program/terrain_height.h": "bd1188f5bffcc154ab1ec9f14daa8f93461b50cacea2fec8eb18f2ffb4478824",
+    "app_program/ultrasonic.h": "e6a3b0e15570bbd313f78f692b518b3428bc81868fb90debf9327f38dbf8ce99"
+  },
+  "private_source_sha256": {
+    "app_program/barcode.c": "b3c79f424db896eb22e339d08d0ae65482fe4f55803bb68a601f141722eb6302",
+    "app_program/buddy1_kernel.c": "279b9f0925186ca4cb9ffa51bd184ad0770b6ee5da6c00f0a0dff4e6833c74e8",
+    "app_program/buddy1_network.c": "fbf54e6c05a1020a182bdaead69e11ee60997d166832ef265e9e964c95dafa77",
+    "app_program/manual_test.c": "822e62aba0565e1bb5268c4d3c4052928808eb2d29482acd7dd96004af2ba921",
+    "app_program/robot_navigation.c": "ef016f774d78a8dd5774ab99e78f1f9176371079a5ab7f579a1f8b0fd09cc44c",
+    "app_program/robot_shared.c": "8fabdb41212a788f98ddc0e5152dd7c6a7da78b005799f2f88cd1855b9d555dc",
+    "app_program/task_perception.c": "a654a39321862773cfe949bcb83ec68c7823498e2a868c234ddaece6b3d9e5b5"
+  },
+  "sizes": [
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "scalar_reference_bytes": 288,
+      "current_bytes": 144,
+      "saved_bytes": 144,
+      "saving_percent": 50.0,
+      "current_alignment": 8
+    },
+    {
+      "record": "MotionRequest",
+      "header": "motion_plan.h",
+      "scalar_reference_bytes": 28,
+      "current_bytes": 12,
+      "saved_bytes": 16,
+      "saving_percent": 57.14,
+      "current_alignment": 4
+    },
+    {
+      "record": "MotionPlan",
+      "header": "motion_plan.h",
+      "scalar_reference_bytes": 32,
+      "current_bytes": 20,
+      "saved_bytes": 12,
+      "saving_percent": 37.5,
+      "current_alignment": 4
+    },
+    {
+      "record": "NavigationCore",
+      "header": "navigation_logic.h",
+      "scalar_reference_bytes": 60,
+      "current_bytes": 24,
+      "saved_bytes": 36,
+      "saving_percent": 60.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "ObstacleProfile",
+      "header": "obstacle_profile.h",
+      "scalar_reference_bytes": 32,
+      "current_bytes": 8,
+      "saved_bytes": 24,
+      "saving_percent": 75.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "BarcodeDecoder",
+      "header": "barcode_decode.h",
+      "scalar_reference_bytes": 44,
+      "current_bytes": 24,
+      "saved_bytes": 20,
+      "saving_percent": 45.45,
+      "current_alignment": 4
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "scalar_reference_bytes": 80,
+      "current_bytes": 56,
+      "saved_bytes": 24,
+      "saving_percent": 30.0,
+      "current_alignment": 8
+    },
+    {
+      "record": "EncoderCounter",
+      "header": "encoder.h",
+      "scalar_reference_bytes": 12,
+      "current_bytes": 8,
+      "saved_bytes": 4,
+      "saving_percent": 33.33,
+      "current_alignment": 4
+    },
+    {
+      "record": "EncoderReading",
+      "header": "encoder.h",
+      "scalar_reference_bytes": 12,
+      "current_bytes": 12,
+      "saved_bytes": 0,
+      "saving_percent": 0.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "scalar_reference_bytes": 96,
+      "current_bytes": 80,
+      "saved_bytes": 16,
+      "saving_percent": 16.67,
+      "current_alignment": 8
+    },
+    {
+      "record": "PIDConfig",
+      "header": "PID.h",
+      "scalar_reference_bytes": 16,
+      "current_bytes": 16,
+      "saved_bytes": 0,
+      "saving_percent": 0.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "PIDController",
+      "header": "PID.h",
+      "scalar_reference_bytes": 12,
+      "current_bytes": 8,
+      "saved_bytes": 4,
+      "saving_percent": 33.33,
+      "current_alignment": 4
+    },
+    {
+      "record": "imu_sample_t",
+      "header": "imu_monitor.h",
+      "scalar_reference_bytes": 40,
+      "current_bytes": 24,
+      "saved_bytes": 16,
+      "saving_percent": 40.0,
+      "current_alignment": 8
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "scalar_reference_bytes": 64,
+      "current_bytes": 32,
+      "saved_bytes": 32,
+      "saving_percent": 50.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "imu_accel_calibration_t",
+      "header": "imu_monitor.h",
+      "scalar_reference_bytes": 48,
+      "current_bytes": 40,
+      "saved_bytes": 8,
+      "saving_percent": 16.67,
+      "current_alignment": 8
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "scalar_reference_bytes": 136,
+      "current_bytes": 88,
+      "saved_bytes": 48,
+      "saving_percent": 35.29,
+      "current_alignment": 8
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "scalar_reference_bytes": 88,
+      "current_bytes": 56,
+      "saved_bytes": 32,
+      "saving_percent": 36.36,
+      "current_alignment": 8
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "scalar_reference_bytes": 48,
+      "current_bytes": 32,
+      "saved_bytes": 16,
+      "saving_percent": 33.33,
+      "current_alignment": 8
+    },
+    {
+      "record": "lsm303dlhc_t",
+      "header": "lsm303dlhc_utk.h",
+      "scalar_reference_bytes": 8,
+      "current_bytes": 8,
+      "saved_bytes": 0,
+      "saving_percent": 0.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "scalar_reference_bytes": 264,
+      "current_bytes": 168,
+      "saved_bytes": 96,
+      "saving_percent": 36.36,
+      "current_alignment": 8
+    },
+    {
+      "record": "RuntimeProfile",
+      "header": "runtime_profile.h",
+      "scalar_reference_bytes": 504,
+      "current_bytes": 504,
+      "saved_bytes": 0,
+      "saving_percent": 0.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "Buddy1Link",
+      "header": "buddy1.h",
+      "scalar_reference_bytes": 20,
+      "current_bytes": 8,
+      "saved_bytes": 12,
+      "saving_percent": 60.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "RobotCommand",
+      "header": "robot_protocol.h",
+      "scalar_reference_bytes": 16,
+      "current_bytes": 4,
+      "saved_bytes": 12,
+      "saving_percent": 75.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "OfflineTest",
+      "header": "offline_test.h",
+      "scalar_reference_bytes": 8,
+      "current_bytes": 8,
+      "saved_bytes": 0,
+      "saving_percent": 0.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "MqttReceiver",
+      "header": "mqtt_receive.h",
+      "scalar_reference_bytes": 68,
+      "current_bytes": 68,
+      "saved_bytes": 0,
+      "saving_percent": 0.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "BarcodeMapping",
+      "header": "robot_actions.h",
+      "scalar_reference_bytes": 4,
+      "current_bytes": 2,
+      "saved_bytes": 2,
+      "saving_percent": 50.0,
+      "current_alignment": 2
+    },
+    {
+      "record": "ManualControlState",
+      "header": "manual_test.c",
+      "scalar_reference_bytes": 20,
+      "current_bytes": 12,
+      "saved_bytes": 8,
+      "saving_percent": 40.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "BarcodeEdge",
+      "header": "barcode.c",
+      "scalar_reference_bytes": 16,
+      "current_bytes": 16,
+      "saved_bytes": 0,
+      "saving_percent": 0.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "AuditFaultState",
+      "header": "robot_shared.c",
+      "scalar_reference_bytes": 4,
+      "current_bytes": 4,
+      "saved_bytes": 0,
+      "saving_percent": 0.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "Buddy1BridgeFlags",
+      "header": "buddy1_kernel.c",
+      "scalar_reference_bytes": 8,
+      "current_bytes": 4,
+      "saved_bytes": 4,
+      "saving_percent": 50.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "Buddy1ConsoleState",
+      "header": "buddy1_kernel.c",
+      "scalar_reference_bytes": 8,
+      "current_bytes": 4,
+      "saved_bytes": 4,
+      "saving_percent": 50.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "Buddy1NetworkState",
+      "header": "buddy1_network.c",
+      "scalar_reference_bytes": 28,
+      "current_bytes": 4,
+      "saved_bytes": 24,
+      "saving_percent": 85.71,
+      "current_alignment": 4
+    },
+    {
+      "record": "BarcodeHistory",
+      "header": "barcode.c",
+      "scalar_reference_bytes": 4,
+      "current_bytes": 4,
+      "saved_bytes": 0,
+      "saving_percent": 0.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "scalar_reference_bytes": 44,
+      "current_bytes": 8,
+      "saved_bytes": 36,
+      "saving_percent": 81.82,
+      "current_alignment": 4
+    },
+    {
+      "record": "LineHistory",
+      "header": "robot_navigation.c",
+      "scalar_reference_bytes": 20,
+      "current_bytes": 4,
+      "saved_bytes": 16,
+      "saving_percent": 80.0,
+      "current_alignment": 4
+    },
+    {
+      "record": "LocalButtonState",
+      "header": "robot_navigation.c",
+      "scalar_reference_bytes": 16,
+      "current_bytes": 4,
+      "saved_bytes": 12,
+      "saving_percent": 75.0,
+      "current_alignment": 4
+    }
+  ],
+  "explicit_arrays": [
+    {
+      "record": "ObstacleScanArray",
+      "reference": "uint16_t[13]",
+      "current": "uint8_t[15]",
+      "scalar_reference_bytes": 26,
+      "current_bytes": 15,
+      "meaningful_bits": 117,
+      "padding_bits": 3
+    },
+    {
+      "record": "BarcodeWidthArray",
+      "reference": "uint32_t[9]",
+      "current": "uint8_t[21]",
+      "scalar_reference_bytes": 36,
+      "current_bytes": 21,
+      "meaningful_bits": 162,
+      "padding_bits": 6
+    },
+    {
+      "record": "BarcodeActionTable",
+      "reference": "uint8_t[39]",
+      "current": "uint8_t[15]",
+      "scalar_reference_bytes": 39,
+      "current_bytes": 15,
+      "meaningful_bits": 117,
+      "padding_bits": 3
+    }
+  ],
+  "atomic_container_bytes": {
+    "atomic_uchar": 1,
+    "atomic_ushort": 2,
+    "atomic_uint": 4
+  },
+  "fields": [
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "is_running",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "manual_override",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "wifi_connected",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "mqtt_connected",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "wifi_phase",
+      "c_type": "WifiPhase",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "seven connection phases, 0..6"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "wifi_elapsed_sec",
+      "c_type": "unsigned int",
+      "bitfield_bits": 23,
+      "array_elements": null,
+      "contract": "0..4294967 seconds from full uint32 millisecond difference / 1000"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "ip_addr",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "32-bit IPv4 numeric address; zero unavailable"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "current_action",
+      "c_type": "RobotAction",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "seven robot actions, 0..6"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "last_barcode",
+      "c_type": "unsigned int",
+      "bitfield_bits": 6,
+      "array_elements": null,
+      "contract": "39 Code39 symbols plus NONE, requiring six bits"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "line_left",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "line_right",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "front_distance_cm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 invalid/unavailable; 1..400 cm, 1 cm precision"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "obstacle_detected",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "encoder_calibrated",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "encoder_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "offline_phase",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "four offline test phases, 0..3"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "offline_stop_reason",
+      "c_type": "OfflineStopReason",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "seven retained stop reasons, 0..6"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "offline_delay_seconds",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "0..7 displayed seconds, saturating"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "offline_delay_resets",
+      "c_type": "unsigned int",
+      "bitfield_bits": 4,
+      "array_elements": null,
+      "contract": "0..15 countdown restarts, saturating"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "offline_delay_reset_reason",
+      "c_type": "OfflineStopReason",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "seven retained stop reasons, 0..6"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "left_speed_dcms",
+      "c_type": "signed int",
+      "bitfield_bits": 11,
+      "array_elements": null,
+      "contract": "-1000..1000 tenths cm/s (0.1 cm/s precision)"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "right_speed_dcms",
+      "c_type": "signed int",
+      "bitfield_bits": 11,
+      "array_elements": null,
+      "contract": "-1000..1000 tenths cm/s (0.1 cm/s precision)"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "left_target_dcms",
+      "c_type": "signed int",
+      "bitfield_bits": 11,
+      "array_elements": null,
+      "contract": "-1000..1000 tenths cm/s (0.1 cm/s precision)"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "right_target_dcms",
+      "c_type": "signed int",
+      "bitfield_bits": 11,
+      "array_elements": null,
+      "contract": "-1000..1000 tenths cm/s (0.1 cm/s precision)"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "left_pwm",
+      "c_type": "signed int",
+      "bitfield_bits": 8,
+      "array_elements": null,
+      "contract": "-100..100 signed percent; internal actuator state, excluded from full MQTT frame"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "right_pwm",
+      "c_type": "signed int",
+      "bitfield_bits": 8,
+      "array_elements": null,
+      "contract": "-100..100 signed percent; internal actuator state, excluded from full MQTT frame"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "left_encoder_count",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range modulo-2^32 quadrature total; unspecified encoder resolution"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "right_encoder_count",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range modulo-2^32 quadrature total; unspecified encoder resolution"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "left_encoder_invalid",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535, saturating sample/error counter"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "right_encoder_invalid",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535, saturating sample/error counter"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "base_speed_dcms",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 tenths cm/s (motion request requires nonzero)"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "kp_gain",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "ki_gain",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "kd_gain",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "left_kp_gain",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "left_ki_gain",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "left_kd_gain",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "right_kp_gain",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "right_ki_gain",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "right_kd_gain",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "nav_state",
+      "c_type": "unsigned int",
+      "bitfield_bits": 4,
+      "array_elements": null,
+      "contract": "nine navigation states, 0..8"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "application_ready",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "line_state",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "six line states, 0..5"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "safety_stop",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "motor_stopped",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "ultrasonic_enabled",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "range_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "profile_ready",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "profile_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "width_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "scan_phase",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "four scan phases, 0..3"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "scan_angle_deg",
+      "c_type": "unsigned int",
+      "bitfield_bits": 8,
+      "array_elements": null,
+      "contract": "0..180 degrees, 1 degree precision"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "closest_distance_cm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 invalid/unavailable; 1..400 cm, 1 cm precision"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "closest_angle_deg",
+      "c_type": "unsigned int",
+      "bitfield_bits": 8,
+      "array_elements": null,
+      "contract": "0..180 degrees, 1 degree precision"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "apparent_width_cm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..800 cm acoustic span; width_valid remains false pending calibration"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "left_clearance_cm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 invalid/unavailable; 1..400 cm, 1 cm precision"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "right_clearance_cm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 invalid/unavailable; 1..400 cm, 1 cm precision"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "motion_busy",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "motion_failed",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "profile_sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "barcode_sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "scan_request_sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "motion_sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "scan_distances",
+      "c_type": "uint8_t",
+      "bitfield_bits": null,
+      "array_elements": 15,
+      "contract": "13 x 9-bit values (0 invalid, 1..400 cm); three zero padding bits"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "odometry_timestamp_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "left_distance_mm",
+      "c_type": "int32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "signed full-range int32 boot-relative odometry; saturates at endpoints"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "right_distance_mm",
+      "c_type": "int32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "signed full-range int32 boot-relative odometry; saturates at endpoints"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "range_timestamp_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "profile_timestamp_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "line_timestamp_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "motion_timestamp_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "navigation_timestamp_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "barcode_dropped_edges",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "motion_deadline_misses",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "motion_max_execution_us",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "MotionRequest",
+      "header": "motion_plan.h",
+      "member": "sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "MotionRequest",
+      "header": "motion_plan.h",
+      "member": "mode",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "four stop/speed/distance/turn modes, 0..3"
+    },
+    {
+      "record": "MotionRequest",
+      "header": "motion_plan.h",
+      "member": "left_dcms",
+      "c_type": "signed int",
+      "bitfield_bits": 11,
+      "array_elements": null,
+      "contract": "-1000..1000 tenths cm/s (0.1 cm/s precision)"
+    },
+    {
+      "record": "MotionRequest",
+      "header": "motion_plan.h",
+      "member": "right_dcms",
+      "c_type": "signed int",
+      "bitfield_bits": 11,
+      "array_elements": null,
+      "contract": "-1000..1000 tenths cm/s (0.1 cm/s precision)"
+    },
+    {
+      "record": "MotionRequest",
+      "header": "motion_plan.h",
+      "member": "distance_mm",
+      "c_type": "signed int",
+      "bitfield_bits": 17,
+      "array_elements": null,
+      "contract": "-60000..60000 mm, 1 mm precision"
+    },
+    {
+      "record": "MotionRequest",
+      "header": "motion_plan.h",
+      "member": "angle_ddeg",
+      "c_type": "signed int",
+      "bitfield_bits": 13,
+      "array_elements": null,
+      "contract": "-3600..3600 tenths of degree"
+    },
+    {
+      "record": "MotionRequest",
+      "header": "motion_plan.h",
+      "member": "speed_dcms",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 tenths cm/s (motion request requires nonzero)"
+    },
+    {
+      "record": "MotionPlan",
+      "header": "motion_plan.h",
+      "member": "left_start_mm",
+      "c_type": "int32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "signed full-range int32 boot-relative odometry; saturates at endpoints"
+    },
+    {
+      "record": "MotionPlan",
+      "header": "motion_plan.h",
+      "member": "right_start_mm",
+      "c_type": "int32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "signed full-range int32 boot-relative odometry; saturates at endpoints"
+    },
+    {
+      "record": "MotionPlan",
+      "header": "motion_plan.h",
+      "member": "started_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "MotionPlan",
+      "header": "motion_plan.h",
+      "member": "blocked_since_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "MotionPlan",
+      "header": "motion_plan.h",
+      "member": "sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "MotionPlan",
+      "header": "motion_plan.h",
+      "member": "active",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "MotionPlan",
+      "header": "motion_plan.h",
+      "member": "failed",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "MotionPlan",
+      "header": "motion_plan.h",
+      "member": "paused",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "NavigationCore",
+      "header": "navigation_logic.h",
+      "member": "request",
+      "c_type": "MotionRequest",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "nested measured application record (do not add aggregate sizes twice)"
+    },
+    {
+      "record": "NavigationCore",
+      "header": "navigation_logic.h",
+      "member": "since_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "NavigationCore",
+      "header": "navigation_logic.h",
+      "member": "barcode_sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "NavigationCore",
+      "header": "navigation_logic.h",
+      "member": "profile_sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "NavigationCore",
+      "header": "navigation_logic.h",
+      "member": "state",
+      "c_type": "unsigned int",
+      "bitfield_bits": 4,
+      "array_elements": null,
+      "contract": "nine navigation states, 0..8"
+    },
+    {
+      "record": "NavigationCore",
+      "header": "navigation_logic.h",
+      "member": "stage",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "navigation stages 0..7, including terminal stage"
+    },
+    {
+      "record": "NavigationCore",
+      "header": "navigation_logic.h",
+      "member": "left_side",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "NavigationCore",
+      "header": "navigation_logic.h",
+      "member": "search_left",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "NavigationCore",
+      "header": "navigation_logic.h",
+      "member": "line_confirmations",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "0..4 consecutive reacquisition samples, saturating at 4"
+    },
+    {
+      "record": "NavigationCore",
+      "header": "navigation_logic.h",
+      "member": "offset_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "225..450 mm validated navigation offset (body 50..500 mm / 2 + 200 mm)"
+    },
+    {
+      "record": "ObstacleProfile",
+      "header": "obstacle_profile.h",
+      "member": "closest_cm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 invalid/unavailable; 1..400 cm, 1 cm precision"
+    },
+    {
+      "record": "ObstacleProfile",
+      "header": "obstacle_profile.h",
+      "member": "closest_angle",
+      "c_type": "unsigned int",
+      "bitfield_bits": 8,
+      "array_elements": null,
+      "contract": "0..180 degrees, 1 degree precision"
+    },
+    {
+      "record": "ObstacleProfile",
+      "header": "obstacle_profile.h",
+      "member": "apparent_width_cm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..800 cm acoustic span; width_valid remains false pending calibration"
+    },
+    {
+      "record": "ObstacleProfile",
+      "header": "obstacle_profile.h",
+      "member": "left_clearance_cm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 invalid/unavailable; 1..400 cm, 1 cm precision"
+    },
+    {
+      "record": "ObstacleProfile",
+      "header": "obstacle_profile.h",
+      "member": "right_clearance_cm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 invalid/unavailable; 1..400 cm, 1 cm precision"
+    },
+    {
+      "record": "ObstacleProfile",
+      "header": "obstacle_profile.h",
+      "member": "valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "ObstacleProfile",
+      "header": "obstacle_profile.h",
+      "member": "width_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "ObstacleProfile",
+      "header": "obstacle_profile.h",
+      "member": "boundary_open",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "BarcodeDecoder",
+      "header": "barcode_decode.h",
+      "member": "widths",
+      "c_type": "uint8_t",
+      "bitfield_bits": null,
+      "array_elements": 21,
+      "contract": "9 x 18-bit unsigned widths, 0..200000 us or um; six zero padding bits"
+    },
+    {
+      "record": "BarcodeDecoder",
+      "header": "barcode_decode.h",
+      "member": "index",
+      "c_type": "unsigned int",
+      "bitfield_bits": 4,
+      "array_elements": null,
+      "contract": "0..9 barcode elements"
+    },
+    {
+      "record": "BarcodeDecoder",
+      "header": "barcode_decode.h",
+      "member": "collecting",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "BarcodeDecoder",
+      "header": "barcode_decode.h",
+      "member": "framed",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "BarcodeDecoder",
+      "header": "barcode_decode.h",
+      "member": "has_data",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "BarcodeDecoder",
+      "header": "barcode_decode.h",
+      "member": "data",
+      "c_type": "unsigned int",
+      "bitfield_bits": 6,
+      "array_elements": null,
+      "contract": "39 Code39 symbols plus NONE, requiring six bits"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "previous_distance_mm",
+      "c_type": "int32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "signed full-range int32 boot-relative odometry; saturates at endpoints"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "previous_timestamp_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "previous_odometry_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "previous_pitch_cd",
+      "c_type": "signed int",
+      "bitfield_bits": 15,
+      "array_elements": null,
+      "contract": "-9000..9000 centidegrees, 0.01 degree precision"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "height_um",
+      "c_type": "signed int",
+      "bitfield_bits": 21,
+      "array_elements": null,
+      "contract": "-1000000..1000000 um, bounded integration/geometric estimate"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "peak_um",
+      "c_type": "unsigned int",
+      "bitfield_bits": 20,
+      "array_elements": null,
+      "contract": "0..1000000 um"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "last_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 mm, experimental height"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "maximum_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 mm, experimental height"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "completed_count",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "started_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "initialized",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "ready",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "active",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "descended",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "completed",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "TerrainHeight",
+      "header": "terrain_height.h",
+      "member": "incomplete",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "EncoderCounter",
+      "header": "encoder.h",
+      "member": "count",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range modulo-2^32 quadrature total; unspecified encoder resolution"
+    },
+    {
+      "record": "EncoderCounter",
+      "header": "encoder.h",
+      "member": "invalid_transitions",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535, saturating sample/error counter"
+    },
+    {
+      "record": "EncoderCounter",
+      "header": "encoder.h",
+      "member": "previous_ab",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "four quadrature levels, 0..3"
+    },
+    {
+      "record": "EncoderReading",
+      "header": "encoder.h",
+      "member": "left_count",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range modulo-2^32 quadrature total; unspecified encoder resolution"
+    },
+    {
+      "record": "EncoderReading",
+      "header": "encoder.h",
+      "member": "right_count",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range modulo-2^32 quadrature total; unspecified encoder resolution"
+    },
+    {
+      "record": "EncoderReading",
+      "header": "encoder.h",
+      "member": "left_invalid",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535, saturating sample/error counter"
+    },
+    {
+      "record": "EncoderReading",
+      "header": "encoder.h",
+      "member": "right_invalid",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535, saturating sample/error counter"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "previous",
+      "c_type": "EncoderReading",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "nested measured application record (do not add aggregate sizes twice)"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "sample_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "diagnostic_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "left_stall_since_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "right_stall_since_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "stalled",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "left_bad_samples",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "0..3 consecutive bad samples, saturating"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "right_bad_samples",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "0..3 consecutive bad samples, saturating"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "left_dcms",
+      "c_type": "signed int",
+      "bitfield_bits": 11,
+      "array_elements": null,
+      "contract": "-1000..1000 tenths cm/s (0.1 cm/s precision)"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "right_dcms",
+      "c_type": "signed int",
+      "bitfield_bits": 11,
+      "array_elements": null,
+      "contract": "-1000..1000 tenths cm/s (0.1 cm/s precision)"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "left_mm",
+      "c_type": "int32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "signed full-range int32 boot-relative odometry; saturates at endpoints"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "right_mm",
+      "c_type": "int32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "signed full-range int32 boot-relative odometry; saturates at endpoints"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "left_fraction",
+      "c_type": "signed long long",
+      "bitfield_bits": 33,
+      "array_elements": null,
+      "contract": "signed remainder +/- (counts_per_metre - 1), at most +/-4294967294"
+    },
+    {
+      "record": "MotionFeedback",
+      "header": "motion_feedback.h",
+      "member": "right_fraction",
+      "c_type": "signed long long",
+      "bitfield_bits": 33,
+      "array_elements": null,
+      "contract": "signed remainder +/- (counts_per_metre - 1), at most +/-4294967294"
+    },
+    {
+      "record": "PIDConfig",
+      "header": "PID.h",
+      "member": "kp",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "PIDConfig",
+      "header": "PID.h",
+      "member": "ki",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "PIDConfig",
+      "header": "PID.h",
+      "member": "kd",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+    },
+    {
+      "record": "PIDConfig",
+      "header": "PID.h",
+      "member": "output_min",
+      "c_type": "signed int",
+      "bitfield_bits": 18,
+      "array_elements": null,
+      "contract": "-100000..100000 milliunits"
+    },
+    {
+      "record": "PIDConfig",
+      "header": "PID.h",
+      "member": "output_max",
+      "c_type": "signed int",
+      "bitfield_bits": 18,
+      "array_elements": null,
+      "contract": "-100000..100000 milliunits"
+    },
+    {
+      "record": "PIDController",
+      "header": "PID.h",
+      "member": "previous_error",
+      "c_type": "signed int",
+      "bitfield_bits": 19,
+      "array_elements": null,
+      "contract": "-200000..200000 milliunits"
+    },
+    {
+      "record": "PIDController",
+      "header": "PID.h",
+      "member": "integral_term",
+      "c_type": "signed int",
+      "bitfield_bits": 28,
+      "array_elements": null,
+      "contract": "-100000000..100000000 microunits"
+    },
+    {
+      "record": "PIDController",
+      "header": "PID.h",
+      "member": "has_previous",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_sample_t",
+      "header": "imu_monitor.h",
+      "member": "timestamp_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "imu_sample_t",
+      "header": "imu_monitor.h",
+      "member": "ax_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "-4096..4096 mg; includes negated raw endpoint"
+    },
+    {
+      "record": "imu_sample_t",
+      "header": "imu_monitor.h",
+      "member": "ay_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "-4096..4096 mg; includes negated raw endpoint"
+    },
+    {
+      "record": "imu_sample_t",
+      "header": "imu_monitor.h",
+      "member": "az_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "-4096..4096 mg; includes negated raw endpoint"
+    },
+    {
+      "record": "imu_sample_t",
+      "header": "imu_monitor.h",
+      "member": "mx_mgauss",
+      "c_type": "signed int",
+      "bitfield_bits": 17,
+      "array_elements": null,
+      "contract": "signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG"
+    },
+    {
+      "record": "imu_sample_t",
+      "header": "imu_monitor.h",
+      "member": "my_mgauss",
+      "c_type": "signed int",
+      "bitfield_bits": 17,
+      "array_elements": null,
+      "contract": "signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG"
+    },
+    {
+      "record": "imu_sample_t",
+      "header": "imu_monitor.h",
+      "member": "mz_mgauss",
+      "c_type": "signed int",
+      "bitfield_bits": 17,
+      "array_elements": null,
+      "contract": "signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG"
+    },
+    {
+      "record": "imu_sample_t",
+      "header": "imu_monitor.h",
+      "member": "valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "tilt_alpha_milli",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 thousandths, resolution 0.001"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "heading_alpha_milli",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 thousandths, resolution 0.001"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "climb_pitch_cd",
+      "c_type": "unsigned int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "0..9000 centidegrees"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "descend_pitch_cd",
+      "c_type": "unsigned int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "0..9000 centidegrees"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "level_pitch_cd",
+      "c_type": "unsigned int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "0..9000 centidegrees"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "turn_threshold_ddps",
+      "c_type": "unsigned int",
+      "bitfield_bits": 13,
+      "array_elements": null,
+      "contract": "0..7200 tenths degree/s"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "impact_threshold_mg",
+      "c_type": "unsigned int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "0..14188 mg"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "acceleration_threshold_mg",
+      "c_type": "unsigned int",
+      "bitfield_bits": 13,
+      "array_elements": null,
+      "contract": "0..8191 mg"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "stationary_threshold_mg",
+      "c_type": "unsigned int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "0..14188 mg"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "collision_hold_ms",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535 ms, full configurable uint16 range"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "hump_level_abort_ms",
+      "c_type": "unsigned int",
+      "bitfield_bits": 12,
+      "array_elements": null,
+      "contract": "0..4095 ms"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "maximum_hump_duration_ms",
+      "c_type": "unsigned int",
+      "bitfield_bits": 12,
+      "array_elements": null,
+      "contract": "0..4095 ms"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "maximum_hump_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 mm, experimental height"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "acceleration_level_pitch_cd",
+      "c_type": "unsigned int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "0..9000 centidegrees"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "acceleration_level_roll_cd",
+      "c_type": "unsigned int",
+      "bitfield_bits": 15,
+      "array_elements": null,
+      "contract": "0..18000 centidegrees"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "maximum_dt_us",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "100..50000 us, direct uint16 numeric representation"
+    },
+    {
+      "record": "imu_accel_calibration_t",
+      "header": "imu_monitor.h",
+      "member": "sum_ax",
+      "c_type": "signed int",
+      "bitfield_bits": 29,
+      "array_elements": null,
+      "contract": "sum of at most 65535 samples x +/-4096 mg; signed 29 bits"
+    },
+    {
+      "record": "imu_accel_calibration_t",
+      "header": "imu_monitor.h",
+      "member": "sum_ay",
+      "c_type": "signed int",
+      "bitfield_bits": 29,
+      "array_elements": null,
+      "contract": "sum of at most 65535 samples x +/-4096 mg; signed 29 bits"
+    },
+    {
+      "record": "imu_accel_calibration_t",
+      "header": "imu_monitor.h",
+      "member": "sum_az",
+      "c_type": "signed int",
+      "bitfield_bits": 29,
+      "array_elements": null,
+      "contract": "sum of at most 65535 samples x +/-4096 mg; signed 29 bits"
+    },
+    {
+      "record": "imu_accel_calibration_t",
+      "header": "imu_monitor.h",
+      "member": "square_ax",
+      "c_type": "uint64_t",
+      "bitfield_bits": 40,
+      "array_elements": null,
+      "contract": "sum of at most 65535 samples x 4096^2 mg^2; unsigned 40 bits"
+    },
+    {
+      "record": "imu_accel_calibration_t",
+      "header": "imu_monitor.h",
+      "member": "square_ay",
+      "c_type": "uint64_t",
+      "bitfield_bits": 40,
+      "array_elements": null,
+      "contract": "sum of at most 65535 samples x 4096^2 mg^2; unsigned 40 bits"
+    },
+    {
+      "record": "imu_accel_calibration_t",
+      "header": "imu_monitor.h",
+      "member": "square_az",
+      "c_type": "uint64_t",
+      "bitfield_bits": 40,
+      "array_elements": null,
+      "contract": "sum of at most 65535 samples x 4096^2 mg^2; unsigned 40 bits"
+    },
+    {
+      "record": "imu_accel_calibration_t",
+      "header": "imu_monitor.h",
+      "member": "sample_count",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "0..65535, saturating sample/error counter"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "accel_bias_x_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "-4096..4096 mg; includes negated raw endpoint"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "accel_bias_y_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "-4096..4096 mg; includes negated raw endpoint"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "accel_bias_z_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "-5096..3096 mg after removal of 1000 mg gravity"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "mag_offset_x_mgauss",
+      "c_type": "signed int",
+      "bitfield_bits": 17,
+      "array_elements": null,
+      "contract": "signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "mag_offset_y_mgauss",
+      "c_type": "signed int",
+      "bitfield_bits": 17,
+      "array_elements": null,
+      "contract": "signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "mag_offset_z_mgauss",
+      "c_type": "signed int",
+      "bitfield_bits": 17,
+      "array_elements": null,
+      "contract": "signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "roll_cd",
+      "c_type": "signed int",
+      "bitfield_bits": 16,
+      "array_elements": null,
+      "contract": "-18000..18000 centidegrees, 0.01 degree precision"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "pitch_cd",
+      "c_type": "signed int",
+      "bitfield_bits": 15,
+      "array_elements": null,
+      "contract": "-9000..9000 centidegrees, 0.01 degree precision"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "heading_cd",
+      "c_type": "unsigned int",
+      "bitfield_bits": 16,
+      "array_elements": null,
+      "contract": "0..35999 centidegrees, 0.01 degree precision"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "turn_ddps",
+      "c_type": "signed int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "-7200..7200 tenths degree/s"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "acceleration_mg",
+      "c_type": "unsigned int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "0..14188 mg, corrected vector magnitude"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "forward_acceleration_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "-8191..8191 mg"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "vertical_acceleration_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 15,
+      "array_elements": null,
+      "contract": "-1000..13188 mg, direct signed numeric representation"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "hump_state",
+      "c_type": "imu_hump_state_t",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "three hump states, 0..2"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "motion_event",
+      "c_type": "imu_motion_event_t",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "eight motion events, 0..7 including incomplete hump"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "collision_detected",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "hump_completed",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "initialized",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "hump_sequence_active",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "hump_descent_seen",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "vertical_velocity_um_s",
+      "c_type": "signed int",
+      "bitfield_bits": 30,
+      "array_elements": null,
+      "contract": "-500000000..500000000 um/s, bounded arithmetic state"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "current_hump_height_um",
+      "c_type": "signed int",
+      "bitfield_bits": 21,
+      "array_elements": null,
+      "contract": "-1000000..1000000 um, bounded integration/geometric estimate"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "peak_hump_height_um",
+      "c_type": "unsigned int",
+      "bitfield_bits": 20,
+      "array_elements": null,
+      "contract": "0..1000000 um"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "last_completed_hump_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 mm, experimental height"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "maximum_hump_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 mm, experimental height"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "completed_hump_count",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "previous_timestamp_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "collision_hold_until_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "previous_vertical_acceleration_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 15,
+      "array_elements": null,
+      "contract": "-1000..13188 mg, direct signed numeric representation"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "hump_elapsed_us",
+      "c_type": "unsigned int",
+      "bitfield_bits": 22,
+      "array_elements": null,
+      "contract": "0..4095000 us (4095 ms duration limit)"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "hump_level_wait_us",
+      "c_type": "unsigned int",
+      "bitfield_bits": 22,
+      "array_elements": null,
+      "contract": "0..4095000 us (4095 ms duration limit)"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "timestamp_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "sequence",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "completed_humps",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "impact_count",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "read_errors",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "deadline_misses",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "max_execution_us",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "max_release_lateness_us",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "pitch_cd",
+      "c_type": "signed int",
+      "bitfield_bits": 15,
+      "array_elements": null,
+      "contract": "-9000..9000 centidegrees, 0.01 degree precision"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "roll_cd",
+      "c_type": "signed int",
+      "bitfield_bits": 16,
+      "array_elements": null,
+      "contract": "-18000..18000 centidegrees, 0.01 degree precision"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "heading_cd",
+      "c_type": "unsigned int",
+      "bitfield_bits": 16,
+      "array_elements": null,
+      "contract": "0..35999 centidegrees, 0.01 degree precision"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "turn_ddps",
+      "c_type": "signed int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "-7200..7200 tenths degree/s"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "acceleration_mg",
+      "c_type": "unsigned int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "0..14188 mg, corrected vector magnitude"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "current_height_mm",
+      "c_type": "signed int",
+      "bitfield_bits": 11,
+      "array_elements": null,
+      "contract": "-1000..1000 mm, experimental height"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "last_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 mm, experimental height"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "maximum_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 mm, experimental height"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "state",
+      "c_type": "unsigned int",
+      "bitfield_bits": 7,
+      "array_elements": null,
+      "contract": "hump:2 + event:3 + impact:1 + completion:1; no stored spare bit"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "height_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "height_source",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "0 acceleration fallback; 1 pitch + encoder path length"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "flags",
+      "c_type": "uint8_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "eight defined validity/calibration/stale/error/overrun/experimental flags"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "roll_cd",
+      "c_type": "signed int",
+      "bitfield_bits": 16,
+      "array_elements": null,
+      "contract": "-18000..18000 centidegrees, 0.01 degree precision"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "pitch_cd",
+      "c_type": "signed int",
+      "bitfield_bits": 15,
+      "array_elements": null,
+      "contract": "-9000..9000 centidegrees, 0.01 degree precision"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "heading_cd",
+      "c_type": "unsigned int",
+      "bitfield_bits": 16,
+      "array_elements": null,
+      "contract": "0..35999 centidegrees, 0.01 degree precision"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "turn_ddps",
+      "c_type": "signed int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "-7200..7200 tenths degree/s"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "acceleration_mg",
+      "c_type": "unsigned int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "0..14188 mg, corrected vector magnitude"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "current_height_mm",
+      "c_type": "signed int",
+      "bitfield_bits": 11,
+      "array_elements": null,
+      "contract": "-1000..1000 mm, experimental height"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "last_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 mm, experimental height"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "maximum_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 mm, experimental height"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "completed_hump_count",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "hump_state",
+      "c_type": "imu_hump_state_t",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "three hump states, 0..2"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "motion_event",
+      "c_type": "imu_motion_event_t",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "eight motion events, 0..7 including incomplete hump"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "collision_detected",
+      "c_type": "bool",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "hump_completed",
+      "c_type": "bool",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "timestamp_us",
+      "c_type": "uint64_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "64-bit hardware microsecond timestamp, no uptime wrap imposed"
+    },
+    {
+      "record": "lsm303dlhc_t",
+      "header": "lsm303dlhc_utk.h",
+      "member": "i2c_device_id",
+      "c_type": "ID",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "framework-owned kernel object identifier; preserve ABI"
+    },
+    {
+      "record": "lsm303dlhc_t",
+      "header": "lsm303dlhc_utk.h",
+      "member": "initialized",
+      "c_type": "bool",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "sensor",
+      "c_type": "lsm303dlhc_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "nested measured application record (do not add aggregate sizes twice)"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "monitor",
+      "c_type": "imu_monitor_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "nested measured application record (do not add aggregate sizes twice)"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "config",
+      "c_type": "imu_monitor_config_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "nested measured application record (do not add aggregate sizes twice)"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "report",
+      "c_type": "buddy4_report_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "nested measured application record (do not add aggregate sizes twice)"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "initialized",
+      "c_type": "bool",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "calibrated",
+      "c_type": "bool",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RuntimeProfile",
+      "header": "runtime_profile.h",
+      "member": "ssid",
+      "c_type": "char",
+      "bitfield_bits": null,
+      "array_elements": 33,
+      "contract": "At most 32 encoded bytes plus NUL; byte strings, not numeric state"
+    },
+    {
+      "record": "RuntimeProfile",
+      "header": "runtime_profile.h",
+      "member": "wifi_password",
+      "c_type": "char",
+      "bitfield_bits": null,
+      "array_elements": 64,
+      "contract": "At most 63 encoded bytes plus NUL; byte strings, not numeric state"
+    },
+    {
+      "record": "RuntimeProfile",
+      "header": "runtime_profile.h",
+      "member": "host",
+      "c_type": "char",
+      "bitfield_bits": null,
+      "array_elements": 128,
+      "contract": "At most 127 encoded bytes plus NUL; byte strings, not numeric state"
+    },
+    {
+      "record": "RuntimeProfile",
+      "header": "runtime_profile.h",
+      "member": "user",
+      "c_type": "char",
+      "bitfield_bits": null,
+      "array_elements": 64,
+      "contract": "At most 63 encoded bytes plus NUL; byte strings, not numeric state"
+    },
+    {
+      "record": "RuntimeProfile",
+      "header": "runtime_profile.h",
+      "member": "password",
+      "c_type": "char",
+      "bitfield_bits": null,
+      "array_elements": 64,
+      "contract": "At most 63 encoded bytes plus NUL; byte strings, not numeric state"
+    },
+    {
+      "record": "RuntimeProfile",
+      "header": "runtime_profile.h",
+      "member": "telemetry",
+      "c_type": "char",
+      "bitfield_bits": null,
+      "array_elements": 48,
+      "contract": "At most 47 encoded bytes plus NUL; byte strings, not numeric state"
+    },
+    {
+      "record": "RuntimeProfile",
+      "header": "runtime_profile.h",
+      "member": "heartbeat",
+      "c_type": "char",
+      "bitfield_bits": null,
+      "array_elements": 48,
+      "contract": "At most 47 encoded bytes plus NUL; byte strings, not numeric state"
+    },
+    {
+      "record": "RuntimeProfile",
+      "header": "runtime_profile.h",
+      "member": "command",
+      "c_type": "char",
+      "bitfield_bits": null,
+      "array_elements": 48,
+      "contract": "At most 47 encoded bytes plus NUL; byte strings, not numeric state"
+    },
+    {
+      "record": "RuntimeProfile",
+      "header": "runtime_profile.h",
+      "member": "port",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "1..65535 TCP port"
+    },
+    {
+      "record": "RuntimeProfile",
+      "header": "runtime_profile.h",
+      "member": "auth",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "0 open, 1 WPA2 personal"
+    },
+    {
+      "record": "Buddy1Link",
+      "header": "buddy1.h",
+      "member": "ip_addr",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "32-bit IPv4 numeric address; zero unavailable"
+    },
+    {
+      "record": "Buddy1Link",
+      "header": "buddy1.h",
+      "member": "wifi_connected",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1Link",
+      "header": "buddy1.h",
+      "member": "mqtt_connected",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1Link",
+      "header": "buddy1.h",
+      "member": "configured",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1Link",
+      "header": "buddy1.h",
+      "member": "wifi_phase",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "seven connection phases, 0..6"
+    },
+    {
+      "record": "RobotCommand",
+      "header": "robot_protocol.h",
+      "member": "kind",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "three diagnostic/configuration operations; opcode 3 rejected"
+    },
+    {
+      "record": "RobotCommand",
+      "header": "robot_protocol.h",
+      "member": "code",
+      "c_type": "unsigned int",
+      "bitfield_bits": 6,
+      "array_elements": null,
+      "contract": "39 Code39 symbols plus NONE, invalid codes rejected"
+    },
+    {
+      "record": "RobotCommand",
+      "header": "robot_protocol.h",
+      "member": "action",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "seven agreed actions, value 7 rejected"
+    },
+    {
+      "record": "RobotCommand",
+      "header": "robot_protocol.h",
+      "member": "period_offset",
+      "c_type": "unsigned int",
+      "bitfield_bits": 14,
+      "array_elements": null,
+      "contract": "0..9900 ms; telemetry period = 100 + offset"
+    },
+    {
+      "record": "OfflineTest",
+      "header": "offline_test.h",
+      "member": "since_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "OfflineTest",
+      "header": "offline_test.h",
+      "member": "phase",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "four offline test phases, 0..3"
+    },
+    {
+      "record": "MqttReceiver",
+      "header": "mqtt_receive.h",
+      "member": "data",
+      "c_type": "uint8_t",
+      "bitfield_bits": null,
+      "array_elements": 64,
+      "contract": "64 addressable elements; see source contract"
+    },
+    {
+      "record": "MqttReceiver",
+      "header": "mqtt_receive.h",
+      "member": "used",
+      "c_type": "unsigned int",
+      "bitfield_bits": 7,
+      "array_elements": null,
+      "contract": "0..64 received bytes; legacy parser excluded from full network owner"
+    },
+    {
+      "record": "BarcodeMapping",
+      "header": "robot_actions.h",
+      "member": "code",
+      "c_type": "unsigned short",
+      "bitfield_bits": 6,
+      "array_elements": null,
+      "contract": "39 Code39 symbols plus NONE, requiring six bits"
+    },
+    {
+      "record": "BarcodeMapping",
+      "header": "robot_actions.h",
+      "member": "action",
+      "c_type": "unsigned short",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "seven robot actions, 0..6"
+    },
+    {
+      "record": "ManualControlState",
+      "header": "manual_test.c",
+      "member": "deadline_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "ManualControlState",
+      "header": "manual_test.c",
+      "member": "last_sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "ManualControlState",
+      "header": "manual_test.c",
+      "member": "request_sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "ManualControlState",
+      "header": "manual_test.c",
+      "member": "received",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "ManualControlState",
+      "header": "manual_test.c",
+      "member": "armed",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "ManualControlState",
+      "header": "manual_test.c",
+      "member": "direction",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "BarcodeEdge",
+      "header": "barcode.c",
+      "member": "timestamp_us",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "BarcodeEdge",
+      "header": "barcode.c",
+      "member": "left_count",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range modulo-2^32 quadrature total; unspecified encoder resolution"
+    },
+    {
+      "record": "BarcodeEdge",
+      "header": "barcode.c",
+      "member": "right_count",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range modulo-2^32 quadrature total; unspecified encoder resolution"
+    },
+    {
+      "record": "BarcodeEdge",
+      "header": "barcode.c",
+      "member": "level",
+      "c_type": "unsigned char",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "AuditFaultState",
+      "header": "robot_shared.c",
+      "member": "mask",
+      "c_type": "unsigned int",
+      "bitfield_bits": 5,
+      "array_elements": null,
+      "contract": "five independent stall/encoder/IMU/no-echo/WiFi bits; unused bits rejected"
+    },
+    {
+      "record": "Buddy1BridgeFlags",
+      "header": "buddy1_kernel.c",
+      "member": "configured",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1BridgeFlags",
+      "header": "buddy1_kernel.c",
+      "member": "snapshot_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1ConsoleState",
+      "header": "buddy1_kernel.c",
+      "member": "used",
+      "c_type": "unsigned int",
+      "bitfield_bits": 11,
+      "array_elements": null,
+      "contract": "0..1151 collected USB bytes (1152-byte line capacity includes termination)"
+    },
+    {
+      "record": "Buddy1ConsoleState",
+      "header": "buddy1_kernel.c",
+      "member": "discard",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1NetworkState",
+      "header": "buddy1_network.c",
+      "member": "configured",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1NetworkState",
+      "header": "buddy1_network.c",
+      "member": "resolving",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1NetworkState",
+      "header": "buddy1_network.c",
+      "member": "connecting",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1NetworkState",
+      "header": "buddy1_network.c",
+      "member": "connected",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1NetworkState",
+      "header": "buddy1_network.c",
+      "member": "subscribed",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1NetworkState",
+      "header": "buddy1_network.c",
+      "member": "command_used",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "0..2 binary diagnostic command bytes"
+    },
+    {
+      "record": "Buddy1NetworkState",
+      "header": "buddy1_network.c",
+      "member": "command_expected",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "0..2 binary diagnostic command bytes"
+    },
+    {
+      "record": "BarcodeHistory",
+      "header": "barcode.c",
+      "member": "initialized",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "stage",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "navigation stages 0..7, including terminal stage"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "index",
+      "c_type": "unsigned int",
+      "bitfield_bits": 4,
+      "array_elements": null,
+      "contract": "0..13 ray iterator (13 terminal)"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "visited",
+      "c_type": "unsigned int",
+      "bitfield_bits": 13,
+      "array_elements": null,
+      "contract": "one visited bit for each of 13 rays"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "waiting",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "centering",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "count",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "0..3 median samples"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "attempts",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "0..5 acquisition attempts"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "failures",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "0..3 saturating no-echo failures"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "d0",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 invalid, 1..400 cm"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "d1",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 invalid, 1..400 cm"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "d2",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 invalid, 1..400 cm"
+    },
+    {
+      "record": "LineHistory",
+      "header": "robot_navigation.c",
+      "member": "same",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "0..2 stable samples"
+    },
+    {
+      "record": "LineHistory",
+      "header": "robot_navigation.c",
+      "member": "previous",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "two binary line sensor levels"
+    },
+    {
+      "record": "LineHistory",
+      "header": "robot_navigation.c",
+      "member": "stable",
+      "c_type": "unsigned int",
+      "bitfield_bits": 2,
+      "array_elements": null,
+      "contract": "two binary line sensor levels"
+    },
+    {
+      "record": "LineHistory",
+      "header": "robot_navigation.c",
+      "member": "initialized",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "LineHistory",
+      "header": "robot_navigation.c",
+      "member": "junction_ticks",
+      "c_type": "unsigned int",
+      "bitfield_bits": 4,
+      "array_elements": null,
+      "contract": "0..10 marker hold ticks"
+    },
+    {
+      "record": "LocalButtonState",
+      "header": "robot_navigation.c",
+      "member": "start_count",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "0..4 debounce samples, saturating at 4"
+    },
+    {
+      "record": "LocalButtonState",
+      "header": "robot_navigation.c",
+      "member": "stop_count",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "0..4 debounce samples, saturating at 4"
+    },
+    {
+      "record": "LocalButtonState",
+      "header": "robot_navigation.c",
+      "member": "start_held",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "LocalButtonState",
+      "header": "robot_navigation.c",
+      "member": "stop_held",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    }
+  ],
+  "full_wire_fields": [
+    {
+      "field": "version",
+      "bit_offset": 0,
+      "bits": 2
+    },
+    {
+      "field": "simulator",
+      "bit_offset": 2,
+      "bits": 1
+    },
+    {
+      "field": "session_id",
+      "bit_offset": 3,
+      "bits": 32
+    },
+    {
+      "field": "sequence",
+      "bit_offset": 35,
+      "bits": 16
+    },
+    {
+      "field": "uptime_ms",
+      "bit_offset": 51,
+      "bits": 32
+    },
+    {
+      "field": "telemetry_period_offset",
+      "bit_offset": 83,
+      "bits": 14
+    },
+    {
+      "field": "action",
+      "bit_offset": 97,
+      "bits": 3
+    },
+    {
+      "field": "running",
+      "bit_offset": 100,
+      "bits": 1
+    },
+    {
+      "field": "nav_state",
+      "bit_offset": 101,
+      "bits": 4
+    },
+    {
+      "field": "line_state",
+      "bit_offset": 105,
+      "bits": 3
+    },
+    {
+      "field": "safety_stop",
+      "bit_offset": 108,
+      "bits": 1
+    },
+    {
+      "field": "motor_stopped",
+      "bit_offset": 109,
+      "bits": 1
+    },
+    {
+      "field": "motion_busy",
+      "bit_offset": 110,
+      "bits": 1
+    },
+    {
+      "field": "motion_failed",
+      "bit_offset": 111,
+      "bits": 1
+    },
+    {
+      "field": "l",
+      "bit_offset": 112,
+      "bits": 1
+    },
+    {
+      "field": "r",
+      "bit_offset": 113,
+      "bits": 1
+    },
+    {
+      "field": "barcode",
+      "bit_offset": 114,
+      "bits": 6
+    },
+    {
+      "field": "calibrated",
+      "bit_offset": 120,
+      "bits": 1
+    },
+    {
+      "field": "valid",
+      "bit_offset": 121,
+      "bits": 1
+    },
+    {
+      "field": "left_speed",
+      "bit_offset": 122,
+      "bits": 11
+    },
+    {
+      "field": "right_speed",
+      "bit_offset": 133,
+      "bits": 11
+    },
+    {
+      "field": "left_target",
+      "bit_offset": 144,
+      "bits": 11
+    },
+    {
+      "field": "right_target",
+      "bit_offset": 155,
+      "bits": 11
+    },
+    {
+      "field": "distance",
+      "bit_offset": 166,
+      "bits": 9
+    },
+    {
+      "field": "range_valid",
+      "bit_offset": 175,
+      "bits": 1
+    },
+    {
+      "field": "range_age_ms",
+      "bit_offset": 176,
+      "bits": 16
+    },
+    {
+      "field": "faults",
+      "bit_offset": 192,
+      "bits": 5
+    },
+    {
+      "field": "left_count",
+      "bit_offset": 197,
+      "bits": 32
+    },
+    {
+      "field": "right_count",
+      "bit_offset": 229,
+      "bits": 32
+    },
+    {
+      "field": "left_invalid",
+      "bit_offset": 261,
+      "bits": 16
+    },
+    {
+      "field": "right_invalid",
+      "bit_offset": 277,
+      "bits": 16
+    },
+    {
+      "field": "left_distance_mm",
+      "bit_offset": 293,
+      "bits": 32
+    },
+    {
+      "field": "right_distance_mm",
+      "bit_offset": 325,
+      "bits": 32
+    },
+    {
+      "field": "imu_flags",
+      "bit_offset": 357,
+      "bits": 8
+    },
+    {
+      "field": "pitch_cd",
+      "bit_offset": 365,
+      "bits": 15
+    },
+    {
+      "field": "roll_cd",
+      "bit_offset": 380,
+      "bits": 16
+    },
+    {
+      "field": "heading_cd",
+      "bit_offset": 396,
+      "bits": 16
+    },
+    {
+      "field": "turn_ddps",
+      "bit_offset": 412,
+      "bits": 14
+    },
+    {
+      "field": "hump_state",
+      "bit_offset": 426,
+      "bits": 2
+    },
+    {
+      "field": "motion_event",
+      "bit_offset": 428,
+      "bits": 3
+    },
+    {
+      "field": "current_height_mm",
+      "bit_offset": 431,
+      "bits": 11
+    },
+    {
+      "field": "last_height_mm",
+      "bit_offset": 442,
+      "bits": 10
+    },
+    {
+      "field": "maximum_height_mm",
+      "bit_offset": 452,
+      "bits": 10
+    },
+    {
+      "field": "imu_age_ms",
+      "bit_offset": 462,
+      "bits": 16
+    },
+    {
+      "field": "profile_ready",
+      "bit_offset": 478,
+      "bits": 1
+    },
+    {
+      "field": "profile_valid",
+      "bit_offset": 479,
+      "bits": 1
+    },
+    {
+      "field": "width_valid",
+      "bit_offset": 480,
+      "bits": 1
+    },
+    {
+      "field": "scan_phase",
+      "bit_offset": 481,
+      "bits": 2
+    },
+    {
+      "field": "scan_angle_deg",
+      "bit_offset": 483,
+      "bits": 8
+    },
+    {
+      "field": "closest_distance_cm",
+      "bit_offset": 491,
+      "bits": 9
+    },
+    {
+      "field": "closest_angle_deg",
+      "bit_offset": 500,
+      "bits": 8
+    },
+    {
+      "field": "apparent_width_cm",
+      "bit_offset": 508,
+      "bits": 10
+    },
+    {
+      "field": "left_clearance_cm",
+      "bit_offset": 518,
+      "bits": 9
+    },
+    {
+      "field": "right_clearance_cm",
+      "bit_offset": 527,
+      "bits": 9
+    },
+    {
+      "field": "profile_sequence",
+      "bit_offset": 536,
+      "bits": 16
+    },
+    {
+      "field": "completed_humps",
+      "bit_offset": 552,
+      "bits": 32
+    },
+    {
+      "field": "impact_count",
+      "bit_offset": 584,
+      "bits": 32
+    },
+    {
+      "field": "scan_0",
+      "bit_offset": 616,
+      "bits": 9
+    },
+    {
+      "field": "scan_1",
+      "bit_offset": 625,
+      "bits": 9
+    },
+    {
+      "field": "scan_2",
+      "bit_offset": 634,
+      "bits": 9
+    },
+    {
+      "field": "scan_3",
+      "bit_offset": 643,
+      "bits": 9
+    },
+    {
+      "field": "scan_4",
+      "bit_offset": 652,
+      "bits": 9
+    },
+    {
+      "field": "scan_5",
+      "bit_offset": 661,
+      "bits": 9
+    },
+    {
+      "field": "scan_6",
+      "bit_offset": 670,
+      "bits": 9
+    },
+    {
+      "field": "scan_7",
+      "bit_offset": 679,
+      "bits": 9
+    },
+    {
+      "field": "scan_8",
+      "bit_offset": 688,
+      "bits": 9
+    },
+    {
+      "field": "scan_9",
+      "bit_offset": 697,
+      "bits": 9
+    },
+    {
+      "field": "scan_10",
+      "bit_offset": 706,
+      "bits": 9
+    },
+    {
+      "field": "scan_11",
+      "bit_offset": 715,
+      "bits": 9
+    },
+    {
+      "field": "scan_12",
+      "bit_offset": 724,
+      "bits": 9
+    },
+    {
+      "field": "ultrasonic_enabled",
+      "bit_offset": 733,
+      "bits": 1
+    },
+    {
+      "field": "profile_age_ms",
+      "bit_offset": 734,
+      "bits": 16
+    },
+    {
+      "field": "line_age_ms",
+      "bit_offset": 750,
+      "bits": 16
+    },
+    {
+      "field": "motion_age_ms",
+      "bit_offset": 766,
+      "bits": 16
+    },
+    {
+      "field": "barcode_dropped_edges",
+      "bit_offset": 782,
+      "bits": 32
+    },
+    {
+      "field": "height_valid",
+      "bit_offset": 814,
+      "bits": 1
+    },
+    {
+      "field": "height_source",
+      "bit_offset": 815,
+      "bits": 1
+    }
+  ],
+  "full_wire_bits": 816,
+  "full_wire_bytes": 102,
+  "heartbeat_bits": 84,
+  "heartbeat_bytes": 11,
+  "heartbeat_padding_bits": 4,
+  "commands": {
+    "status_bits": 2,
+    "status_bytes": 1,
+    "status_padding_bits": 6,
+    "rate_bits": 16,
+    "rate_bytes": 2,
+    "map_bits": 11,
+    "map_bytes": 2,
+    "map_padding_bits": 5
+  },
+  "same_field_message_comparison": {
+    "fixture": "tests/full_protocol_golden.hex",
+    "binary_bytes": 102,
+    "compact_json_bytes": 1335,
+    "binary_reduction_percent": 92.36,
+    "reference": "JSON object of identical ordered raw field/value pairs, separators=(',',':'); not a historical capture; MQTT topic/TCP/IP/link headers excluded"
+  },
+  "linked_firmware_snapshot": {
+    "verified_utc": "2026-10-27T15:55:15.315594+00:00",
+    "elf_sha256": "19f0e59ef0c76afdf5e6f2fd24a7ac01d909e06872dc52d2116f0c0de9ac3e24",
+    "static_main_ram_bytes": 65348,
+    "main_ram_bytes": 262144,
+    "remaining_main_ram_for_kernel_allocations_bytes": 196796,
+    "separate_core1_stack_sram_bytes": 8192,
+    "flash_image_bytes": 423948,
+    "reserved_config_bytes": 8192,
+    "limitation": "Static allocation/link evidence only; not hardware stack high-water or timing measurements",
+    "note": "Separate current-image measurement only; no equivalent whole-firmware scalar-reference build is claimed. Rerun after final link."
+  }
+}

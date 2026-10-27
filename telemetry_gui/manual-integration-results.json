@@ -1,0 +1,13 @@
+{
+  "executed_utc": "2026-10-27T15:59:11.717093+00:00",
+  "scope": "PC fixture + real isolated loopback Mosquitto + Qt; no physical robot or USB",
+  "manual_command_bits": 85,
+  "manual_command_bytes": 11,
+  "results": [
+    "Fresh PC fixture capability enables opt-in; no automatic motion commands",
+    "ARM traverses actual Mosquitto and awaits telemetry acknowledgement",
+    "All four held directions renew binary commands; every release sends HOLD",
+    "STOP/disarm reaches the broker and controls do not resume automatically",
+    "Stale telemetry ends the manual session and sends STOP"
+  ]
+}

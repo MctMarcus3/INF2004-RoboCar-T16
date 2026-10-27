@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+config.json
+*.log
+
+.runtime/
+mqtt-integration-*/
+development.json
+assessment.json
+*.secrets
+manual-integration-*/
+
+# Every actual PC profile stays private, regardless of its filename.
+*.json
+!config.example.json
+!integration-results.json
+!manual-integration-results.json

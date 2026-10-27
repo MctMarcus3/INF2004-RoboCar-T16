@@ -1,0 +1,12 @@
+{
+  "host": "127.0.0.1",
+  "port": 1883,
+  "username": "",
+  "telemetry_topic": "robot/telemetry",
+  "heartbeat_topic": "robot/heartbeat",
+  "command_topic": "robot/command",
+  "tls": false,
+  "ca_file": "",
+  "wifi_ssid": "",
+  "wifi_auth": 1
+}

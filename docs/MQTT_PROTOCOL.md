@@ -1,0 +1,114 @@
+# Runtime MQTT and binary interface
+
+This document describes the default assessment image. A separate, opt-in
+[MQTT manual-test profile](MQTT_MANUAL_TEST.md) adds the user's requested driving
+controls for bench work. The default image still rejects those commands.
+
+The full-system build uses C under micro T-Kernel SMP. `buddy1_network.c` runs
+inside the pinned CYW43 service on physical core 0. It is the sole owner of
+lwIP, DNS and MQTT calls. `task_telemetry.c` prepares application snapshots and
+handles USB configuration and decoded diagnostic commands. The TinyUSB task
+only queues bounded bytes; no USB callback parses profiles or touches motors.
+
+## Configuration and persistence
+
+No real network credentials are compiled into the full-system firmware.
+Provision over USB using the desktop GUI or `telemetry_gui/provision_robot.py`.
+The USB command is `ROBOCFG1` followed by 10 space-separated fields:
+
+`SSID_HEX WIFI_PASSWORD_HEX AUTH HOST_HEX PORT USER_HEX PASSWORD_HEX TELEMETRY_TOPIC_HEX HEARTBEAT_TOPIC_HEX COMMAND_TOPIC_HEX`
+
+Strings are UTF-8 bytes encoded as hex; `-` means empty. AUTH is 0 for open Wi-Fi
+or 1 for WPA2 Personal. PORT is decimal 1..65535. SSID is at most 32 bytes; Wi-Fi
+and MQTT passwords and MQTT username at most 63 bytes; hostname at most 127
+bytes; each distinct literal topic at most 47 bytes. Wildcard topics, embedded
+zero/control bytes, loopback broker addresses and malformed/oversized lines are
+rejected transactionally before replacing the active profile. An enterprise or
+browser-login Wi-Fi network and MQTT TLS are not implemented by this adapter.
+
+`ROBOCFG OK RAM` means validated settings are active in RAM, not that association
+or broker authentication succeeded. `ROBOSAVE` explicitly commits those settings
+to redundant CRC-protected flash slots while disarmed, returning
+`ROBOSAVE OK SAVED` only after read-back verification. Saved profiles are validated
+and loaded at boot. The GUI saves no passwords in its PC profile by default.
+
+The operator-only `ROBOSONAR 1` confirms the documented ultrasonic GPIO/voltage
+checks; `ROBOSONAR 0` revokes that confirmation and disarms motion. This physical
+confirmation is never persisted. MQTT cannot enable it or start/stop/drive the
+robot. Mission start/stop belong to local GP20/GP21 buttons.
+
+## MQTT behaviour
+
+The default desktop profile uses `robot/telemetry`, `robot/heartbeat` and
+`robot/command`; all three topics are configurable. Telemetry and online
+heartbeat use QoS 0, retain false. The binary offline last will uses QoS 1 and
+retain false. MQTT 3.1.1 over plain TCP supports optional username/password and
+DNS hostnames. Keepalive is 15 seconds; the application connection attempt is
+bounded to 5 seconds with 2-second retry backoff. Wi-Fi association/address
+recovery remains in the radio owner context.
+
+Telemetry defaults to 200 ms and can be configured from 100 to 10000 ms.
+Heartbeat defaults to 1000 ms. These are requested intervals, not verified
+end-to-end hardware timing measurements. Publication failure may drop a snapshot
+rather than block motion/sensing. A prepared snapshot older than 1000 ms is not
+republished with a misleading new sequence. Network failures never change the
+mission start/stop state or motion permissions.
+
+## Compact binary format
+
+`robot_protocol.py` and `app_program/robot_wire_fields.def` define the ordered
+LSB-first full-system fields. Version 2 full telemetry has **816 meaningful
+bits in 102 bytes**, with no unused padding. Raw PWM is deliberately
+excluded from the full-system stream; measured/target speeds and encoder-derived
+distance remain available. The archived 26-byte legacy telemetry decoder remains
+for old log inspection only. The full build does not publish legacy frames.
+
+Speed fields encode signed tenths of cm/s with an offset of 1000. Pitch and roll
+use centidegrees with offsets of 9000/18000; heading is unsigned centidegrees;
+turn rate uses tenths of a degree/second with an offset of 7200. Signed 32-bit
+wheel distances are two's complement millimetres. Current height is millimetres
+with an offset of 1000; last/maximum height are unsigned millimetres. Every
+bounded field is checked against its valid range before encoding/after decoding.
+
+Validity is explicit: encoder valid/calibrated, ultrasonic range_valid and age,
+IMU flags and age, profile_valid/width_valid, line/motion/profile ages and the
+separate height_valid/height_source fields. A zero numeric value alone must not
+be interpreted as a healthy measurement. All hump-height estimates remain
+experimental until tested against physical reference humps.
+
+A dedicated source bit labels simulator versus Pico packets. A 32-bit boot
+session and 16-bit publication sequence distinguish boots and packet loss. The
+session mixes hardware oscillator bits and time; it is a liveness nonce, not an
+authentication key. The 11-byte heartbeat carries 84 meaningful bits: version2,
+source1, online1, session32, sequence16 and uptime32. Its top four padding bits
+must be zero.
+
+## Diagnostic commands
+
+- REQUEST_STATUS: one byte `00` (two opcode bits plus six checked zero padding).
+- SET_TELEMETRY_RATE: two bytes, opcode 1 in bits 1:0 and milliseconds minus 100
+  in the following 14 bits; accepted range is 100..10000 ms.
+- MAP: two bytes, opcode 2, Code39 symbol index6, action3 and five zero padding
+  bits. Only the shared mapping table changes; it never directly actuates motion.
+
+Opcode 3, noncanonical lengths, invalid ranges and nonzero reserved bits are
+rejected. Binary zero bytes are retained using explicit payload lengths. The
+inter-task command buffer has a 128-byte budget and maximum message size 2.
+
+## Software evidence and limits
+
+The cross-language golden full-system sample is 102 bytes. An explicit
+compact-JSON reference containing the same ordered raw field/value records is
+1335 bytes, a 92.36% payload reduction. This is a
+like-for-like representation comparison, not a measured historical firmware
+traffic capture and not a comparison with the narrower old 26-byte frame.
+MQTT/TCP headers and topic strings are additional transport overhead.
+
+Host checks include a shared C/Python golden vector, every 16-bit diagnostic
+word, every allowed publication period, 1000 randomized full-frame round trips,
+bounded USB/profile parsing and overflow recovery, saved-profile boot load,
+coherent concurrent snapshots and a mocked lwIP adapter state machine. The mock
+checks callback ownership, binary last will, fragmentation, stale-snapshot
+suppression, broker switching, obsolete DNS results and timeout/backoff. These
+are software tests; real Pico Wi-Fi/authentication, USB provisioning, save/reboot,
+network-outage timing and motion isolation still require hardware verification.

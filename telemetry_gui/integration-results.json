@@ -1,0 +1,22 @@
+{
+  "executed_utc": "2026-10-27T15:59:31.332201+00:00",
+  "scope": "PC-only binary simulator; no physical Pico/sensor/USB validation",
+  "wire_version": 2,
+  "telemetry_bytes": 102,
+  "heartbeat_bytes": 11,
+  "results": [
+    "Windows-protected passwords restore in a new GUI instance without entering public JSON",
+    "password-protected broker rejects incorrect credentials",
+    "broker 1: binary all-buddy telemetry, heartbeat, diagnostic command and custom topics",
+    "broker 2: binary all-buddy telemetry, heartbeat, diagnostic command and custom topics",
+    "broker switching rejects callbacks from the previous connection",
+    "JSON, oversized telemetry and remote-driving command attempts are rejected",
+    "retained and duplicate packets do not establish robot liveness",
+    "invalid/stale encoder, line, IMU and ultrasonic readings show unavailable",
+    "native GUI rendered with synthetic-data label and obstacle scan plot",
+    "broker restart recovers; disconnected broker makes robot state unknown",
+    "robot heartbeat stops while the broker remains connected",
+    "reboot changes session and old-session packets stay rejected",
+    "callback queue and packet log remain bounded"
+  ]
+}

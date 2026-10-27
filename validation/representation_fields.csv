@@ -1,0 +1,334 @@
+record,header,member,c_type,bitfield_bits,array_elements,contract
+RobotState,robot_state.h,is_running,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,manual_override,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,wifi_connected,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,mqtt_connected,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,wifi_phase,WifiPhase,3,,"seven connection phases, 0..6"
+RobotState,robot_state.h,wifi_elapsed_sec,unsigned int,23,,0..4294967 seconds from full uint32 millisecond difference / 1000
+RobotState,robot_state.h,ip_addr,uint32_t,,,32-bit IPv4 numeric address; zero unavailable
+RobotState,robot_state.h,current_action,RobotAction,3,,"seven robot actions, 0..6"
+RobotState,robot_state.h,last_barcode,unsigned int,6,,"39 Code39 symbols plus NONE, requiring six bits"
+RobotState,robot_state.h,line_left,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,line_right,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,front_distance_cm,unsigned int,9,,"0 invalid/unavailable; 1..400 cm, 1 cm precision"
+RobotState,robot_state.h,obstacle_detected,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,encoder_calibrated,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,encoder_valid,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,offline_phase,unsigned int,2,,"four offline test phases, 0..3"
+RobotState,robot_state.h,offline_stop_reason,OfflineStopReason,3,,"seven retained stop reasons, 0..6"
+RobotState,robot_state.h,offline_delay_seconds,unsigned int,3,,"0..7 displayed seconds, saturating"
+RobotState,robot_state.h,offline_delay_resets,unsigned int,4,,"0..15 countdown restarts, saturating"
+RobotState,robot_state.h,offline_delay_reset_reason,OfflineStopReason,3,,"seven retained stop reasons, 0..6"
+RobotState,robot_state.h,left_speed_dcms,signed int,11,,-1000..1000 tenths cm/s (0.1 cm/s precision)
+RobotState,robot_state.h,right_speed_dcms,signed int,11,,-1000..1000 tenths cm/s (0.1 cm/s precision)
+RobotState,robot_state.h,left_target_dcms,signed int,11,,-1000..1000 tenths cm/s (0.1 cm/s precision)
+RobotState,robot_state.h,right_target_dcms,signed int,11,,-1000..1000 tenths cm/s (0.1 cm/s precision)
+RobotState,robot_state.h,left_pwm,signed int,8,,"-100..100 signed percent; internal actuator state, excluded from full MQTT frame"
+RobotState,robot_state.h,right_pwm,signed int,8,,"-100..100 signed percent; internal actuator state, excluded from full MQTT frame"
+RobotState,robot_state.h,left_encoder_count,uint32_t,,,full-range modulo-2^32 quadrature total; unspecified encoder resolution
+RobotState,robot_state.h,right_encoder_count,uint32_t,,,full-range modulo-2^32 quadrature total; unspecified encoder resolution
+RobotState,robot_state.h,left_encoder_invalid,uint16_t,,,"0..65535, saturating sample/error counter"
+RobotState,robot_state.h,right_encoder_invalid,uint16_t,,,"0..65535, saturating sample/error counter"
+RobotState,robot_state.h,base_speed_dcms,unsigned int,10,,0..1000 tenths cm/s (motion request requires nonzero)
+RobotState,robot_state.h,kp_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+RobotState,robot_state.h,ki_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+RobotState,robot_state.h,kd_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+RobotState,robot_state.h,left_kp_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+RobotState,robot_state.h,left_ki_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+RobotState,robot_state.h,left_kd_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+RobotState,robot_state.h,right_kp_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+RobotState,robot_state.h,right_ki_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+RobotState,robot_state.h,right_kd_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+RobotState,robot_state.h,nav_state,unsigned int,4,,"nine navigation states, 0..8"
+RobotState,robot_state.h,application_ready,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,line_state,unsigned int,3,,"six line states, 0..5"
+RobotState,robot_state.h,safety_stop,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,motor_stopped,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,ultrasonic_enabled,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,range_valid,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,profile_ready,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,profile_valid,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,width_valid,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,scan_phase,unsigned int,2,,"four scan phases, 0..3"
+RobotState,robot_state.h,scan_angle_deg,unsigned int,8,,"0..180 degrees, 1 degree precision"
+RobotState,robot_state.h,closest_distance_cm,unsigned int,9,,"0 invalid/unavailable; 1..400 cm, 1 cm precision"
+RobotState,robot_state.h,closest_angle_deg,unsigned int,8,,"0..180 degrees, 1 degree precision"
+RobotState,robot_state.h,apparent_width_cm,unsigned int,10,,0..800 cm acoustic span; width_valid remains false pending calibration
+RobotState,robot_state.h,left_clearance_cm,unsigned int,9,,"0 invalid/unavailable; 1..400 cm, 1 cm precision"
+RobotState,robot_state.h,right_clearance_cm,unsigned int,9,,"0 invalid/unavailable; 1..400 cm, 1 cm precision"
+RobotState,robot_state.h,motion_busy,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,motion_failed,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,profile_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+RobotState,robot_state.h,barcode_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+RobotState,robot_state.h,scan_request_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+RobotState,robot_state.h,motion_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+RobotState,robot_state.h,scan_distances,uint8_t,,15,"13 x 9-bit values (0 invalid, 1..400 cm); three zero padding bits"
+RobotState,robot_state.h,odometry_timestamp_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+RobotState,robot_state.h,left_distance_mm,int32_t,,,signed full-range int32 boot-relative odometry; saturates at endpoints
+RobotState,robot_state.h,right_distance_mm,int32_t,,,signed full-range int32 boot-relative odometry; saturates at endpoints
+RobotState,robot_state.h,range_timestamp_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+RobotState,robot_state.h,profile_timestamp_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+RobotState,robot_state.h,line_timestamp_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+RobotState,robot_state.h,motion_timestamp_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+RobotState,robot_state.h,navigation_timestamp_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+RobotState,robot_state.h,barcode_dropped_edges,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+RobotState,robot_state.h,motion_deadline_misses,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+RobotState,robot_state.h,motion_max_execution_us,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+MotionRequest,motion_plan.h,sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+MotionRequest,motion_plan.h,mode,unsigned int,2,,"four stop/speed/distance/turn modes, 0..3"
+MotionRequest,motion_plan.h,left_dcms,signed int,11,,-1000..1000 tenths cm/s (0.1 cm/s precision)
+MotionRequest,motion_plan.h,right_dcms,signed int,11,,-1000..1000 tenths cm/s (0.1 cm/s precision)
+MotionRequest,motion_plan.h,distance_mm,signed int,17,,"-60000..60000 mm, 1 mm precision"
+MotionRequest,motion_plan.h,angle_ddeg,signed int,13,,-3600..3600 tenths of degree
+MotionRequest,motion_plan.h,speed_dcms,unsigned int,10,,0..1000 tenths cm/s (motion request requires nonzero)
+MotionPlan,motion_plan.h,left_start_mm,int32_t,,,signed full-range int32 boot-relative odometry; saturates at endpoints
+MotionPlan,motion_plan.h,right_start_mm,int32_t,,,signed full-range int32 boot-relative odometry; saturates at endpoints
+MotionPlan,motion_plan.h,started_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+MotionPlan,motion_plan.h,blocked_since_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+MotionPlan,motion_plan.h,sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+MotionPlan,motion_plan.h,active,unsigned int,1,,boolean 0/1
+MotionPlan,motion_plan.h,failed,unsigned int,1,,boolean 0/1
+MotionPlan,motion_plan.h,paused,unsigned int,1,,boolean 0/1
+NavigationCore,navigation_logic.h,request,MotionRequest,,,nested measured application record (do not add aggregate sizes twice)
+NavigationCore,navigation_logic.h,since_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+NavigationCore,navigation_logic.h,barcode_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+NavigationCore,navigation_logic.h,profile_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+NavigationCore,navigation_logic.h,state,unsigned int,4,,"nine navigation states, 0..8"
+NavigationCore,navigation_logic.h,stage,unsigned int,3,,"navigation stages 0..7, including terminal stage"
+NavigationCore,navigation_logic.h,left_side,unsigned int,1,,boolean 0/1
+NavigationCore,navigation_logic.h,search_left,unsigned int,1,,boolean 0/1
+NavigationCore,navigation_logic.h,line_confirmations,unsigned int,3,,"0..4 consecutive reacquisition samples, saturating at 4"
+NavigationCore,navigation_logic.h,offset_mm,unsigned int,9,,225..450 mm validated navigation offset (body 50..500 mm / 2 + 200 mm)
+ObstacleProfile,obstacle_profile.h,closest_cm,unsigned int,9,,"0 invalid/unavailable; 1..400 cm, 1 cm precision"
+ObstacleProfile,obstacle_profile.h,closest_angle,unsigned int,8,,"0..180 degrees, 1 degree precision"
+ObstacleProfile,obstacle_profile.h,apparent_width_cm,unsigned int,10,,0..800 cm acoustic span; width_valid remains false pending calibration
+ObstacleProfile,obstacle_profile.h,left_clearance_cm,unsigned int,9,,"0 invalid/unavailable; 1..400 cm, 1 cm precision"
+ObstacleProfile,obstacle_profile.h,right_clearance_cm,unsigned int,9,,"0 invalid/unavailable; 1..400 cm, 1 cm precision"
+ObstacleProfile,obstacle_profile.h,valid,unsigned int,1,,boolean 0/1
+ObstacleProfile,obstacle_profile.h,width_valid,unsigned int,1,,boolean 0/1
+ObstacleProfile,obstacle_profile.h,boundary_open,unsigned int,1,,boolean 0/1
+BarcodeDecoder,barcode_decode.h,widths,uint8_t,,21,"9 x 18-bit unsigned widths, 0..200000 us or um; six zero padding bits"
+BarcodeDecoder,barcode_decode.h,index,unsigned int,4,,0..9 barcode elements
+BarcodeDecoder,barcode_decode.h,collecting,unsigned int,1,,boolean 0/1
+BarcodeDecoder,barcode_decode.h,framed,unsigned int,1,,boolean 0/1
+BarcodeDecoder,barcode_decode.h,has_data,unsigned int,1,,boolean 0/1
+BarcodeDecoder,barcode_decode.h,data,unsigned int,6,,"39 Code39 symbols plus NONE, requiring six bits"
+TerrainHeight,terrain_height.h,previous_distance_mm,int32_t,,,signed full-range int32 boot-relative odometry; saturates at endpoints
+TerrainHeight,terrain_height.h,previous_timestamp_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+TerrainHeight,terrain_height.h,previous_odometry_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+TerrainHeight,terrain_height.h,previous_pitch_cd,signed int,15,,"-9000..9000 centidegrees, 0.01 degree precision"
+TerrainHeight,terrain_height.h,height_um,signed int,21,,"-1000000..1000000 um, bounded integration/geometric estimate"
+TerrainHeight,terrain_height.h,peak_um,unsigned int,20,,0..1000000 um
+TerrainHeight,terrain_height.h,last_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+TerrainHeight,terrain_height.h,maximum_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+TerrainHeight,terrain_height.h,completed_count,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+TerrainHeight,terrain_height.h,started_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+TerrainHeight,terrain_height.h,initialized,unsigned int,1,,boolean 0/1
+TerrainHeight,terrain_height.h,ready,unsigned int,1,,boolean 0/1
+TerrainHeight,terrain_height.h,active,unsigned int,1,,boolean 0/1
+TerrainHeight,terrain_height.h,descended,unsigned int,1,,boolean 0/1
+TerrainHeight,terrain_height.h,valid,unsigned int,1,,boolean 0/1
+TerrainHeight,terrain_height.h,completed,unsigned int,1,,boolean 0/1
+TerrainHeight,terrain_height.h,incomplete,unsigned int,1,,boolean 0/1
+EncoderCounter,encoder.h,count,uint32_t,,,full-range modulo-2^32 quadrature total; unspecified encoder resolution
+EncoderCounter,encoder.h,invalid_transitions,uint16_t,,,"0..65535, saturating sample/error counter"
+EncoderCounter,encoder.h,previous_ab,unsigned int,2,,"four quadrature levels, 0..3"
+EncoderReading,encoder.h,left_count,uint32_t,,,full-range modulo-2^32 quadrature total; unspecified encoder resolution
+EncoderReading,encoder.h,right_count,uint32_t,,,full-range modulo-2^32 quadrature total; unspecified encoder resolution
+EncoderReading,encoder.h,left_invalid,uint16_t,,,"0..65535, saturating sample/error counter"
+EncoderReading,encoder.h,right_invalid,uint16_t,,,"0..65535, saturating sample/error counter"
+MotionFeedback,motion_feedback.h,previous,EncoderReading,,,nested measured application record (do not add aggregate sizes twice)
+MotionFeedback,motion_feedback.h,sample_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+MotionFeedback,motion_feedback.h,diagnostic_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+MotionFeedback,motion_feedback.h,left_stall_since_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+MotionFeedback,motion_feedback.h,right_stall_since_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+MotionFeedback,motion_feedback.h,stalled,unsigned int,1,,boolean 0/1
+MotionFeedback,motion_feedback.h,valid,unsigned int,1,,boolean 0/1
+MotionFeedback,motion_feedback.h,left_bad_samples,unsigned int,2,,"0..3 consecutive bad samples, saturating"
+MotionFeedback,motion_feedback.h,right_bad_samples,unsigned int,2,,"0..3 consecutive bad samples, saturating"
+MotionFeedback,motion_feedback.h,left_dcms,signed int,11,,-1000..1000 tenths cm/s (0.1 cm/s precision)
+MotionFeedback,motion_feedback.h,right_dcms,signed int,11,,-1000..1000 tenths cm/s (0.1 cm/s precision)
+MotionFeedback,motion_feedback.h,left_mm,int32_t,,,signed full-range int32 boot-relative odometry; saturates at endpoints
+MotionFeedback,motion_feedback.h,right_mm,int32_t,,,signed full-range int32 boot-relative odometry; saturates at endpoints
+MotionFeedback,motion_feedback.h,left_fraction,signed long long,33,,"signed remainder +/- (counts_per_metre - 1), at most +/-4294967294"
+MotionFeedback,motion_feedback.h,right_fraction,signed long long,33,,"signed remainder +/- (counts_per_metre - 1), at most +/-4294967294"
+PIDConfig,PID.h,kp,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+PIDConfig,PID.h,ki,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+PIDConfig,PID.h,kd,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
+PIDConfig,PID.h,output_min,signed int,18,,-100000..100000 milliunits
+PIDConfig,PID.h,output_max,signed int,18,,-100000..100000 milliunits
+PIDController,PID.h,previous_error,signed int,19,,-200000..200000 milliunits
+PIDController,PID.h,integral_term,signed int,28,,-100000000..100000000 microunits
+PIDController,PID.h,has_previous,unsigned int,1,,boolean 0/1
+imu_sample_t,imu_monitor.h,timestamp_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+imu_sample_t,imu_monitor.h,ax_mg,signed int,14,,-4096..4096 mg; includes negated raw endpoint
+imu_sample_t,imu_monitor.h,ay_mg,signed int,14,,-4096..4096 mg; includes negated raw endpoint
+imu_sample_t,imu_monitor.h,az_mg,signed int,14,,-4096..4096 mg; includes negated raw endpoint
+imu_sample_t,imu_monitor.h,mx_mgauss,signed int,17,,signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG
+imu_sample_t,imu_monitor.h,my_mgauss,signed int,17,,signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG
+imu_sample_t,imu_monitor.h,mz_mgauss,signed int,17,,signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG
+imu_sample_t,imu_monitor.h,valid,unsigned int,1,,boolean 0/1
+imu_monitor_config_t,imu_monitor.h,tilt_alpha_milli,unsigned int,10,,"0..1000 thousandths, resolution 0.001"
+imu_monitor_config_t,imu_monitor.h,heading_alpha_milli,unsigned int,10,,"0..1000 thousandths, resolution 0.001"
+imu_monitor_config_t,imu_monitor.h,climb_pitch_cd,unsigned int,14,,0..9000 centidegrees
+imu_monitor_config_t,imu_monitor.h,descend_pitch_cd,unsigned int,14,,0..9000 centidegrees
+imu_monitor_config_t,imu_monitor.h,level_pitch_cd,unsigned int,14,,0..9000 centidegrees
+imu_monitor_config_t,imu_monitor.h,turn_threshold_ddps,unsigned int,13,,0..7200 tenths degree/s
+imu_monitor_config_t,imu_monitor.h,impact_threshold_mg,unsigned int,14,,0..14188 mg
+imu_monitor_config_t,imu_monitor.h,acceleration_threshold_mg,unsigned int,13,,0..8191 mg
+imu_monitor_config_t,imu_monitor.h,stationary_threshold_mg,unsigned int,14,,0..14188 mg
+imu_monitor_config_t,imu_monitor.h,collision_hold_ms,uint16_t,,,"0..65535 ms, full configurable uint16 range"
+imu_monitor_config_t,imu_monitor.h,hump_level_abort_ms,unsigned int,12,,0..4095 ms
+imu_monitor_config_t,imu_monitor.h,maximum_hump_duration_ms,unsigned int,12,,0..4095 ms
+imu_monitor_config_t,imu_monitor.h,maximum_hump_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+imu_monitor_config_t,imu_monitor.h,acceleration_level_pitch_cd,unsigned int,14,,0..9000 centidegrees
+imu_monitor_config_t,imu_monitor.h,acceleration_level_roll_cd,unsigned int,15,,0..18000 centidegrees
+imu_monitor_config_t,imu_monitor.h,maximum_dt_us,uint16_t,,,"100..50000 us, direct uint16 numeric representation"
+imu_accel_calibration_t,imu_monitor.h,sum_ax,signed int,29,,sum of at most 65535 samples x +/-4096 mg; signed 29 bits
+imu_accel_calibration_t,imu_monitor.h,sum_ay,signed int,29,,sum of at most 65535 samples x +/-4096 mg; signed 29 bits
+imu_accel_calibration_t,imu_monitor.h,sum_az,signed int,29,,sum of at most 65535 samples x +/-4096 mg; signed 29 bits
+imu_accel_calibration_t,imu_monitor.h,square_ax,uint64_t,40,,sum of at most 65535 samples x 4096^2 mg^2; unsigned 40 bits
+imu_accel_calibration_t,imu_monitor.h,square_ay,uint64_t,40,,sum of at most 65535 samples x 4096^2 mg^2; unsigned 40 bits
+imu_accel_calibration_t,imu_monitor.h,square_az,uint64_t,40,,sum of at most 65535 samples x 4096^2 mg^2; unsigned 40 bits
+imu_accel_calibration_t,imu_monitor.h,sample_count,uint16_t,,,"0..65535, saturating sample/error counter"
+imu_monitor_t,imu_monitor.h,accel_bias_x_mg,signed int,14,,-4096..4096 mg; includes negated raw endpoint
+imu_monitor_t,imu_monitor.h,accel_bias_y_mg,signed int,14,,-4096..4096 mg; includes negated raw endpoint
+imu_monitor_t,imu_monitor.h,accel_bias_z_mg,signed int,14,,-5096..3096 mg after removal of 1000 mg gravity
+imu_monitor_t,imu_monitor.h,mag_offset_x_mgauss,signed int,17,,signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG
+imu_monitor_t,imu_monitor.h,mag_offset_y_mgauss,signed int,17,,signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG
+imu_monitor_t,imu_monitor.h,mag_offset_z_mgauss,signed int,17,,signed 17-bit common magnetic-axis contract; offset setter clamps -65536..65535 mG
+imu_monitor_t,imu_monitor.h,roll_cd,signed int,16,,"-18000..18000 centidegrees, 0.01 degree precision"
+imu_monitor_t,imu_monitor.h,pitch_cd,signed int,15,,"-9000..9000 centidegrees, 0.01 degree precision"
+imu_monitor_t,imu_monitor.h,heading_cd,unsigned int,16,,"0..35999 centidegrees, 0.01 degree precision"
+imu_monitor_t,imu_monitor.h,turn_ddps,signed int,14,,-7200..7200 tenths degree/s
+imu_monitor_t,imu_monitor.h,acceleration_mg,unsigned int,14,,"0..14188 mg, corrected vector magnitude"
+imu_monitor_t,imu_monitor.h,forward_acceleration_mg,signed int,14,,-8191..8191 mg
+imu_monitor_t,imu_monitor.h,vertical_acceleration_mg,signed int,15,,"-1000..13188 mg, direct signed numeric representation"
+imu_monitor_t,imu_monitor.h,hump_state,imu_hump_state_t,2,,"three hump states, 0..2"
+imu_monitor_t,imu_monitor.h,motion_event,imu_motion_event_t,3,,"eight motion events, 0..7 including incomplete hump"
+imu_monitor_t,imu_monitor.h,collision_detected,unsigned int,1,,boolean 0/1
+imu_monitor_t,imu_monitor.h,hump_completed,unsigned int,1,,boolean 0/1
+imu_monitor_t,imu_monitor.h,initialized,unsigned int,1,,boolean 0/1
+imu_monitor_t,imu_monitor.h,hump_sequence_active,unsigned int,1,,boolean 0/1
+imu_monitor_t,imu_monitor.h,hump_descent_seen,unsigned int,1,,boolean 0/1
+imu_monitor_t,imu_monitor.h,vertical_velocity_um_s,signed int,30,,"-500000000..500000000 um/s, bounded arithmetic state"
+imu_monitor_t,imu_monitor.h,current_hump_height_um,signed int,21,,"-1000000..1000000 um, bounded integration/geometric estimate"
+imu_monitor_t,imu_monitor.h,peak_hump_height_um,unsigned int,20,,0..1000000 um
+imu_monitor_t,imu_monitor.h,last_completed_hump_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+imu_monitor_t,imu_monitor.h,maximum_hump_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+imu_monitor_t,imu_monitor.h,completed_hump_count,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+imu_monitor_t,imu_monitor.h,previous_timestamp_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+imu_monitor_t,imu_monitor.h,collision_hold_until_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+imu_monitor_t,imu_monitor.h,previous_vertical_acceleration_mg,signed int,15,,"-1000..13188 mg, direct signed numeric representation"
+imu_monitor_t,imu_monitor.h,hump_elapsed_us,unsigned int,22,,0..4095000 us (4095 ms duration limit)
+imu_monitor_t,imu_monitor.h,hump_level_wait_us,unsigned int,22,,0..4095000 us (4095 ms duration limit)
+buddy4_snapshot_t,buddy4_data.h,timestamp_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+buddy4_snapshot_t,buddy4_data.h,sequence,uint32_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+buddy4_snapshot_t,buddy4_data.h,completed_humps,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+buddy4_snapshot_t,buddy4_data.h,impact_count,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+buddy4_snapshot_t,buddy4_data.h,read_errors,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+buddy4_snapshot_t,buddy4_data.h,deadline_misses,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+buddy4_snapshot_t,buddy4_data.h,max_execution_us,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+buddy4_snapshot_t,buddy4_data.h,max_release_lateness_us,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+buddy4_snapshot_t,buddy4_data.h,pitch_cd,signed int,15,,"-9000..9000 centidegrees, 0.01 degree precision"
+buddy4_snapshot_t,buddy4_data.h,roll_cd,signed int,16,,"-18000..18000 centidegrees, 0.01 degree precision"
+buddy4_snapshot_t,buddy4_data.h,heading_cd,unsigned int,16,,"0..35999 centidegrees, 0.01 degree precision"
+buddy4_snapshot_t,buddy4_data.h,turn_ddps,signed int,14,,-7200..7200 tenths degree/s
+buddy4_snapshot_t,buddy4_data.h,acceleration_mg,unsigned int,14,,"0..14188 mg, corrected vector magnitude"
+buddy4_snapshot_t,buddy4_data.h,current_height_mm,signed int,11,,"-1000..1000 mm, experimental height"
+buddy4_snapshot_t,buddy4_data.h,last_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+buddy4_snapshot_t,buddy4_data.h,maximum_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+buddy4_snapshot_t,buddy4_data.h,state,unsigned int,7,,hump:2 + event:3 + impact:1 + completion:1; no stored spare bit
+buddy4_snapshot_t,buddy4_data.h,height_valid,unsigned int,1,,boolean 0/1
+buddy4_snapshot_t,buddy4_data.h,height_source,unsigned int,1,,0 acceleration fallback; 1 pitch + encoder path length
+buddy4_snapshot_t,buddy4_data.h,flags,uint8_t,,,eight defined validity/calibration/stale/error/overrun/experimental flags
+buddy4_report_t,buddy4_utk.h,roll_cd,signed int,16,,"-18000..18000 centidegrees, 0.01 degree precision"
+buddy4_report_t,buddy4_utk.h,pitch_cd,signed int,15,,"-9000..9000 centidegrees, 0.01 degree precision"
+buddy4_report_t,buddy4_utk.h,heading_cd,unsigned int,16,,"0..35999 centidegrees, 0.01 degree precision"
+buddy4_report_t,buddy4_utk.h,turn_ddps,signed int,14,,-7200..7200 tenths degree/s
+buddy4_report_t,buddy4_utk.h,acceleration_mg,unsigned int,14,,"0..14188 mg, corrected vector magnitude"
+buddy4_report_t,buddy4_utk.h,current_height_mm,signed int,11,,"-1000..1000 mm, experimental height"
+buddy4_report_t,buddy4_utk.h,last_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+buddy4_report_t,buddy4_utk.h,maximum_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+buddy4_report_t,buddy4_utk.h,completed_hump_count,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+buddy4_report_t,buddy4_utk.h,hump_state,imu_hump_state_t,2,,"three hump states, 0..2"
+buddy4_report_t,buddy4_utk.h,motion_event,imu_motion_event_t,3,,"eight motion events, 0..7 including incomplete hump"
+buddy4_report_t,buddy4_utk.h,collision_detected,bool,1,,boolean 0/1
+buddy4_report_t,buddy4_utk.h,hump_completed,bool,1,,boolean 0/1
+buddy4_report_t,buddy4_utk.h,timestamp_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
+lsm303dlhc_t,lsm303dlhc_utk.h,i2c_device_id,ID,,,framework-owned kernel object identifier; preserve ABI
+lsm303dlhc_t,lsm303dlhc_utk.h,initialized,bool,1,,boolean 0/1
+buddy4_t,buddy4_utk.h,sensor,lsm303dlhc_t,,,nested measured application record (do not add aggregate sizes twice)
+buddy4_t,buddy4_utk.h,monitor,imu_monitor_t,,,nested measured application record (do not add aggregate sizes twice)
+buddy4_t,buddy4_utk.h,config,imu_monitor_config_t,,,nested measured application record (do not add aggregate sizes twice)
+buddy4_t,buddy4_utk.h,report,buddy4_report_t,,,nested measured application record (do not add aggregate sizes twice)
+buddy4_t,buddy4_utk.h,initialized,bool,1,,boolean 0/1
+buddy4_t,buddy4_utk.h,calibrated,bool,1,,boolean 0/1
+RuntimeProfile,runtime_profile.h,ssid,char,,33,"At most 32 encoded bytes plus NUL; byte strings, not numeric state"
+RuntimeProfile,runtime_profile.h,wifi_password,char,,64,"At most 63 encoded bytes plus NUL; byte strings, not numeric state"
+RuntimeProfile,runtime_profile.h,host,char,,128,"At most 127 encoded bytes plus NUL; byte strings, not numeric state"
+RuntimeProfile,runtime_profile.h,user,char,,64,"At most 63 encoded bytes plus NUL; byte strings, not numeric state"
+RuntimeProfile,runtime_profile.h,password,char,,64,"At most 63 encoded bytes plus NUL; byte strings, not numeric state"
+RuntimeProfile,runtime_profile.h,telemetry,char,,48,"At most 47 encoded bytes plus NUL; byte strings, not numeric state"
+RuntimeProfile,runtime_profile.h,heartbeat,char,,48,"At most 47 encoded bytes plus NUL; byte strings, not numeric state"
+RuntimeProfile,runtime_profile.h,command,char,,48,"At most 47 encoded bytes plus NUL; byte strings, not numeric state"
+RuntimeProfile,runtime_profile.h,port,uint16_t,,,1..65535 TCP port
+RuntimeProfile,runtime_profile.h,auth,unsigned int,1,,"0 open, 1 WPA2 personal"
+Buddy1Link,buddy1.h,ip_addr,uint32_t,,,32-bit IPv4 numeric address; zero unavailable
+Buddy1Link,buddy1.h,wifi_connected,unsigned int,1,,boolean 0/1
+Buddy1Link,buddy1.h,mqtt_connected,unsigned int,1,,boolean 0/1
+Buddy1Link,buddy1.h,configured,unsigned int,1,,boolean 0/1
+Buddy1Link,buddy1.h,wifi_phase,unsigned int,3,,"seven connection phases, 0..6"
+RobotCommand,robot_protocol.h,kind,unsigned int,2,,three diagnostic/configuration operations; opcode 3 rejected
+RobotCommand,robot_protocol.h,code,unsigned int,6,,"39 Code39 symbols plus NONE, invalid codes rejected"
+RobotCommand,robot_protocol.h,action,unsigned int,3,,"seven agreed actions, value 7 rejected"
+RobotCommand,robot_protocol.h,period_offset,unsigned int,14,,0..9900 ms; telemetry period = 100 + offset
+OfflineTest,offline_test.h,since_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+OfflineTest,offline_test.h,phase,unsigned int,2,,"four offline test phases, 0..3"
+MqttReceiver,mqtt_receive.h,data,uint8_t,,64,64 addressable elements; see source contract
+MqttReceiver,mqtt_receive.h,used,unsigned int,7,,0..64 received bytes; legacy parser excluded from full network owner
+BarcodeMapping,robot_actions.h,code,unsigned short,6,,"39 Code39 symbols plus NONE, requiring six bits"
+BarcodeMapping,robot_actions.h,action,unsigned short,3,,"seven robot actions, 0..6"
+ManualControlState,manual_test.c,deadline_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+ManualControlState,manual_test.c,last_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+ManualControlState,manual_test.c,request_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+ManualControlState,manual_test.c,received,unsigned int,1,,boolean 0/1
+ManualControlState,manual_test.c,armed,unsigned int,1,,boolean 0/1
+ManualControlState,manual_test.c,direction,unsigned int,3,,See defining header/source for full-range numeric/framework contract
+BarcodeEdge,barcode.c,timestamp_us,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+BarcodeEdge,barcode.c,left_count,uint32_t,,,full-range modulo-2^32 quadrature total; unspecified encoder resolution
+BarcodeEdge,barcode.c,right_count,uint32_t,,,full-range modulo-2^32 quadrature total; unspecified encoder resolution
+BarcodeEdge,barcode.c,level,unsigned char,1,,boolean 0/1
+AuditFaultState,robot_shared.c,mask,unsigned int,5,,five independent stall/encoder/IMU/no-echo/WiFi bits; unused bits rejected
+Buddy1BridgeFlags,buddy1_kernel.c,configured,unsigned int,1,,boolean 0/1
+Buddy1BridgeFlags,buddy1_kernel.c,snapshot_valid,unsigned int,1,,boolean 0/1
+Buddy1ConsoleState,buddy1_kernel.c,used,unsigned int,11,,0..1151 collected USB bytes (1152-byte line capacity includes termination)
+Buddy1ConsoleState,buddy1_kernel.c,discard,unsigned int,1,,boolean 0/1
+Buddy1NetworkState,buddy1_network.c,configured,unsigned int,1,,boolean 0/1
+Buddy1NetworkState,buddy1_network.c,resolving,unsigned int,1,,boolean 0/1
+Buddy1NetworkState,buddy1_network.c,connecting,unsigned int,1,,boolean 0/1
+Buddy1NetworkState,buddy1_network.c,connected,unsigned int,1,,boolean 0/1
+Buddy1NetworkState,buddy1_network.c,subscribed,unsigned int,1,,boolean 0/1
+Buddy1NetworkState,buddy1_network.c,command_used,unsigned int,2,,0..2 binary diagnostic command bytes
+Buddy1NetworkState,buddy1_network.c,command_expected,unsigned int,2,,0..2 binary diagnostic command bytes
+BarcodeHistory,barcode.c,initialized,unsigned int,1,,boolean 0/1
+PerceptionScanState,task_perception.c,stage,unsigned int,2,,"navigation stages 0..7, including terminal stage"
+PerceptionScanState,task_perception.c,index,unsigned int,4,,0..13 ray iterator (13 terminal)
+PerceptionScanState,task_perception.c,visited,unsigned int,13,,one visited bit for each of 13 rays
+PerceptionScanState,task_perception.c,waiting,unsigned int,1,,boolean 0/1
+PerceptionScanState,task_perception.c,centering,unsigned int,1,,boolean 0/1
+PerceptionScanState,task_perception.c,count,unsigned int,2,,0..3 median samples
+PerceptionScanState,task_perception.c,attempts,unsigned int,3,,0..5 acquisition attempts
+PerceptionScanState,task_perception.c,failures,unsigned int,2,,0..3 saturating no-echo failures
+PerceptionScanState,task_perception.c,d0,unsigned int,9,,"0 invalid, 1..400 cm"
+PerceptionScanState,task_perception.c,d1,unsigned int,9,,"0 invalid, 1..400 cm"
+PerceptionScanState,task_perception.c,d2,unsigned int,9,,"0 invalid, 1..400 cm"
+LineHistory,robot_navigation.c,same,unsigned int,2,,0..2 stable samples
+LineHistory,robot_navigation.c,previous,unsigned int,2,,two binary line sensor levels
+LineHistory,robot_navigation.c,stable,unsigned int,2,,two binary line sensor levels
+LineHistory,robot_navigation.c,initialized,unsigned int,1,,boolean 0/1
+LineHistory,robot_navigation.c,junction_ticks,unsigned int,4,,0..10 marker hold ticks
+LocalButtonState,robot_navigation.c,start_count,unsigned int,3,,"0..4 debounce samples, saturating at 4"
+LocalButtonState,robot_navigation.c,stop_count,unsigned int,3,,"0..4 debounce samples, saturating at 4"
+LocalButtonState,robot_navigation.c,start_held,unsigned int,1,,boolean 0/1
+LocalButtonState,robot_navigation.c,stop_held,unsigned int,1,,boolean 0/1

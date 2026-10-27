@@ -6,62 +6,103 @@
 #include <stdint.h>
 #include "robot_values.h"
 
-typedef enum {
-  WIFI_PHASE_SCANNING = 0, /* Searching for SSID / beacon */
-  WIFI_PHASE_JOINING,      /* Associating & WPA 4-way handshake */
-  WIFI_PHASE_WAIT_DHCP,    /* Associated with AP! Waiting for router DHCP IP */
-  WIFI_PHASE_CONNECTED,    /* IP received and link fully up */
-  WIFI_PHASE_NO_SSID,      /* SSID not found (wrong channel or out of range) */
-  WIFI_PHASE_BAD_AUTH,     /* Password rejected */
-  WIFI_PHASE_FAILED        /* Association timeout / hardware failure */
+typedef enum
+{
+    WIFI_PHASE_SCANNING = 0, /* Searching for SSID / beacon */
+    WIFI_PHASE_JOINING,      /* Associating & WPA 4-way handshake */
+    WIFI_PHASE_WAIT_DHCP,    /* Associated with AP! Waiting for router DHCP IP */
+    WIFI_PHASE_CONNECTED,    /* IP received and link fully up */
+    WIFI_PHASE_NO_SSID,      /* SSID not found (wrong channel or out of range) */
+    WIFI_PHASE_BAD_AUTH,     /* Password rejected */
+    WIFI_PHASE_FAILED        /* Association timeout / hardware failure */
 } WifiPhase;
 
-typedef enum {
-  OFFLINE_STOP_NONE, OFFLINE_STOP_TIME, OFFLINE_STOP_ENCODER,
-  OFFLINE_STOP_STALL, OFFLINE_STOP_OBSTACLE, OFFLINE_STOP_IMU, OFFLINE_STOP_ACTION
+typedef enum
+{
+    OFFLINE_STOP_NONE,
+    OFFLINE_STOP_TIME,
+    OFFLINE_STOP_ENCODER,
+    OFFLINE_STOP_STALL,
+    OFFLINE_STOP_OBSTACLE,
+    OFFLINE_STOP_IMU,
+    OFFLINE_STOP_ACTION
 } OfflineStopReason;
 
-typedef struct {
-  /* System & Link */
-  unsigned int is_running : 1;
-  unsigned int manual_override : 1;
-  unsigned int wifi_connected : 1;
-  unsigned int mqtt_connected : 1;
-  WifiPhase wifi_phase : 3;
-  unsigned int wifi_elapsed_sec : 23; /* 32-bit ms timer / 1000 */
-  uint32_t ip_addr; /* IPv4 in network numeric order, zero means unavailable */
+typedef struct
+{
+    /* System & Link */
+    unsigned int is_running : 1;
+    unsigned int manual_override : 1;
+    unsigned int wifi_connected : 1;
+    unsigned int mqtt_connected : 1;
+    WifiPhase wifi_phase : 3;
+    unsigned int wifi_elapsed_sec : 23; /* 32-bit ms timer / 1000 */
+    uint32_t ip_addr;                   /* IPv4 in network numeric order, zero means unavailable */
 
-  /* Navigation & Line */
-  RobotAction current_action : 3;
-  unsigned int last_barcode : 6;
-  unsigned int line_left : 1;
-  unsigned int line_right : 1;
+    /* Navigation & Line */
+    RobotAction current_action : 3;
+    unsigned int last_barcode : 6;
+    unsigned int line_left : 1;
+    unsigned int line_right : 1;
 
-  /* Sensors & Perception */
-  unsigned int front_distance_cm : 9; /* 0 invalid, 1..400 cm */
-  unsigned int obstacle_detected : 1;
-  unsigned int encoder_calibrated : 1;
-  unsigned int encoder_valid : 1;
-  unsigned int offline_phase : 2; /* wait, delay, run, done */
-  OfflineStopReason offline_stop_reason : 3;
-  unsigned int offline_delay_seconds : 3; /* 0..7, saturating display */
-  unsigned int offline_delay_resets : 4; /* 0..15, saturating */
-  OfflineStopReason offline_delay_reset_reason : 3;
-  signed int left_speed_dcms : 11; /* +/-1000, 0.1 cm/s */
-  signed int right_speed_dcms : 11;
-  signed int left_target_dcms : 11;
-  signed int right_target_dcms : 11;
-  signed int left_pwm : 8; /* -100..100; sign is direction */
-  signed int right_pwm : 8;
-  uint32_t left_encoder_count, right_encoder_count; /* modulo 2^32 */
-  uint16_t left_encoder_invalid, right_encoder_invalid; /* saturating */
+    /* Sensors & Perception */
+    unsigned int front_distance_cm : 9; /* 0 invalid, 1..400 cm */
+    unsigned int obstacle_detected : 1;
+    unsigned int encoder_calibrated : 1;
+    unsigned int encoder_valid : 1;
+    unsigned int offline_phase : 2; /* wait, delay, run, done */
+    OfflineStopReason offline_stop_reason : 3;
+    unsigned int offline_delay_seconds : 3; /* 0..7, saturating display */
+    unsigned int offline_delay_resets : 4;  /* 0..15, saturating */
+    OfflineStopReason offline_delay_reset_reason : 3;
+    signed int left_speed_dcms : 11; /* +/-1000, 0.1 cm/s */
+    signed int right_speed_dcms : 11;
+    signed int left_target_dcms : 11;
+    signed int right_target_dcms : 11;
+    signed int left_pwm : 8; /* -100..100; sign is direction */
+    signed int right_pwm : 8;
+    uint32_t left_encoder_count, right_encoder_count;     /* modulo 2^32 */
+    uint16_t left_encoder_invalid, right_encoder_invalid; /* saturating */
 
-  /* Motor Parameters */
-  unsigned int base_speed_dcms : 10; /* 0..1000, 0.1 cm/s */
-  /* Gains use 0.001 units and seconds: 14000 means 14.000. */
-  uint16_t kp_gain, ki_gain, kd_gain;
-  uint16_t left_kp_gain, left_ki_gain, left_kd_gain;
-  uint16_t right_kp_gain, right_ki_gain, right_kd_gain;
+    /* Motor Parameters */
+    unsigned int base_speed_dcms : 10; /* 0..1000, 0.1 cm/s */
+    /* Gains use 0.001 units and seconds: 14000 means 14.000. */
+    uint16_t kp_gain, ki_gain, kd_gain;
+    uint16_t left_kp_gain, left_ki_gain, left_kd_gain;
+    uint16_t right_kp_gain, right_ki_gain, right_kd_gain;
+
+    /* Integrated acquisition/navigation snapshots. Never read/write from ISR. */
+    unsigned int nav_state : 4;         /* RobotNavigationState, 0..8 */
+    unsigned int application_ready : 1; /* every task started successfully */
+    unsigned int line_state : 3;        /* unknown/on-track/left/right/lost/junction */
+    unsigned int safety_stop : 1;
+    unsigned int motor_stopped : 1;
+    unsigned int ultrasonic_enabled : 1; /* explicit physical hardware confirmation */
+    unsigned int range_valid : 1;
+    unsigned int profile_ready : 1;
+    unsigned int profile_valid : 1;
+    unsigned int width_valid : 1;    /* physical width calibrated: false for raw acoustic span */
+    unsigned int scan_phase : 2;     /* forward/coarse/fine/full */
+    unsigned int scan_angle_deg : 8; /* 0..180 */
+    unsigned int closest_distance_cm : 9; /* 0 invalid, 1..400 */
+    unsigned int closest_angle_deg : 8;
+    unsigned int apparent_width_cm : 10; /* 0..800; NOT validated physical width */
+    unsigned int left_clearance_cm : 9;
+    unsigned int right_clearance_cm : 9;
+    unsigned int motion_busy : 1;
+    unsigned int motion_failed : 1;
+    uint16_t profile_sequence;
+    uint16_t barcode_sequence;
+    uint16_t scan_request_sequence;
+    uint16_t motion_sequence;
+    uint8_t scan_distances[15]; /* 13 distances x 9 bits, 3 zero padding bits */
+    uint64_t odometry_timestamp_us;
+    int32_t left_distance_mm, right_distance_mm; /* signed boot-relative, saturating */
+    uint32_t range_timestamp_ms, profile_timestamp_ms, line_timestamp_ms;
+    uint32_t motion_timestamp_ms;
+    uint32_t navigation_timestamp_ms;
+    uint32_t barcode_dropped_edges; /* full-range saturating diagnostic */
+    uint32_t motion_deadline_misses, motion_max_execution_us;
 } RobotState;
 
 BOOL robot_state_init(void);

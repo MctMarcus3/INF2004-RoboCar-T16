@@ -1,0 +1,15 @@
+{
+  "checked_utc": "2026-10-27T16:01:40.360735+00:00",
+  "scope": "Clean export of the staged Git tree, using LF text from the index",
+  "tested_public_files": 836,
+  "has_external_sibling_gui_dependency": false,
+  "python_environment": "Installed third-party dependencies supplied by a separate Python interpreter; no project source outside the export",
+  "firmware_checksums_passed": true,
+  "native_programs": 29,
+  "python_programs": 5,
+  "desktop_unit_tests": 24,
+  "original_loopback_integration_checks": 13,
+  "manual_loopback_integration_checks": 5,
+  "physical_robot_commands_sent": false,
+  "note": "External compiler/SDK and Python packages require installation as documented in SETUP.md; passwords and environments are excluded"
+}
