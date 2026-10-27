@@ -11,6 +11,7 @@ import argparse
 import csv
 import hashlib
 import json
+import importlib.util
 from pathlib import Path
 import re
 import shutil
@@ -57,6 +58,9 @@ PRIVATE_RECORDS = {
     "PerceptionScanState": ("task_perception.c", "scan", False),
     "LineHistory": ("robot_navigation.c", "history", False),
     "LocalButtonState": ("robot_navigation.c", "buttons", False),
+    "DiagnosticField": ("robot_diagnostics.c", "DiagnosticField", True),
+    "DiagnosticQueueState": ("robot_diagnostics.c", "queue", False),
+    "DiagnosticPreviousState": ("robot_diagnostics.c", "previous", False),
 }
 
 STRUCT_RE = re.compile(r"typedef\s+struct\s*\{([^{}]*)\}\s*(\w+)\s*;", re.S)
@@ -130,9 +134,15 @@ def contract(record: str, name: str, ctype: str, bits: int | None,
     if name in ("last_barcode", "data", "code"):
         return "39 Code39 symbols plus NONE, requiring six bits"
     if name in ("nav_state",) or (record == "NavigationCore" and name == "state"):
-        return "nine navigation states, 0..8"
+        return "nine assessment plus three optional manual navigation states, 0..11"
     if name == "line_state":
         return "six line states, 0..5"
+    if record == "DiagnosticField":
+        return {"bits":"wire field width, 1..32", "minimum":"signed lower bound -18000..0; int16 sufficient", "maximum":"full uint32 upper range, up to4294967295"}[name]
+    if record == "DiagnosticQueueState":
+        return {"head":"0..31 ring index", "tail":"0..31 ring index", "used":"0..32 queue count"}[name]
+    if record == "DiagnosticPreviousState":
+        return {"nav":"0..11 plus uninitialized15", "faults":"five faults plus uninitialized63", "line":"six states plus uninitialized7", "imu_flags":"eight independent flags", "imu_state":"seven defined state bits", "link":"wifi/mqtt2 + phase3; uninitialized31"}[name]
     if name == "scan_phase":
         return "four scan phases, 0..3"
     if name in ("hump_state",):
@@ -399,6 +409,8 @@ def main() -> None:
                    scalar_reference_bytes=36, current_bytes=21, meaningful_bits=162, padding_bits=6),
               dict(record="BarcodeActionTable", reference="uint8_t[39]", current="uint8_t[15]",
                    scalar_reference_bytes=39, current_bytes=15, meaningful_bits=117, padding_bits=3)]
+    arrays.append(dict(record="DiagnosticPacketQueue", reference="uint8_t[32][48]", current="uint8_t[32][48]",
+                       scalar_reference_bytes=1536,current_bytes=1536,meaningful_bits=12288,padding_bits=0))
     fields = inventory(app)
     wire = wire_inventory(root)
     golden = bytes.fromhex((root / "tests/full_protocol_golden.hex").read_text())
@@ -445,9 +457,28 @@ def main() -> None:
         artifacts["linked_firmware_snapshot"]["note"] = (
             "Separate current-image measurement only; no equivalent whole-firmware "
             "scalar-reference build is claimed. Rerun after final link.")
+    debug_spec = importlib.util.spec_from_file_location("audit_debug_protocol", root / "debug_protocol.py")
+    debug = importlib.util.module_from_spec(debug_spec)
+    debug_spec.loader.exec_module(debug)
+    diagnostic_fields = []
+    for kind, (subsystem, event, schema) in debug.SCHEMAS.items():
+        offset = 0
+        for scope, descriptors in (("header",debug.HEADER),("payload",schema)):
+            for name,bits,minimum,maximum in descriptors:
+                diagnostic_fields.append(dict(kind=kind,subsystem=subsystem,event=event,scope=scope,
+                    field=name,offset_bits=offset,bits=bits,minimum=minimum,maximum=maximum))
+                offset += bits
+    arrays[-1]["meaningful_bits"] = max(debug.WIRE_BITS.values()) * 32
+    arrays[-1]["padding_bits"] = 1536 * 8 - arrays[-1]["meaningful_bits"]
+    artifacts["diagnostic_wire_fields"] = diagnostic_fields
+    artifacts["diagnostic_wire_sizes"] = {str(kind):dict(meaningful_bits=debug.WIRE_BITS[kind],
+        bytes=debug.WIRE_BYTES[kind],padding_bits=debug.WIRE_BYTES[kind]*8-debug.WIRE_BITS[kind]) for kind in debug.SCHEMAS}
+    artifacts["diagnostic_queue"] = dict(capacity=32,max_frame_bytes=48,packet_storage_bytes=1536,
+        note="Fixed worst-case buffers; actual wire frames are17..48bytes; framework mutex/atomic containers and metadata separate")
     (out / "representation.json").write_text(json.dumps(artifacts, indent=2) + "\n")
     for filename, rows in (("representation.csv", sizes), ("representation_fields.csv", fields),
-                           ("representation_wire_fields.csv", artifacts["full_wire_fields"])):
+                           ("representation_wire_fields.csv", artifacts["full_wire_fields"]),
+                           ("diagnostic_wire_fields.csv", diagnostic_fields)):
         with (out / filename).open("w", newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
             writer.writeheader()

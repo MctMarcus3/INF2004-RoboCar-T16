@@ -23,7 +23,7 @@ def readiness_message(state, now):
         return "Older firmware: flash the updated robocar_mqtt_bench.uf2 for build/readiness diagnostics, then press GP20."
     if data.get("manual_test_enabled") == 0:
         return BLOCK_REASONS[0] + "; GP20 starts autonomy in that image."
-    if data.get("nav_state") in (9,10,11): return "Local permission received. Tick enable, then START manual session within 15 seconds."
+    if data.get("nav_state") in (9,10,11): return "Local permission received. Click START / ENABLE within 15 seconds."
     blockers = data.get("start_blockers",0)
     reasons = [reason for bit,reason in enumerate(BLOCK_REASONS) if blockers & (1 << bit)]
     if reasons: return "Cannot enable manual test: " + "; ".join(reasons) + "."

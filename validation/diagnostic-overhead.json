@@ -1,0 +1,19 @@
+{
+  "baseline_commit": "354005583023e41454f49bbe362b833ea8194190",
+  "scope": "Measured ELF static RAM difference across this integration update, including logging, geometry and IMU changes; not pure representation savings or runtime heap.",
+  "assessment": {
+    "before_static_ram_bytes": 65364,
+    "after_static_ram_bytes": 66956,
+    "delta_bytes": 1592
+  },
+  "bench": {
+    "before_static_ram_bytes": 65380,
+    "after_static_ram_bytes": 66972,
+    "delta_bytes": 1592
+  },
+  "diagnostic_packet_storage_bytes": 1536,
+  "queue_capacity": 32,
+  "max_wire_bytes": 48,
+  "radio_budget": "At most2 diagnostics/50ms after normal telemetry and heartbeat",
+  "limitation": "Hardware timing, heap/stack high-water and physical sensor accuracy unmeasured; optional logger mutex allocation is outside this static section comparison."
+}

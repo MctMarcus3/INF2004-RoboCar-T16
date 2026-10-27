@@ -15,6 +15,7 @@
 #include "robot_hardware.h"
 #include "config_store.h"
 #include "buddy1.h"
+#include "robot_diagnostics.h"
 #if ROBOT_BUDDY5_ULTRASONIC_TEST
 #include "../tools/legacy_buddy5_bench.c"
 #endif
@@ -47,6 +48,7 @@ EXPORT INT usermain(void)
         tm_printf((UB *)"[BOOT] Shared/config initialization failed; motors stopped\n");
         return -1;
     }
+    (void)robot_diagnostics_init(); /* Optional debug queue must never prevent autonomy. */
     robot_actions_init();
     line_sensor_init();
     barcode_init();

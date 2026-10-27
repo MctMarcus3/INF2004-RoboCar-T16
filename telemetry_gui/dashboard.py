@@ -16,12 +16,15 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPen
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog,
     QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
     QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox,
-    QSplitter, QTabWidget, QVBoxLayout, QWidget)
+    QSplitter, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 from serial.tools import list_ports
-from common import Settings, TelemetryState, decode, encode_command, fault_labels, new_client, wire
+from common import Settings, TelemetryState, decode, encode_command, fault_labels, new_client, wire, debug_wire
 from provision_robot import encode_profile, transact
 from credential_store import forget_passwords, load_passwords, profile_identity, save_passwords
 from manual_controls import ManualSession, readiness_message
+from sensor_logging import DebugLogStore
+from debug_log_panel import DebugLogPanel
+from obstacle_view import ObstacleView as ScanPlot
 
 NAV_STATES = tuple(name.replace("_", " ") for name in wire.NAV_STATES)
 LINE_STATES = tuple(name.replace("_", " ") for name in wire.LINE_STATES)
@@ -46,60 +49,11 @@ def configure_font(app):
                 return
 
 
-class ScanPlot(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.setMinimumSize(380, 240)
-        self.distances = []
-        self.valid = False
-
-    def set_scan(self, distances, valid):
-        self.distances, self.valid = list(distances or []), bool(valid)
-        self.update()
-
-    def paintEvent(self, event):
-        import math
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QColor("#f5f8fc"))
-        radius = min(self.width() / 2 - 34, self.height() - 60)
-        center = QPointF(self.width() / 2, (self.height()+radius)/2-7)
-        scale = max(100, min(400, math.ceil(max(self.distances or [200])/50)*50))
-        painter.setFont(QFont(QApplication.font().family(), 9))
-        for fraction in (.25, .5, .75, 1):
-            distance = scale*fraction
-            r = radius*fraction
-            painter.setPen(QPen(QColor("#d7e1ec"), 1))
-            painter.drawArc(QRectF(center.x()-r, center.y()-r, 2*r, 2*r), 0, 180*16)
-            painter.setPen(QColor("#687a8f"))
-            painter.drawText(QPointF(center.x()+5, center.y()-r+12), f"{distance:g} cm")
-        painter.setPen(QPen(QColor("#b5c5d5"), 1, Qt.PenStyle.DashLine))
-        painter.drawLine(center, QPointF(center.x(), center.y()-radius))
-        for i, distance in enumerate(self.distances[:13]):
-            angle = 30 + i*10
-            if not distance:
-                continue
-            r = radius * min(distance, scale) / scale
-            point = QPointF(center.x()+r*math.cos(math.radians(angle)),
-                            center.y()-r*math.sin(math.radians(angle)))
-            color = QColor("#187d91") if self.valid else QColor("#a2adba")
-            painter.setPen(QPen(color, 1))
-            painter.drawLine(center, point)
-            painter.setBrush(color)
-            painter.drawEllipse(point, 4, 4)
-        painter.setPen(QColor("#33465e"))
-        painter.drawText(12, 21, "Ultrasonic returns  |  30° to 150°, step 10°")
-        painter.drawText(QPointF(12, center.y()+24), "Left       90° forward       Right    •    Invalid echoes omitted")
-        if not self.valid:
-            painter.setPen(QColor("#8a5360"))
-            painter.drawText(QPointF(center.x()-92, center.y()-radius/2), "No current valid profile")
-
-
 class Dashboard(QMainWindow):
     def __init__(self, settings=None, profile_path=None):
         super().__init__()
         self.setWindowTitle("CSC16 • RoboCar telemetry")
-        self.resize(1240, 920)
+        self.resize(1420, 1000)
         self.client = None
         self.generation = 0
         self.events = queue.Queue(maxsize=256)
@@ -111,6 +65,14 @@ class Dashboard(QMainWindow):
         self.closed = False
         self.event_drops = 0
         self.manual = ManualSession()
+        self.debug_logs = DebugLogStore()
+        self._last_robot_status = None
+        self._last_manual_operation = None
+        self._manual_arm_started = None
+        self._stop_pending = False
+        self._stop_request = None
+        self._manual_ack = None
+        self._last_profile_analysis = None
         root = QWidget()
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
@@ -126,7 +88,17 @@ class Dashboard(QMainWindow):
         layout.addLayout(heading)
         layout.addWidget(QLabel("Pico W + Robo Pico  →  external MQTT broker  →  this PC"))
 
-        tabs = QTabWidget()
+        self.setup_toggle = QToolButton()
+        self.setup_toggle.setText("Connection / USB setup / manual help")
+        self.setup_toggle.setCheckable(True)
+        self.setup_toggle.setChecked(True)
+        self.setup_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.setup_toggle.setArrowType(Qt.ArrowType.DownArrow)
+        layout.addWidget(self.setup_toggle)
+        tabs = self.setup_tabs = QTabWidget()
+        self.setup_toggle.toggled.connect(tabs.setVisible)
+        self.setup_toggle.toggled.connect(lambda shown: self.setup_toggle.setArrowType(
+            Qt.ArrowType.DownArrow if shown else Qt.ArrowType.RightArrow))
         layout.addWidget(tabs)
         connection = QWidget()
         profile = QGridLayout(connection)
@@ -203,29 +175,35 @@ class Dashboard(QMainWindow):
         usb_layout.addWidget(self.usb_status)
         usb_layout.addStretch()
         tabs.addTab(usb, "Robot USB setup")
-        bench = QWidget()
+        bench = QGroupBox("Manual MQTT bench controls • local GP20 permission required")
         bench_layout = QVBoxLayout(bench)
+        bench_layout.setContentsMargins(8, 6, 8, 6)
         explanation = QLabel("MQTT BENCH TEST ONLY • Requires robocar_mqtt_bench.uf2.\n"
             "Lift wheels for initial tests. GP20 enables a session locally; then START arms these controls.\n"
             "Hold a direction to request 5 cm/s. Release stops movement. Lost updates stop within the 500 ms lease plus scheduling delay.\n"
             "GP21 remains the local stop. Fresh sensors and >25 cm forward clearance are required, including reverse/turn tests.")
         explanation.setWordWrap(True)
-        bench_layout.addWidget(explanation)
-        self.manual_check = QCheckBox("Enable the bench controls for this test session")
+        help_page = QWidget()
+        help_layout = QVBoxLayout(help_page)
+        help_layout.addWidget(explanation)
+        help_layout.addStretch()
+        self.manual_check = QCheckBox("Bench session enabled • uncheck to disarm")
         self.manual_check.toggled.connect(self.manual_opt_in)
         bench_layout.addWidget(self.manual_check)
         controls = QHBoxLayout()
-        self.manual_start = QPushButton("START manual session")
+        self.manual_start = QPushButton("START / ENABLE")
+        self.manual_start.setStyleSheet("background: #176b52; color: white; font-weight: bold; padding: 7px")
         self.manual_start.clicked.connect(self.manual_arm)
         controls.addWidget(self.manual_start)
         self.manual_buttons = {}
         for operation in ("FORWARD", "BACKWARD", "LEFT", "RIGHT"):
-            button = QPushButton("Hold " + operation.title())
+            button = QPushButton(operation + " (hold)")
+            button.setMinimumHeight(32)
             button.pressed.connect(lambda op=operation: self.manual_press(op))
             button.released.connect(lambda op=operation: self.manual_release(op))
             controls.addWidget(button)
             self.manual_buttons[operation] = button
-        stop_button = QPushButton("STOP / disarm")
+        stop_button = self.manual_stop_button = QPushButton("STOP / DISARM")
         stop_button.setStyleSheet("background: #b3261e; color: white; font-weight: bold")
         stop_button.clicked.connect(self.manual_stop)
         controls.addWidget(stop_button)
@@ -233,15 +211,18 @@ class Dashboard(QMainWindow):
         self.manual_status = QLabel("Assessment firmware has no MQTT driving controls. Flash the bench image for this panel.")
         self.manual_status.setWordWrap(True)
         bench_layout.addWidget(self.manual_status)
-        tabs.addTab(bench, "MQTT manual test")
-        tabs.setMaximumHeight(290)
+        tabs.addTab(help_page, "Manual test help")
+        tabs.setMaximumHeight(260)
 
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setStyleSheet("font-size: 14px; padding: 9px; background: #e8eef5; color: #19324c")
         layout.addWidget(self.status)
+        layout.addWidget(bench)
+        self.workspace_split = QSplitter(Qt.Orientation.Vertical)
+        layout.addWidget(self.workspace_split, 1)
         content = QSplitter(Qt.Orientation.Horizontal)
-        layout.addWidget(content, 1)
+        self.workspace_split.addWidget(content)
         cards = QWidget()
         cards_layout = QGridLayout(cards)
         cards_layout.setContentsMargins(0, 0, 0, 0)
@@ -259,7 +240,9 @@ class Dashboard(QMainWindow):
                 ("pitch_deg", "Pitch"), ("roll_deg", "Roll"), ("heading_deg", "Heading"),
                 ("turn_rate_dps", "Turn rate"), ("hump_state", "Hump state"),
                 ("maximum_height_mm", "Highest hump • estimate"), ("current_height_mm", "Current height • estimate"),
-                ("motion_event", "Motion event"), ("height_source", "Height method"))),
+                ("motion_event", "IMU motion class"), ("height_source", "Height method"), ("imu_health", "IMU data validity"),
+                ("imu_calibration", "Accel calibration"), ("imu_age_ms", "IMU reading age"),
+                ("imu_heading_source", "Heading / turn source"))),
             ("Obstacle sensing • Buddy 5", (
                 ("distance", "Forward distance"), ("scan_phase", "Scan phase"), ("scan_status", "Scan result"),
                 ("scan_valid_rays", "Valid profile rays"),
@@ -295,7 +278,7 @@ class Dashboard(QMainWindow):
         self.faults.setWordWrap(True)
         scan_layout.addWidget(self.faults)
         content.addWidget(scan_box)
-        content.setSizes([760, 440])
+        content.setSizes([660, 760])
 
         commands = QHBoxLayout()
         self.command = QComboBox()
@@ -314,11 +297,15 @@ class Dashboard(QMainWindow):
         commands.addWidget(self.scan_button)
         commands.addStretch()
         layout.addLayout(commands)
+        self.log_tabs = QTabWidget()
+        self.debug_panel = DebugLogPanel(self.debug_logs)
+        self.log_tabs.addTab(self.debug_panel, "Sensor debug logs")
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(200)
-        self.log.setMaximumHeight(100)
-        layout.addWidget(self.log)
+        self.log_tabs.addTab(self.log, "Connection / packet console")
+        self.workspace_split.addWidget(self.log_tabs)
+        self.workspace_split.setSizes([520, 190])
         self.fill_profile(self.settings)
         if profile_path:
             self.restore_passwords(profile_path)
@@ -445,6 +432,8 @@ class Dashboard(QMainWindow):
             self.client.loop_stop()
             self.client = None
         self.state.reset()
+        self.debug_logs._diag_sequence.clear()
+        self._stop_pending = False
         self.connect_button.setText("Connect to broker")
         self.load_button.setEnabled(True)
         for widget in self.inputs.values():
@@ -480,6 +469,11 @@ class Dashboard(QMainWindow):
         try:
             payload = self.manual.packet(operation, self.state)
             result = self.client.publish(self.settings.command_topic, payload, qos=0, retain=False)
+            if operation != self._last_manual_operation or result.rc != 0:
+                self.debug_logs.add("commands", "INFO" if result.rc == 0 else "WARN", "manual_command_queued",
+                                    {"operation":operation, "publish_result":int(result.rc), "acknowledged":False},
+                                    session_id=self.state.data.get("session_id"), source="gui")
+            self._last_manual_operation = operation
             return result.rc == 0
         except (ValueError, KeyError, OSError):
             return False
@@ -489,7 +483,14 @@ class Dashboard(QMainWindow):
             self.manual_stop()
 
     def manual_arm(self):
-        if self.manual_check.isChecked() and self.manual_publish("ARM"):
+        if not self.manual.capable(self.state, time.monotonic()) or self.state.data.get("nav_state") != 9:
+            return
+        # START is the explicit PC opt-in; physical GP20 permission is still mandatory.
+        self.manual_check.setChecked(True)
+        if self.manual_publish("ARM"):
+            self._manual_arm_started = time.monotonic()
+            self._stop_pending = False
+            self._stop_request = None
             self.manual.session = self.state.data.get("session_id")
             self.manual.arm_pending = True
             self.manual.direction = "HOLD"
@@ -511,7 +512,9 @@ class Dashboard(QMainWindow):
         was_active = self.manual.active or self.manual.arm_pending
         self.manual.reset()
         if was_active or self.state.data.get("nav_state") in (9, 10, 11):
-            self.manual_publish("STOP")
+            self._stop_pending = self.manual_publish("STOP")
+            self._stop_request = (self.state.data.get("session_id"), self.state.sequence, time.monotonic()) if self._stop_pending else None
+        self._manual_arm_started = None
 
     def manual_tick(self, now):
         capable = self.manual.capable(self.state, now)
@@ -523,18 +526,44 @@ class Dashboard(QMainWindow):
         if self.manual.arm_pending and capable and same_session and nav in (10, 11):
             self.manual.arm_pending = False
             self.manual.active = True
+            self._manual_arm_started = None
+            self.debug_logs.add("commands", "INFO", "manual_armed_ack", {"nav_state":nav},
+                                session_id=self.state.data.get("session_id"), source="pico_telemetry")
+        if self.manual.arm_pending and self._manual_arm_started is not None and now-self._manual_arm_started > 1:
+            self.debug_logs.add("commands", "WARN", "arm_ack_timeout", source="gui")
+            self.manual_stop()
+        stop_ack = False
+        if self._stop_pending and self._stop_request is not None:
+            stop_session, stop_sequence, stop_sent = self._stop_request
+            sequence = self.state.sequence
+            stop_ack = (self.state.connected and self.state.robot_status(now) == "ONLINE" and
+                        self.state.received_at is not None and now-self.state.received_at <= .5 and
+                        self.state.received_at > stop_sent and self.state.data.get("session_id") == stop_session and
+                        sequence is not None and stop_sequence is not None and
+                        0 < ((sequence-stop_sequence) & 65535) < 32768)
+        if stop_ack and nav == 0 and self.state.data.get("motor_stopped"):
+            self._stop_pending = False
+            self._stop_request = None
+            self.debug_logs.add("commands", "INFO", "disarmed_and_stopped_ack", source="pico_telemetry")
         if self.manual.active:
             if self.manual.direction != "HOLD" and not self.manual_buttons[self.manual.direction].isDown():
                 self.manual.direction = "HOLD"
             # No stale direction is restored on reconnect or when focus returns.
             if nav not in (10, 11) or not self.manual_publish(self.manual.direction):
                 self.manual_stop()
-        self.manual_start.setEnabled(capable and nav == 9 and self.manual_check.isChecked()
-                                     and not self.manual.active and not self.manual.arm_pending)
+        self.manual_start.setEnabled(capable and nav == 9
+                                     and not self.manual.active and not self.manual.arm_pending and not self._stop_pending)
         for button in self.manual_buttons.values():
             button.setEnabled(self.manual.active)
         if self.manual.active:
-            self.manual_status.setText("MANUAL TEST • " + self.manual.direction + " • hold-to-run, 5 cm/s target")
+            direction = self.manual.direction
+            expected = {"HOLD":(0,0), "FORWARD":(5,5), "BACKWARD":(-5,-5), "LEFT":(-5,5), "RIGHT":(5,-5)}[direction]
+            measured_target = (self.state.data.get("left_target"), self.state.data.get("right_target"))
+            confirmed = measured_target == expected
+            acknowledgement = "ROBOT TARGET CONFIRMED" if confirmed else "waiting for robot target"
+            self.manual_status.setText(f"ARMED • {direction} • {acknowledgement} • release to stop • GP21 local stop")
+        elif self._stop_pending:
+            self.manual_status.setText("STOP sent • waiting for robot DISARMED and motors-stopped acknowledgement")
         elif not self.manual.arm_pending:
             self.manual_status.setText(readiness_message(self.state, now))
 
@@ -597,6 +626,15 @@ class Dashboard(QMainWindow):
             return "— invalid / stale"
         if name in ("maximum_height_mm", "current_height_mm", "height_source") and not data.get("height_valid"):
             return "— height unavailable"
+        if name == "imu_health":
+            flags = data.get("imu_flags",0)
+            if data.get("imu_age_ms",65535) > 100:
+                flags = (flags & ~1) | 4
+            names = [(1,"VALID"),(4,"STALE"),(8,"INIT ERROR"),(16,"READ ERROR"),(32,"CAL ERROR"),(64,"OVERRUN")]
+            return " / ".join(label for mask,label in names if flags & mask) or "INVALID"
+        if name == "imu_calibration":
+            return "CALIBRATED" if data.get("imu_flags",0) & 2 else "WAITING / NOT CALIBRATED"
+        if name == "imu_heading_source": return "Magnetometer • turn rate derived"
         if name == "height_source":
             return "Pitch + encoders" if value else "Accel integration"
         if name in ("left_speed", "right_speed", "left_distance_mm", "right_distance_mm") and not (data.get("valid") and data.get("calibrated")):
@@ -665,6 +703,9 @@ class Dashboard(QMainWindow):
             if kind == "connection":
                 connected, reason = value
                 self.state.connection_changed(connected, received)
+                self.debug_logs.add("network", "INFO" if connected else "WARN", "broker_connection", {"connected":connected})
+                if connected:
+                    self.setup_toggle.setChecked(False)
                 self.log.appendPlainText(f"Broker: {'connected' if value[0] else 'disconnected'} ({reason})")
             elif kind == "error":
                 self.log.appendPlainText(value)
@@ -672,9 +713,16 @@ class Dashboard(QMainWindow):
                 topic, payload, retained = value
                 packet_kind = "heartbeat" if topic == self.settings.heartbeat_topic else "telemetry"
                 try:
+                    if packet_kind == "telemetry" and debug_wire.is_diagnostic(payload):
+                        diagnostic = debug_wire.decode_diagnostic(payload)
+                        if self.debug_logs.ingest_diagnostic(diagnostic, self.state, received, retained):
+                            if diagnostic.get("subsystem") == "commands":
+                                self._manual_ack = diagnostic
+                        continue  # Diagnostics never refresh main telemetry, sequences or heartbeat.
                     data = decode(payload, packet_kind)
                     accepted = self.state.receive(packet_kind, data, received, retained)
                     if accepted and packet_kind == "telemetry":
+                        self.debug_logs.ingest_telemetry(data, received)
                         self.log.appendPlainText(f"{time.strftime('%H:%M:%S')} {topic}: binary {len(payload)} B"
                                                  f" • seq {data['sequence']} • source {data.get('source', 'unknown')}")
                 except (ValueError, UnicodeError, OverflowError) as exc:
@@ -700,6 +748,7 @@ class Dashboard(QMainWindow):
         for key in ("profile_age_ms",):
             if key in data: data[key] = min(65535, data[key] + max(0, int((age or 0)*1000)))
         normalized = dict(data)
+        normalized.update(imu_health=1, imu_calibration=1, imu_heading_source=1)
         normalized["state"] = self.enum_label(data.get("nav_state"), NAV_STATES) if "nav_state" in data else data.get("state")
         normalized["barcode"] = data.get("code", data.get("barcode"))
         normalized["line_left"], normalized["line_right"] = data.get("l"), data.get("r")
@@ -707,14 +756,33 @@ class Dashboard(QMainWindow):
             label.setText(self.display_value(name, normalized.get(name), data, fresh))
             label.setToolTip("Latest complete binary snapshot" if fresh else "No fresh telemetry; stored values are not current")
         self.faults.setText("Faults: " + (fault_labels(data.get("faults")) if fresh else "unknown • communication stale"))
-        self.scan_plot.set_scan(data.get("scan_distances_cm"), fresh and data.get("profile_ready") and any(data.get("scan_distances_cm", [])) and data.get("profile_age_ms", 65535) <= 15000)
+        self.scan_plot.set_profile(data, fresh)
+        analysis_key = (data.get("session_id"), data.get("profile_sequence"), data.get("scan_status"), fresh,
+                        self.scan_plot.analysis.current)
+        if analysis_key != self._last_profile_analysis and data.get("profile_ready"):
+            self._last_profile_analysis = analysis_key
+            analysis = self.scan_plot.analysis
+            self.debug_logs.add("sonar", "INFO" if analysis.width_available else "WARN", "desktop_profile_geometry",
+                                {"valid_rays":len(analysis.points), "groups":len(analysis.groups),
+                                 "width_available":analysis.width_available,
+                                 "acoustic_span_cm":analysis.acoustic_span_cm,
+                                 "reason_codes":", ".join(analysis.reason_codes),
+                                 "physical_width_calibrated":False},
+                                session_id=data.get("session_id"), robot_uptime_ms=data.get("uptime_ms"),
+                                source="desktop_advisory")
         self.send.setEnabled(self.state.connected)
         self.scan_button.setEnabled(bool(fresh and data.get("version",0) >= 3 and
             data.get("source") == "pico" and data.get("ultrasonic_enabled") and
             data.get("motor_stopped") and not data.get("running") and
             not data.get("manual") and not data.get("diagnostic_scan") and
             not data.get("motion_busy")))
+        robot_status = self.state.robot_status(now)
+        if robot_status != self._last_robot_status:
+            self.debug_logs.add("network", "INFO" if robot_status == "ONLINE" else "WARN", "robot_liveness",
+                                {"status":robot_status, "broker_connected":self.state.connected})
+            self._last_robot_status = robot_status
         self.manual_tick(now)
+        self.debug_panel.refresh(now)
 
     def closeEvent(self, event):
         self.stop_connection()

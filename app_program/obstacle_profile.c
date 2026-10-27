@@ -32,6 +32,36 @@ unsigned obstacle_distance_get(const uint8_t p[OBSTACLE_PACKED_BYTES], unsigned 
     }
     return cm;
 }
+static int32_t projection(const uint8_t *p, unsigned index, bool forward)
+{
+    int32_t sine, cosine;
+    fx_sincos_q15((int32_t)((30U + 10U * index) * 100U), &sine, &cosine);
+    return (int32_t)obstacle_distance_get(p, index) * (forward ? sine : cosine);
+}
+static int32_t depth_tolerance(int32_t a, int32_t b)
+{
+    int32_t relative = (a < b ? a : b) * 15 / 100;
+    return relative > 6 * 32768 ? relative : 6 * 32768;
+}
+static bool same_surface(const uint8_t *p, unsigned a, unsigned b)
+{
+    if (!obstacle_distance_get(p, a) || !obstacle_distance_get(p, b))
+    {
+        return false;
+    }
+    int32_t da = projection(p, a, true), db = projection(p, b, true);
+    int32_t difference = da > db ? da - db : db - da;
+    return difference <= depth_tolerance(da, db);
+}
+static bool exterior_observed(const uint8_t *p, unsigned edge, unsigned exterior)
+{
+    if (!obstacle_distance_get(p, exterior))
+    {
+        return false;
+    }
+    int32_t a = projection(p, edge, true), b = projection(p, exterior, true);
+    return b - a > depth_tolerance(a, a);
+}
 ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
 {
     ObstacleProfile out = {0};
@@ -77,24 +107,35 @@ ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
     out.left_clearance_cm = left;
     out.right_clearance_cm = right;
     unsigned lo = best, hi = best;
-    while (lo && obstacle_distance_get(p, lo - 1U) &&
-           obstacle_distance_get(p, lo - 1U) <= out.closest_cm + 6U)
+    /* Slant range rises toward the edges of a flat face. Group by projected
+     * forward-depth continuity, with bounded noise tolerance, not radius. */
+    while (lo && same_surface(p, lo, lo - 1U))
     {
         --lo;
     }
-    while (hi + 1U < OBSTACLE_SCAN_COUNT && obstacle_distance_get(p, hi + 1U) &&
-           obstacle_distance_get(p, hi + 1U) <= out.closest_cm + 6U)
+    while (hi + 1U < OBSTACLE_SCAN_COUNT && same_surface(p, hi, hi + 1U))
     {
         ++hi;
     }
     out.boundary_open = lo == 0 || hi == OBSTACLE_SCAN_COUNT - 1U ||
-                        !obstacle_distance_get(p, lo - 1U) || !obstacle_distance_get(p, hi + 1U);
+                        !exterior_observed(p, lo, lo - 1U) || !exterior_observed(p, hi, hi + 1U);
     out.apparent_width_available = !out.boundary_open && hi > lo;
-    /* Apparent chord, deliberately NOT physical width: acoustic beam spread
-     * already made the 7 cm test face appear wider than the 19 cm face. */
-    int32_t sine, cosine;
-    fx_sincos_q15((int32_t)((hi - lo) * 500U), &sine, &cosine);
-    unsigned width = (unsigned)(((int64_t)2 * out.closest_cm * sine + 16384) / 32768);
+    /* Sampled lateral span, deliberately NOT physical width: acoustic beam
+     * spread and 10-degree angular resolution still require calibration. */
+    int32_t minimum = projection(p, lo, false), maximum = minimum;
+    for (unsigned i = lo + 1U; i <= hi; ++i)
+    {
+        int32_t lateral = projection(p, i, false);
+        if (lateral < minimum)
+        {
+            minimum = lateral;
+        }
+        if (lateral > maximum)
+        {
+            maximum = lateral;
+        }
+    }
+    unsigned width = (unsigned)((maximum - minimum + 16384) / 32768);
     out.apparent_width_cm = width > 800U ? 800U : width;
     out.width_valid = 0; /* requires calibration or multi-position validation */
     return out;

@@ -47,6 +47,8 @@
     "app_program/offline_test.h": "04edf28d00cd369580a6dea54848c3ca3e7bdd46f95a0d7925c1ef4154a7a373",
     "app_program/PID.h": "af6d4eaf226e0388fff5e29a6ae0b69ebe27e0793cdd86b6c8f4ce9fbb842056",
     "app_program/robot_actions.h": "b5ecda2c0970913bad8f9b9ce1da6df81985ccb410e8876005176edf515b2029",
+    "app_program/robot_diagnostics.h": "f9176f37f536f99e0d4ff864efe6a5e5e6de6135f1be09b67ed38db17c54d931",
+    "app_program/robot_diagnostics_wire.h": "662aaf4a5805bc4d9e1452e72a807884d14669b81319a581fabd1871be7f8d45",
     "app_program/robot_local_mission.h": "d4aab6ba3bb8eb332f1727ab258b5957f04f5164b65a72c45b08bf878b882c0f",
     "app_program/robot_navigation.h": "24eeb7c11f7fab0e1a4c66487d4d8208018aba1f7f37983a841542fb6dfb6149",
     "app_program/robot_protocol.h": "ecd47744adfecfdf476a00b9bcb960581423f77813199f04c03c8522c27ff9db",
@@ -68,11 +70,12 @@
   "private_source_sha256": {
     "app_program/barcode.c": "b3c79f424db896eb22e339d08d0ae65482fe4f55803bb68a601f141722eb6302",
     "app_program/buddy1_kernel.c": "279b9f0925186ca4cb9ffa51bd184ad0770b6ee5da6c00f0a0dff4e6833c74e8",
-    "app_program/buddy1_network.c": "fbf54e6c05a1020a182bdaead69e11ee60997d166832ef265e9e964c95dafa77",
+    "app_program/buddy1_network.c": "20c040c1ab1405dae75e0d1e6f077b7105afe973f76aa672bf0dfc2c59d6f21a",
     "app_program/manual_test.c": "a12ada86aef0b8fe0321b261308309db106b735d2cdc3426605891c944e6390c",
+    "app_program/robot_diagnostics.c": "b2f7b79831f1359c12d077460393951bc56745ee25f849120ceb0466a8e6ce65",
     "app_program/robot_navigation.c": "34d0f00d1d0267c55be3778e8111a3df18964c080f144d0f40b742e218bf27eb",
     "app_program/robot_shared.c": "8fabdb41212a788f98ddc0e5152dd7c6a7da78b005799f2f88cd1855b9d555dc",
-    "app_program/task_perception.c": "e30a18118282d2b3f52f6515aa94ba83ed6e0a1f1e0d3e8c83e0b26a67d4e2d1"
+    "app_program/task_perception.c": "a992360e644453fd6a347f3034ce2701bdf7e77a013bdd33f099c2b80a71d6da"
   },
   "sizes": [
     {
@@ -398,6 +401,33 @@
       "saved_bytes": 12,
       "saving_percent": 75.0,
       "current_alignment": 4
+    },
+    {
+      "record": "DiagnosticField",
+      "header": "robot_diagnostics.c",
+      "scalar_reference_bytes": 12,
+      "current_bytes": 8,
+      "saved_bytes": 4,
+      "saving_percent": 33.33,
+      "current_alignment": 4
+    },
+    {
+      "record": "DiagnosticQueueState",
+      "header": "robot_diagnostics.c",
+      "scalar_reference_bytes": 12,
+      "current_bytes": 4,
+      "saved_bytes": 8,
+      "saving_percent": 66.67,
+      "current_alignment": 4
+    },
+    {
+      "record": "DiagnosticPreviousState",
+      "header": "robot_diagnostics.c",
+      "scalar_reference_bytes": 24,
+      "current_bytes": 8,
+      "saved_bytes": 16,
+      "saving_percent": 66.67,
+      "current_alignment": 4
     }
   ],
   "explicit_arrays": [
@@ -427,6 +457,15 @@
       "current_bytes": 15,
       "meaningful_bits": 117,
       "padding_bits": 3
+    },
+    {
+      "record": "DiagnosticPacketQueue",
+      "reference": "uint8_t[32][48]",
+      "current": "uint8_t[32][48]",
+      "scalar_reference_bytes": 1536,
+      "current_bytes": 1536,
+      "meaningful_bits": 12064,
+      "padding_bits": 224
     }
   ],
   "atomic_container_bytes": {
@@ -802,7 +841,7 @@
       "c_type": "unsigned int",
       "bitfield_bits": 4,
       "array_elements": null,
-      "contract": "nine navigation states, 0..8"
+      "contract": "nine assessment plus three optional manual navigation states, 0..11"
     },
     {
       "record": "RobotState",
@@ -1333,7 +1372,7 @@
       "c_type": "unsigned int",
       "bitfield_bits": 4,
       "array_elements": null,
-      "contract": "nine navigation states, 0..8"
+      "contract": "nine assessment plus three optional manual navigation states, 0..11"
     },
     {
       "record": "NavigationCore",
@@ -3485,6 +3524,114 @@
       "bitfield_bits": 1,
       "array_elements": null,
       "contract": "boolean 0/1"
+    },
+    {
+      "record": "DiagnosticField",
+      "header": "robot_diagnostics.c",
+      "member": "bits",
+      "c_type": "unsigned int",
+      "bitfield_bits": 6,
+      "array_elements": null,
+      "contract": "wire field width, 1..32"
+    },
+    {
+      "record": "DiagnosticField",
+      "header": "robot_diagnostics.c",
+      "member": "minimum",
+      "c_type": "int16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "signed lower bound -18000..0; int16 sufficient"
+    },
+    {
+      "record": "DiagnosticField",
+      "header": "robot_diagnostics.c",
+      "member": "maximum",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full uint32 upper range, up to4294967295"
+    },
+    {
+      "record": "DiagnosticQueueState",
+      "header": "robot_diagnostics.c",
+      "member": "head",
+      "c_type": "unsigned int",
+      "bitfield_bits": 5,
+      "array_elements": null,
+      "contract": "0..31 ring index"
+    },
+    {
+      "record": "DiagnosticQueueState",
+      "header": "robot_diagnostics.c",
+      "member": "tail",
+      "c_type": "unsigned int",
+      "bitfield_bits": 5,
+      "array_elements": null,
+      "contract": "0..31 ring index"
+    },
+    {
+      "record": "DiagnosticQueueState",
+      "header": "robot_diagnostics.c",
+      "member": "used",
+      "c_type": "unsigned int",
+      "bitfield_bits": 6,
+      "array_elements": null,
+      "contract": "0..32 queue count"
+    },
+    {
+      "record": "DiagnosticPreviousState",
+      "header": "robot_diagnostics.c",
+      "member": "nav",
+      "c_type": "unsigned int",
+      "bitfield_bits": 4,
+      "array_elements": null,
+      "contract": "0..11 plus uninitialized15"
+    },
+    {
+      "record": "DiagnosticPreviousState",
+      "header": "robot_diagnostics.c",
+      "member": "faults",
+      "c_type": "unsigned int",
+      "bitfield_bits": 6,
+      "array_elements": null,
+      "contract": "five faults plus uninitialized63"
+    },
+    {
+      "record": "DiagnosticPreviousState",
+      "header": "robot_diagnostics.c",
+      "member": "line",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "six states plus uninitialized7"
+    },
+    {
+      "record": "DiagnosticPreviousState",
+      "header": "robot_diagnostics.c",
+      "member": "imu_flags",
+      "c_type": "unsigned int",
+      "bitfield_bits": 8,
+      "array_elements": null,
+      "contract": "eight independent flags"
+    },
+    {
+      "record": "DiagnosticPreviousState",
+      "header": "robot_diagnostics.c",
+      "member": "imu_state",
+      "c_type": "unsigned int",
+      "bitfield_bits": 7,
+      "array_elements": null,
+      "contract": "seven defined state bits"
+    },
+    {
+      "record": "DiagnosticPreviousState",
+      "header": "robot_diagnostics.c",
+      "member": "link",
+      "c_type": "unsigned int",
+      "bitfield_bits": 5,
+      "array_elements": null,
+      "contract": "wifi/mqtt2 + phase3; uninitialized31"
     }
   ],
   "full_wire_fields": [
@@ -3930,15 +4077,2043 @@
     "reference": "JSON object of identical ordered raw field/value pairs, separators=(',',':'); not a historical capture; MQTT topic/TCP/IP/link headers excluded"
   },
   "linked_firmware_snapshot": {
-    "verified_utc": "2026-10-27T16:53:05.504303+00:00",
-    "elf_sha256": "81e6396a246ca68c1cfc54c22dccc1c6e08e33cbd7102fe496af0d6e38616a03",
-    "static_main_ram_bytes": 65364,
+    "verified_utc": "2026-10-27T17:51:07.131507+00:00",
+    "elf_sha256": "44b72299de9e257fa4f7f7795145b16d0c2739fb98e6f3e6a3429d82e8c03236",
+    "static_main_ram_bytes": 66956,
     "main_ram_bytes": 262144,
-    "remaining_main_ram_for_kernel_allocations_bytes": 196780,
+    "remaining_main_ram_for_kernel_allocations_bytes": 195188,
     "separate_core1_stack_sram_bytes": 8192,
-    "flash_image_bytes": 425228,
+    "flash_image_bytes": 430052,
     "reserved_config_bytes": 8192,
     "limitation": "Static allocation/link evidence only; not hardware stack high-water or timing measurements",
     "note": "Separate current-image measurement only; no equivalent whole-firmware scalar-reference build is claimed. Rerun after final link."
+  },
+  "diagnostic_wire_fields": [
+    {
+      "kind": 1,
+      "subsystem": "network",
+      "event": "link_status",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 1,
+      "subsystem": "network",
+      "event": "link_status",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 1,
+      "subsystem": "network",
+      "event": "link_status",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 1,
+      "subsystem": "network",
+      "event": "link_status",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 1,
+      "subsystem": "network",
+      "event": "link_status",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 1,
+      "subsystem": "network",
+      "event": "link_status",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 1,
+      "subsystem": "network",
+      "event": "link_status",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 1,
+      "subsystem": "network",
+      "event": "link_status",
+      "scope": "payload",
+      "field": "wifi_connected",
+      "offset_bits": 110,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 1,
+      "subsystem": "network",
+      "event": "link_status",
+      "scope": "payload",
+      "field": "mqtt_connected",
+      "offset_bits": 111,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 1,
+      "subsystem": "network",
+      "event": "link_status",
+      "scope": "payload",
+      "field": "wifi_phase",
+      "offset_bits": 112,
+      "bits": 3,
+      "minimum": 0,
+      "maximum": 6
+    },
+    {
+      "kind": 1,
+      "subsystem": "network",
+      "event": "link_status",
+      "scope": "payload",
+      "field": "ip_addr",
+      "offset_bits": 115,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "left_target_dcms",
+      "offset_bits": 110,
+      "bits": 11,
+      "minimum": -1000,
+      "maximum": 1000
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "right_target_dcms",
+      "offset_bits": 121,
+      "bits": 11,
+      "minimum": -1000,
+      "maximum": 1000
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "left_speed_dcms",
+      "offset_bits": 132,
+      "bits": 11,
+      "minimum": -1000,
+      "maximum": 1000
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "right_speed_dcms",
+      "offset_bits": 143,
+      "bits": 11,
+      "minimum": -1000,
+      "maximum": 1000
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "left_pwm_percent",
+      "offset_bits": 154,
+      "bits": 8,
+      "minimum": -100,
+      "maximum": 100
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "right_pwm_percent",
+      "offset_bits": 162,
+      "bits": 8,
+      "minimum": -100,
+      "maximum": 100
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "left_encoder_count",
+      "offset_bits": 170,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "right_encoder_count",
+      "offset_bits": 202,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "left_invalid",
+      "offset_bits": 234,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "right_invalid",
+      "offset_bits": 250,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "motor_stopped",
+      "offset_bits": 266,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "motion_busy",
+      "offset_bits": 267,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "motion_failed",
+      "offset_bits": 268,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "encoder_valid",
+      "offset_bits": 269,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "encoder_calibrated",
+      "offset_bits": 270,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "deadline_misses",
+      "offset_bits": 271,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 2,
+      "subsystem": "motors",
+      "event": "wheel_feedback",
+      "scope": "payload",
+      "field": "max_execution_us",
+      "offset_bits": 303,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "payload",
+      "field": "left_ir",
+      "offset_bits": 110,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "payload",
+      "field": "right_ir",
+      "offset_bits": 111,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "payload",
+      "field": "line_state",
+      "offset_bits": 112,
+      "bits": 3,
+      "minimum": 0,
+      "maximum": 5
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "payload",
+      "field": "barcode",
+      "offset_bits": 115,
+      "bits": 6,
+      "minimum": 0,
+      "maximum": 63
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "payload",
+      "field": "barcode_sequence",
+      "offset_bits": 121,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "payload",
+      "field": "dropped_edges",
+      "offset_bits": 137,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 3,
+      "subsystem": "line",
+      "event": "ir_barcode",
+      "scope": "payload",
+      "field": "age_ms",
+      "offset_bits": 169,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "flags",
+      "offset_bits": 110,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "pitch_cd",
+      "offset_bits": 118,
+      "bits": 15,
+      "minimum": -9000,
+      "maximum": 9000
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "roll_cd",
+      "offset_bits": 133,
+      "bits": 16,
+      "minimum": -18000,
+      "maximum": 18000
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "heading_cd",
+      "offset_bits": 149,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 35999
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "turn_ddps",
+      "offset_bits": 165,
+      "bits": 14,
+      "minimum": -7200,
+      "maximum": 7200
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "acceleration_mg",
+      "offset_bits": 179,
+      "bits": 14,
+      "minimum": 0,
+      "maximum": 14188
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "state",
+      "offset_bits": 193,
+      "bits": 7,
+      "minimum": 0,
+      "maximum": 127
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "current_height_mm",
+      "offset_bits": 200,
+      "bits": 11,
+      "minimum": -1000,
+      "maximum": 1000
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "last_height_mm",
+      "offset_bits": 211,
+      "bits": 10,
+      "minimum": 0,
+      "maximum": 1000
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "maximum_height_mm",
+      "offset_bits": 221,
+      "bits": 10,
+      "minimum": 0,
+      "maximum": 1000
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "height_valid",
+      "offset_bits": 231,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "height_source",
+      "offset_bits": 232,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "read_errors",
+      "offset_bits": 233,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "deadline_misses",
+      "offset_bits": 265,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "max_execution_us",
+      "offset_bits": 297,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "max_release_lateness_us",
+      "offset_bits": 329,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 4,
+      "subsystem": "imu",
+      "event": "orientation_health",
+      "scope": "payload",
+      "field": "age_ms",
+      "offset_bits": 361,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "payload",
+      "field": "nav_state",
+      "offset_bits": 110,
+      "bits": 4,
+      "minimum": 0,
+      "maximum": 11
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "payload",
+      "field": "action",
+      "offset_bits": 114,
+      "bits": 3,
+      "minimum": 0,
+      "maximum": 6
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "payload",
+      "field": "running",
+      "offset_bits": 117,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "payload",
+      "field": "manual",
+      "offset_bits": 118,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "payload",
+      "field": "safety_stop",
+      "offset_bits": 119,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "payload",
+      "field": "faults",
+      "offset_bits": 120,
+      "bits": 5,
+      "minimum": 0,
+      "maximum": 31
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "payload",
+      "field": "start_blockers",
+      "offset_bits": 125,
+      "bits": 14,
+      "minimum": 0,
+      "maximum": 16383
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "payload",
+      "field": "control_epoch",
+      "offset_bits": 139,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "payload",
+      "field": "motion_sequence",
+      "offset_bits": 171,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "payload",
+      "field": "profile_sequence",
+      "offset_bits": 187,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 5,
+      "subsystem": "navigation",
+      "event": "state_safety",
+      "scope": "payload",
+      "field": "scan_request_sequence",
+      "offset_bits": 203,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 6,
+      "subsystem": "ultrasonic",
+      "event": "raw_echo",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 6,
+      "subsystem": "ultrasonic",
+      "event": "raw_echo",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 6,
+      "subsystem": "ultrasonic",
+      "event": "raw_echo",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 6,
+      "subsystem": "ultrasonic",
+      "event": "raw_echo",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 6,
+      "subsystem": "ultrasonic",
+      "event": "raw_echo",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 6,
+      "subsystem": "ultrasonic",
+      "event": "raw_echo",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 6,
+      "subsystem": "ultrasonic",
+      "event": "raw_echo",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 6,
+      "subsystem": "ultrasonic",
+      "event": "raw_echo",
+      "scope": "payload",
+      "field": "angle_deg",
+      "offset_bits": 110,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 180
+    },
+    {
+      "kind": 6,
+      "subsystem": "ultrasonic",
+      "event": "raw_echo",
+      "scope": "payload",
+      "field": "phase",
+      "offset_bits": 118,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 6,
+      "subsystem": "ultrasonic",
+      "event": "raw_echo",
+      "scope": "payload",
+      "field": "raw_cm",
+      "offset_bits": 120,
+      "bits": 9,
+      "minimum": 0,
+      "maximum": 400
+    },
+    {
+      "kind": 6,
+      "subsystem": "ultrasonic",
+      "event": "raw_echo",
+      "scope": "payload",
+      "field": "attempt",
+      "offset_bits": 129,
+      "bits": 3,
+      "minimum": 1,
+      "maximum": 5
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "payload",
+      "field": "angle_deg",
+      "offset_bits": 110,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 180
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "payload",
+      "field": "phase",
+      "offset_bits": 118,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "payload",
+      "field": "filtered_cm",
+      "offset_bits": 120,
+      "bits": 9,
+      "minimum": 0,
+      "maximum": 400
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "payload",
+      "field": "valid_samples",
+      "offset_bits": 129,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 7,
+      "subsystem": "ultrasonic",
+      "event": "filtered_ray",
+      "scope": "payload",
+      "field": "attempts",
+      "offset_bits": 131,
+      "bits": 3,
+      "minimum": 1,
+      "maximum": 5
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "scan_status",
+      "offset_bits": 110,
+      "bits": 3,
+      "minimum": 0,
+      "maximum": 7
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "valid_rays",
+      "offset_bits": 113,
+      "bits": 4,
+      "minimum": 0,
+      "maximum": 13
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "closest_cm",
+      "offset_bits": 117,
+      "bits": 9,
+      "minimum": 0,
+      "maximum": 400
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "closest_angle_deg",
+      "offset_bits": 126,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 180
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "acoustic_span_cm",
+      "offset_bits": 134,
+      "bits": 10,
+      "minimum": 0,
+      "maximum": 800
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "left_clearance_cm",
+      "offset_bits": 144,
+      "bits": 9,
+      "minimum": 0,
+      "maximum": 400
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "right_clearance_cm",
+      "offset_bits": 153,
+      "bits": 9,
+      "minimum": 0,
+      "maximum": 400
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "profile_valid",
+      "offset_bits": 162,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "physical_width_valid",
+      "offset_bits": 163,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "acoustic_span_available",
+      "offset_bits": 164,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "age_ms",
+      "offset_bits": 165,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 8,
+      "subsystem": "ultrasonic",
+      "event": "profile_decision",
+      "scope": "payload",
+      "field": "profile_sequence",
+      "offset_bits": 181,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 9,
+      "subsystem": "commands",
+      "event": "command_outcome",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 9,
+      "subsystem": "commands",
+      "event": "command_outcome",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 9,
+      "subsystem": "commands",
+      "event": "command_outcome",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 9,
+      "subsystem": "commands",
+      "event": "command_outcome",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 9,
+      "subsystem": "commands",
+      "event": "command_outcome",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 9,
+      "subsystem": "commands",
+      "event": "command_outcome",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 9,
+      "subsystem": "commands",
+      "event": "command_outcome",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 9,
+      "subsystem": "commands",
+      "event": "command_outcome",
+      "scope": "payload",
+      "field": "opcode",
+      "offset_bits": 110,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 9,
+      "subsystem": "commands",
+      "event": "command_outcome",
+      "scope": "payload",
+      "field": "operation",
+      "offset_bits": 112,
+      "bits": 6,
+      "minimum": 0,
+      "maximum": 63
+    },
+    {
+      "kind": 9,
+      "subsystem": "commands",
+      "event": "command_outcome",
+      "scope": "payload",
+      "field": "outcome",
+      "offset_bits": 118,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 9,
+      "subsystem": "commands",
+      "event": "command_outcome",
+      "scope": "payload",
+      "field": "command_sequence",
+      "offset_bits": 120,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 10,
+      "subsystem": "system",
+      "event": "diagnostic_queue",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 10,
+      "subsystem": "system",
+      "event": "diagnostic_queue",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 10,
+      "subsystem": "system",
+      "event": "diagnostic_queue",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 10,
+      "subsystem": "system",
+      "event": "diagnostic_queue",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 10,
+      "subsystem": "system",
+      "event": "diagnostic_queue",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 10,
+      "subsystem": "system",
+      "event": "diagnostic_queue",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 10,
+      "subsystem": "system",
+      "event": "diagnostic_queue",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 10,
+      "subsystem": "system",
+      "event": "diagnostic_queue",
+      "scope": "payload",
+      "field": "queued",
+      "offset_bits": 110,
+      "bits": 6,
+      "minimum": 0,
+      "maximum": 32
+    },
+    {
+      "kind": 10,
+      "subsystem": "system",
+      "event": "diagnostic_queue",
+      "scope": "payload",
+      "field": "dropped",
+      "offset_bits": 116,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "payload",
+      "field": "ax_mg",
+      "offset_bits": 110,
+      "bits": 14,
+      "minimum": -4096,
+      "maximum": 4096
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "payload",
+      "field": "ay_mg",
+      "offset_bits": 124,
+      "bits": 14,
+      "minimum": -4096,
+      "maximum": 4096
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "payload",
+      "field": "az_mg",
+      "offset_bits": 138,
+      "bits": 14,
+      "minimum": -4096,
+      "maximum": 4096
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "payload",
+      "field": "mx_mgauss",
+      "offset_bits": 152,
+      "bits": 13,
+      "minimum": -2089,
+      "maximum": 2089
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "payload",
+      "field": "my_mgauss",
+      "offset_bits": 165,
+      "bits": 13,
+      "minimum": -2089,
+      "maximum": 2089
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "payload",
+      "field": "mz_mgauss",
+      "offset_bits": 178,
+      "bits": 13,
+      "minimum": -2089,
+      "maximum": 2089
+    },
+    {
+      "kind": 11,
+      "subsystem": "imu",
+      "event": "raw_sensor_axes",
+      "scope": "payload",
+      "field": "valid",
+      "offset_bits": 191,
+      "bits": 1,
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "kind": 12,
+      "subsystem": "imu",
+      "event": "motion_hump_event",
+      "scope": "header",
+      "field": "magic",
+      "offset_bits": 0,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 12,
+      "subsystem": "imu",
+      "event": "motion_hump_event",
+      "scope": "header",
+      "field": "session_id",
+      "offset_bits": 8,
+      "bits": 32,
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 12,
+      "subsystem": "imu",
+      "event": "motion_hump_event",
+      "scope": "header",
+      "field": "sequence",
+      "offset_bits": 40,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 12,
+      "subsystem": "imu",
+      "event": "motion_hump_event",
+      "scope": "header",
+      "field": "uptime_ms",
+      "offset_bits": 56,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 12,
+      "subsystem": "imu",
+      "event": "motion_hump_event",
+      "scope": "header",
+      "field": "kind",
+      "offset_bits": 88,
+      "bits": 4,
+      "minimum": 1,
+      "maximum": 12
+    },
+    {
+      "kind": 12,
+      "subsystem": "imu",
+      "event": "motion_hump_event",
+      "scope": "header",
+      "field": "severity",
+      "offset_bits": 92,
+      "bits": 2,
+      "minimum": 0,
+      "maximum": 3
+    },
+    {
+      "kind": 12,
+      "subsystem": "imu",
+      "event": "motion_hump_event",
+      "scope": "header",
+      "field": "dropped",
+      "offset_bits": 94,
+      "bits": 16,
+      "minimum": 0,
+      "maximum": 65535
+    },
+    {
+      "kind": 12,
+      "subsystem": "imu",
+      "event": "motion_hump_event",
+      "scope": "payload",
+      "field": "flags",
+      "offset_bits": 110,
+      "bits": 8,
+      "minimum": 0,
+      "maximum": 255
+    },
+    {
+      "kind": 12,
+      "subsystem": "imu",
+      "event": "motion_hump_event",
+      "scope": "payload",
+      "field": "state",
+      "offset_bits": 118,
+      "bits": 7,
+      "minimum": 0,
+      "maximum": 127
+    },
+    {
+      "kind": 12,
+      "subsystem": "imu",
+      "event": "motion_hump_event",
+      "scope": "payload",
+      "field": "completed_humps",
+      "offset_bits": 125,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    {
+      "kind": 12,
+      "subsystem": "imu",
+      "event": "motion_hump_event",
+      "scope": "payload",
+      "field": "impact_count",
+      "offset_bits": 157,
+      "bits": 32,
+      "minimum": 0,
+      "maximum": 4294967295
+    }
+  ],
+  "diagnostic_wire_sizes": {
+    "1": {
+      "meaningful_bits": 147,
+      "bytes": 19,
+      "padding_bits": 5
+    },
+    "2": {
+      "meaningful_bits": 335,
+      "bytes": 42,
+      "padding_bits": 1
+    },
+    "3": {
+      "meaningful_bits": 185,
+      "bytes": 24,
+      "padding_bits": 7
+    },
+    "4": {
+      "meaningful_bits": 377,
+      "bytes": 48,
+      "padding_bits": 7
+    },
+    "5": {
+      "meaningful_bits": 219,
+      "bytes": 28,
+      "padding_bits": 5
+    },
+    "6": {
+      "meaningful_bits": 132,
+      "bytes": 17,
+      "padding_bits": 4
+    },
+    "7": {
+      "meaningful_bits": 134,
+      "bytes": 17,
+      "padding_bits": 2
+    },
+    "8": {
+      "meaningful_bits": 197,
+      "bytes": 25,
+      "padding_bits": 3
+    },
+    "9": {
+      "meaningful_bits": 136,
+      "bytes": 17,
+      "padding_bits": 0
+    },
+    "10": {
+      "meaningful_bits": 132,
+      "bytes": 17,
+      "padding_bits": 4
+    },
+    "11": {
+      "meaningful_bits": 192,
+      "bytes": 24,
+      "padding_bits": 0
+    },
+    "12": {
+      "meaningful_bits": 189,
+      "bytes": 24,
+      "padding_bits": 3
+    }
+  },
+  "diagnostic_queue": {
+    "capacity": 32,
+    "max_frame_bytes": 48,
+    "packet_storage_bytes": 1536,
+    "note": "Fixed worst-case buffers; actual wire frames are17..48bytes; framework mutex/atomic containers and metadata separate"
   }
 }

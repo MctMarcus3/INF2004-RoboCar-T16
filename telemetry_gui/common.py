@@ -16,6 +16,10 @@ FIRMWARE_ROOT = Path(__file__).resolve().parents[1]
 _wire_spec = importlib.util.spec_from_file_location("csc16_robot_protocol", FIRMWARE_ROOT / "robot_protocol.py")
 wire = importlib.util.module_from_spec(_wire_spec)
 _wire_spec.loader.exec_module(wire)
+_debug_spec = importlib.util.spec_from_file_location("csc16_debug_protocol", FIRMWARE_ROOT / "debug_protocol.py")
+debug_wire = importlib.util.module_from_spec(_debug_spec)
+_debug_spec.loader.exec_module(debug_wire)
+
 
 
 def ascii_field(value, name, maximum, *, required=False):

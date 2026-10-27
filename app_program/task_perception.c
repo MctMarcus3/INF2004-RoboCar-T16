@@ -5,6 +5,7 @@
 #include "navigation_logic.h"
 #include "robot_navigation.h"
 #include "robot_scan.h"
+#include "robot_diagnostics.h"
 #include "obstacle_profile.h"
 #include "buddy4_runtime.h"
 #include "servo.h"
@@ -203,6 +204,8 @@ void perception_task(INT code, void *arg)
             continue;
         }
         scan.waiting = 0;
+        robot_diagnostics_sonar_raw(now, angle, scan.stage, cm,
+                                    scan.stage ? scan.attempts + 1U : 1U);
         if (!scan.stage)
         {
             if (cm > 0)
@@ -274,6 +277,7 @@ void perception_task(INT code, void *arg)
             continue;
         }
         unsigned filtered = scan.count == 3U ? median3(scan.d0, scan.d1, scan.d2) : 0U;
+        robot_diagnostics_sonar_ray(now, angle, scan.stage, filtered, scan.count, scan.attempts);
         unsigned ray = scan.stage == 1 ? coarse[scan.index] : scan.index;
         if (scan.stage == 2)
         {

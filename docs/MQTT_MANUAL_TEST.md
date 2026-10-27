@@ -34,9 +34,9 @@ firmware: its transport rejects these command lengths and its handler is absent.
 5. Wait for level/stationary IMU calibration and valid encoders. Forward sensing
    must be fresh with **more than 25 cm clearance**, including reverse/turn
    tests. The earlier 6 cm reading prevents enabling movement; no gate is bypassed.
-6. Open **MQTT manual test**, select its explicit enable checkbox, then press
-   **GP20 on the robot**. Fresh local readiness grants 15 seconds to click START.
-7. Click **START manual session**. Wait for **MANUAL ARMED** acknowledgement.
+6. Use the always-visible **Manual MQTT bench controls** panel. Press
+   **GP20 on the robot**. Fresh local readiness grants 15 seconds to click START / ENABLE.
+7. Click **START / ENABLE** (this also enables the PC session checkbox). Wait for **MANUAL ARMED** acknowledgement.
    START enables the manual session; it does not itself drive or start autonomy.
 8. Hold one direction button. The request is a **5 cm/s wheel-speed target**,
    with a 25% PWM output ceiling. Actual speed, direction and stopping still need

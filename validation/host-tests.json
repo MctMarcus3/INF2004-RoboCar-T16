@@ -1,223 +1,244 @@
 {
-  "utc": "2026-10-27T16:52:27.394063+00:00",
-  "native_programs": 30,
-  "python_programs": 5,
+  "utc": "2026-10-27T18:01:38.825962+00:00",
+  "native_programs": 32,
+  "python_programs": 6,
   "all_passed": true,
   "results": [
     {
+      "test": "test_lsm303_driver",
+      "exit_code": 0,
+      "elapsed_seconds": 0.032,
+      "output": "LSM303 driver: real init/register writes, endian/axis/scaling, invalid magnetic output, I2C/short transfer failures and cleanup passed (I2C simulated).\n",
+      "passed": true
+    },
+    {
+      "test": "test_robot_diagnostics",
+      "exit_code": 0,
+      "elapsed_seconds": 0.031,
+      "output": "Diagnostics: C/Python golden, checked ranges, nonblocking trylock, bounded32-frame queue, stale/wrap handling, three concurrent sensor producers and saturating loss counters passed.\n",
+      "passed": true
+    },
+    {
       "test": "test_diagnostic_scan",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.015,
       "output": "Diagnostic scan: real acquisition task, complete/partial/no-echo/canceled scans, center return, stopped-only ownership and readiness masks passed (sensor I/O simulated).\n",
       "passed": true
     },
     {
       "test": "test_mqtt_manual",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.032,
       "output": "MQTT manual: C/Python golden, local permission, fixed directions, sequence/time wrap, stale/replayed/malformed/session rejection, STOP and sender-based 500ms lease passed.\n",
       "passed": true
     },
     {
       "test": "test_manual_assessment",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.015,
       "output": "Assessment firmware: manual MQTT command API disabled.\n",
       "passed": true
     },
     {
       "test": "test_sonar_gate",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.016,
       "output": "Sonar gate: disabled boot, real echo, serialized concurrent revoke, canceled echo, 1000 denied admissions, stale rising/falling ISR rejection across revoke/re-enable and clean acquisition recovery passed (MMIO simulated).\n",
       "passed": true
     },
     {
       "test": "test_navigation_integration",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.015,
       "output": "Integrated navigation: encoder distance/turn/watchdog, packed13-ray profile, framed Code39, autonomous stop-scan-bypass-sweep-reacquisition, invalid-range safe hold passed (simulated). \n",
       "passed": true
     },
     {
       "test": "test_barcode_capture",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
-      "output": "Barcode IRQ/task ring: spatially normalised framed markers, overflow/recovery and concurrent producer/consumer passed (22 decoded, 278458 dropped edges).\n",
+      "elapsed_seconds": 0.031,
+      "output": "Barcode IRQ/task ring: spatially normalised framed markers, overflow/recovery and concurrent producer/consumer passed (20 decoded, 279136 dropped edges).\n",
       "passed": true
     },
     {
       "test": "test_terrain_height",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.016,
       "output": "Terrain height: known triangular hump, no level drift, stale/invalid odometry and incomplete recovery passed.\n",
       "passed": true
     },
     {
       "test": "test_config_record",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.016,
       "output": "Config records: torn writes, bit corruption, generation wrap, binary zeros and bounded sizes passed.\n",
       "passed": true
     },
     {
       "test": "test_runtime_profile",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.015,
       "output": "Runtime profile: bounded transactional parsing, invalid inputs and credential preservation passed; profile=504 bytes.\n",
       "passed": true
     },
     {
       "test": "test_full_protocol",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.032,
       "output": "Full protocol: C/Python 840-bit all-subsystem golden vector, heartbeat and invalid ranges passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy1_bridge",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.031,
       "output": "Buddy1 bridge: saved boot profile, bounded USB, malformed/overflow recovery, binary zero, diagnostic ownership and concurrent snapshots passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy1_network",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.015,
       "output": "Buddy1 network: owner callbacks, binary LWT/telemetry, bounded commands, stale snapshots, profile switch, DNS generation, timeout/backoff passed (mock transport).\n",
       "passed": true
     },
     {
       "test": "test_buddy1_network_manual",
       "exit_code": 0,
-      "elapsed_seconds": 0.079,
+      "elapsed_seconds": 0.032,
       "output": "Buddy1 network: owner callbacks, binary LWT/telemetry, bounded commands, stale snapshots, profile switch, DNS generation, timeout/backoff passed (mock transport).\n",
       "passed": true
     },
     {
       "test": "test_offline_test",
       "exit_code": 0,
-      "elapsed_seconds": 0.046,
+      "elapsed_seconds": 0.015,
       "output": "Offline test: readiness/delay, timed stop, faults, no re-arm and clock wrap passed.\n",
       "passed": true
     },
     {
       "test": "test_wifi_retry",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.016,
       "output": "Wi-Fi retries: startup failure, DHCP timeout/late lease, link/lease loss, backoff and clock wrap passed.\n",
       "passed": true
     },
     {
       "test": "test_encoder",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.016,
       "output": "Encoder: x4 forward/reverse, polarity, invalid edges, wrap and calibrated speed passed.\n",
       "passed": true
     },
     {
       "test": "test_fixed_math",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.031,
       "output": "Fixed maths: 36001 angle references, max 0.00 centidegrees, trig error 0.00003059; integer sqrt passed.\n",
       "passed": true
     },
     {
       "test": "test_imu_numeric",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.031,
       "output": "IMU 3D references: 21420 orientations, max error pitch=6 roll=11 heading=21 centidegrees.\n",
       "passed": true
     },
     {
       "test": "test_robot_protocol",
       "exit_code": 0,
-      "elapsed_seconds": 0.079,
+      "elapsed_seconds": 0.016,
       "output": "Vehicle protocol: golden 202-bit legacy frame, diagnostics only, 9901 rates and 273 mappings; RobotState=152 bytes.\n",
       "passed": true
     },
     {
       "test": "test_motion_feedback",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.031,
       "output": "Motion feedback: bounded noise tolerance, independent streaks, hard guards, stall and offline stop/recovery passed.\n",
       "passed": true
     },
     {
       "test": "test_speed_loop",
       "exit_code": 0,
-      "elapsed_seconds": 0.047,
+      "elapsed_seconds": 0.0,
       "output": "Wheel regulation: unequal simulated motors converge to 15 cm/s using different PWM commands.\n",
       "passed": true
     },
     {
       "test": "test_mqtt_receive",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.031,
       "output": "MQTT receive: every split, coalesced packets, embedded-zero STOP and malformed lengths passed.\n",
       "passed": true
     },
     {
       "test": "test_pid",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.016,
       "output": "Fixed PID: timing, small integral, saturation recovery, limits and overflow bounds passed.\n",
       "passed": true
     },
     {
       "test": "test_robot_state",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.031,
       "output": "Marcus shared state: stopped startup and coherent concurrent reads passed (host mutex model).\n",
       "passed": true
     },
     {
       "test": "test_imu_monitor",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.031,
       "output": "All imu_monitor tests passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy4_codec",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.016,
       "output": "Buddy4 codec: exhaustive pitch bounds, all byte codes, freshness and wire vectors passed.\n",
       "passed": true
     },
     {
       "test": "test_robot_shared",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.031,
       "output": "Shared state: four-thread stress, coherent snapshots, fault ownership and stale recovery passed (host mutex model).\n",
       "passed": true
     },
     {
       "test": "test_mqtt_publish",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.016,
       "output": "MQTT QoS0 framing: embedded zeros, two-byte lengths and bounds passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy4_runtime",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.031,
       "output": "Runtime: real processing + initialization retry, calibration rejection, read fault, recovery and overrun accounting passed (simulated sensor/kernel).\n",
       "passed": true
     },
     {
       "test": "buddy4_layout_report",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.016,
       "output": "Host sizeof buddy4_report_t=40 snapshot=56 sample=24 monitor=88 runtime=184\nPitch/hump field=1 byte; dedicated IMU payload=8 bytes.\nRobotState=152 PIDController=8 PIDConfig=16 EncoderCounter=12; vehicle payload=26 bytes.\nHost ABI sizes are not RP2040 linked RAM; runtime adds stacks/mutex/diagnostics.\n",
+      "passed": true
+    },
+    {
+      "test": "test_debug_protocol.py",
+      "exit_code": 0,
+      "elapsed_seconds": 0.343,
+      "output": "Diagnostic protocol: twelve exact variable-length minimum-bit records,1800 round trips, C golden, range/padding/source routing rejection passed; independent of liveness.\nActual C snapshot cross-language decode: all nine sensor/system record kinds, signed PWM/orientation, uint32 encoders, freshness and width decisions passed.\nAll C diagnostic descriptor widths/ranges match the desktop schema.\n",
       "passed": true
     },
     {
       "test": "test_full_protocol.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.406,
+      "elapsed_seconds": 0.407,
       "output": "Full protocol: shared schema, C golden, 65536 command words, 1000 round trips, freshness and source labels passed.\n",
       "passed": true
     },
@@ -231,21 +252,21 @@
     {
       "test": "test_dashboard.py",
       "exit_code": 0,
-      "elapsed_seconds": 1.735,
-      "output": "test_binary_bounds_padding_and_json_rejection (test_telemetry.BinaryTests.test_binary_bounds_padding_and_json_rejection) ... ok\ntest_diagnostic_only_and_rate_limits (test_telemetry.BinaryTests.test_diagnostic_only_and_rate_limits) ... ok\ntest_fault_labels (test_telemetry.BinaryTests.test_fault_labels) ... ok\ntest_full_snapshot_engineering_round_trip (test_telemetry.BinaryTests.test_full_snapshot_engineering_round_trip) ... ok\ntest_gui_profile_restore_and_target_change_clears_passwords (test_telemetry.ProfileTests.test_gui_profile_restore_and_target_change_clears_passwords) ... ok\ntest_invalid_profiles (test_telemetry.ProfileTests.test_invalid_profiles) ... ok\ntest_open_network_and_maximum_lengths (test_telemetry.ProfileTests.test_open_network_and_maximum_lengths) ... ok\ntest_profile_file_rejects_secrets_unknowns_and_nonobjects (test_telemetry.ProfileTests.test_profile_file_rejects_secrets_unknowns_and_nonobjects) ... ok\ntest_serial_contract_and_secret_exclusion (test_telemetry.ProfileTests.test_serial_contract_and_secret_exclusion) ... ok\ntest_serial_exact_ack_and_partial_lines (test_telemetry.ProfileTests.test_serial_exact_ack_and_partial_lines) ... ok\ntest_serial_rejects_misleading_ack_without_echoing_secrets (test_telemetry.ProfileTests.test_serial_rejects_misleading_ack_without_echoing_secrets) ... ok\ntest_windows_protected_password_storage_and_profile_binding (test_telemetry.ProfileTests.test_windows_protected_password_storage_and_profile_binding) ... ok\ntest_liveness_is_not_telemetry_or_broker_connection (test_telemetry.StateTests.test_liveness_is_not_telemetry_or_broker_connection) ... ok\ntest_long_outage_reconnect_reestablishes_sequence_baseline (test_telemetry.StateTests.test_long_outage_reconnect_reestablishes_sequence_baseline) ... ok\ntest_lwt_marks_offline_but_old_online_stays_rejected (test_telemetry.StateTests.test_lwt_marks_offline_but_old_online_stays_rejected) ... ok\ntest_retained_and_duplicate_heartbeats_cannot_refresh_liveness (test_telemetry.StateTests.test_retained_and_duplicate_heartbeats_cannot_refresh_liveness) ... ok\ntest_sequence_wrap_gap_old_reboot_and_retired_session (test_telemetry.StateTests.test_sequence_wrap_gap_old_reboot_and_retired_session) ... ok\ntest_slow_configured_telemetry_period_has_appropriate_freshness (test_telemetry.StateTests.test_slow_configured_telemetry_period_has_appropriate_freshness) ... ok\ntest_arm_requires_robot_ack_before_directions (test_manual_controls.ManualTests.test_arm_requires_robot_ack_before_directions) ... ok\ntest_assessment_and_simulator_do_not_enable_controls (test_manual_controls.ManualTests.test_assessment_and_simulator_do_not_enable_controls) ... ok\ntest_exact_lock_reasons_and_local_permission (test_manual_controls.ManualTests.test_exact_lock_reasons_and_local_permission) ... ok\ntest_focus_loss_stale_or_reboot_cannot_resume (test_manual_controls.ManualTests.test_focus_loss_stale_or_reboot_cannot_resume) ... ok\ntest_golden_and_bounds (test_manual_controls.ManualTests.test_golden_and_bounds) ... ok\ntest_hold_release_and_stop (test_manual_controls.ManualTests.test_hold_release_and_stop) ... ok\ntest_partial_profile_shows_returns_but_unresolved_edges_hide_width (test_manual_controls.ManualTests.test_partial_profile_shows_returns_but_unresolved_edges_hide_width) ... ok\ntest_sender_clock_and_sequence_wrap (test_manual_controls.ManualTests.test_sender_clock_and_sequence_wrap) ... ok\ntest_stopped_scan_is_diagnostic_and_cannot_run_during_driving (test_manual_controls.ManualTests.test_stopped_scan_is_diagnostic_and_cannot_run_during_driving) ... ok\n\n----------------------------------------------------------------------\nRan 27 tests in 0.413s\n\nOK\n",
+      "elapsed_seconds": 2.187,
+      "output": "test_binary_bounds_padding_and_json_rejection (test_telemetry.BinaryTests.test_binary_bounds_padding_and_json_rejection) ... ok\ntest_diagnostic_only_and_rate_limits (test_telemetry.BinaryTests.test_diagnostic_only_and_rate_limits) ... ok\ntest_fault_labels (test_telemetry.BinaryTests.test_fault_labels) ... ok\ntest_full_snapshot_engineering_round_trip (test_telemetry.BinaryTests.test_full_snapshot_engineering_round_trip) ... ok\ntest_gui_profile_restore_and_target_change_clears_passwords (test_telemetry.ProfileTests.test_gui_profile_restore_and_target_change_clears_passwords) ... ok\ntest_invalid_profiles (test_telemetry.ProfileTests.test_invalid_profiles) ... ok\ntest_open_network_and_maximum_lengths (test_telemetry.ProfileTests.test_open_network_and_maximum_lengths) ... ok\ntest_profile_file_rejects_secrets_unknowns_and_nonobjects (test_telemetry.ProfileTests.test_profile_file_rejects_secrets_unknowns_and_nonobjects) ... ok\ntest_serial_contract_and_secret_exclusion (test_telemetry.ProfileTests.test_serial_contract_and_secret_exclusion) ... ok\ntest_serial_exact_ack_and_partial_lines (test_telemetry.ProfileTests.test_serial_exact_ack_and_partial_lines) ... ok\ntest_serial_rejects_misleading_ack_without_echoing_secrets (test_telemetry.ProfileTests.test_serial_rejects_misleading_ack_without_echoing_secrets) ... ok\ntest_windows_protected_password_storage_and_profile_binding (test_telemetry.ProfileTests.test_windows_protected_password_storage_and_profile_binding) ... ok\ntest_liveness_is_not_telemetry_or_broker_connection (test_telemetry.StateTests.test_liveness_is_not_telemetry_or_broker_connection) ... ok\ntest_long_outage_reconnect_reestablishes_sequence_baseline (test_telemetry.StateTests.test_long_outage_reconnect_reestablishes_sequence_baseline) ... ok\ntest_lwt_marks_offline_but_old_online_stays_rejected (test_telemetry.StateTests.test_lwt_marks_offline_but_old_online_stays_rejected) ... ok\ntest_retained_and_duplicate_heartbeats_cannot_refresh_liveness (test_telemetry.StateTests.test_retained_and_duplicate_heartbeats_cannot_refresh_liveness) ... ok\ntest_sequence_wrap_gap_old_reboot_and_retired_session (test_telemetry.StateTests.test_sequence_wrap_gap_old_reboot_and_retired_session) ... ok\ntest_slow_configured_telemetry_period_has_appropriate_freshness (test_telemetry.StateTests.test_slow_configured_telemetry_period_has_appropriate_freshness) ... ok\ntest_arm_requires_robot_ack_before_directions (test_manual_controls.ManualTests.test_arm_requires_robot_ack_before_directions) ... ok\ntest_assessment_and_simulator_do_not_enable_controls (test_manual_controls.ManualTests.test_assessment_and_simulator_do_not_enable_controls) ... ok\ntest_exact_lock_reasons_and_local_permission (test_manual_controls.ManualTests.test_exact_lock_reasons_and_local_permission) ... ok\ntest_focus_loss_stale_or_reboot_cannot_resume (test_manual_controls.ManualTests.test_focus_loss_stale_or_reboot_cannot_resume) ... ok\ntest_golden_and_bounds (test_manual_controls.ManualTests.test_golden_and_bounds) ... ok\ntest_hold_release_and_stop (test_manual_controls.ManualTests.test_hold_release_and_stop) ... ok\ntest_imu_health_cannot_label_stale_source_sample_valid (test_manual_controls.ManualTests.test_imu_health_cannot_label_stale_source_sample_valid) ... ok\ntest_partial_profile_shows_returns_but_unresolved_edges_hide_width (test_manual_controls.ManualTests.test_partial_profile_shows_returns_but_unresolved_edges_hide_width) ... ok\ntest_sender_clock_and_sequence_wrap (test_manual_controls.ManualTests.test_sender_clock_and_sequence_wrap) ... ok\ntest_stop_ack_requires_new_live_same_boot_frame (test_manual_controls.ManualTests.test_stop_ack_requires_new_live_same_boot_frame) ... ok\ntest_stopped_scan_is_diagnostic_and_cannot_run_during_driving (test_manual_controls.ManualTests.test_stopped_scan_is_diagnostic_and_cannot_run_during_driving) ... ok\ntest_broad_wall_has_thirteen_echoes_but_no_bounded_width (test_obstacle_view.GeometryTests.test_broad_wall_has_thirteen_echoes_but_no_bounded_width) ... ok\ntest_equal_ranges_never_prove_servo_movement_or_physical_width (test_obstacle_view.GeometryTests.test_equal_ranges_never_prove_servo_movement_or_physical_width) ... ok\ntest_flat_box_face_uses_projected_depth_and_observed_background_edges (test_obstacle_view.GeometryTests.test_flat_box_face_uses_projected_depth_and_observed_background_edges) ... ok\ntest_internal_hole_splits_the_foreground_without_interpolation (test_obstacle_view.GeometryTests.test_internal_hole_splits_the_foreground_without_interpolation) ... ok\ntest_invalid_and_malformed_samples_do_not_invent_width (test_obstacle_view.GeometryTests.test_invalid_and_malformed_samples_do_not_invent_width) ... ok\ntest_missing_neighbour_is_not_treated_as_free_background (test_obstacle_view.GeometryTests.test_missing_neighbour_is_not_treated_as_free_background) ... ok\ntest_one_near_return_cannot_be_ignored_to_measure_the_far_wall (test_obstacle_view.GeometryTests.test_one_near_return_cannot_be_ignored_to_measure_the_far_wall) ... ok\ntest_sloped_face_does_not_require_a_constant_slant_range (test_obstacle_view.GeometryTests.test_sloped_face_does_not_require_a_constant_slant_range) ... ok\ntest_stale_disabled_unfinished_profiles_suppress_current_width (test_obstacle_view.GeometryTests.test_stale_disabled_unfinished_profiles_suppress_current_width) ... ok\ntest_two_objects_stay_separate_and_nearest_is_highlighted (test_obstacle_view.GeometryTests.test_two_objects_stay_separate_and_nearest_is_highlighted) ... ok\ntest_legacy_api_and_zoom_controls_render (test_obstacle_view.WidgetTests.test_legacy_api_and_zoom_controls_render) ... ok\ntest_partial_snapshot_can_show_supported_advisory_span (test_obstacle_view.WidgetTests.test_partial_snapshot_can_show_supported_advisory_span) ... ok\ntest_stale_view_never_relabels_previous_span_as_current (test_obstacle_view.WidgetTests.test_stale_view_never_relabels_previous_span_as_current) ... ok\ntest_wide_or_fixed_sensor_pattern_has_a_specific_hint (test_obstacle_view.WidgetTests.test_wide_or_fixed_sensor_pattern_has_a_specific_hint) ... ok\ntest_all_sensor_snapshots_and_rate_limit (test_sensor_logging.LogTests.test_all_sensor_snapshots_and_rate_limit) ... ok\ntest_diagnostic_replay_retained_boot_and_old_timestamp_rejected (test_sensor_logging.LogTests.test_diagnostic_replay_retained_boot_and_old_timestamp_rejected) ... ok\ntest_diagnostics_never_refresh_liveness_or_telemetry (test_sensor_logging.LogTests.test_diagnostics_never_refresh_liveness_or_telemetry) ... ok\ntest_jsonl_csv_exports_are_bounded_parseable_snapshots (test_sensor_logging.LogTests.test_jsonl_csv_exports_are_bounded_parseable_snapshots) ... ok\ntest_memory_filter_and_secret_exclusion (test_sensor_logging.LogTests.test_memory_filter_and_secret_exclusion) ... ok\ntest_pause_only_freezes_view_not_collection (test_sensor_logging.LogTests.test_pause_only_freezes_view_not_collection) ... ok\n\n----------------------------------------------------------------------\nRan 49 tests in 0.668s\n\nOK\n",
       "passed": true
     },
     {
       "test": "test_decode_imu.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.187,
+      "elapsed_seconds": 0.219,
       "output": "PC decoder: all byte codes and malformed frame rejection passed.\n",
       "passed": true
     },
     {
       "test": "../tools/check_minimum_bits.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.203,
+      "elapsed_seconds": 0.219,
       "output": "Minimum-bit guard: no floating-point types or literals in application firmware.\n",
       "passed": true
     }

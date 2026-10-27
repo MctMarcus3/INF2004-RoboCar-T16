@@ -51,7 +51,7 @@ def read_elf(path):
 
 def inspect(elf_path, uf2_path):
     elf, sections, symbols, segments = read_elf(elf_path)
-    required = ("usermain", "safety_task", "robocar_motion_task", "line_barcode_task",
+    required = ("robot_diagnostics_snapshot", "robot_diagnostics_take", "usermain", "safety_task", "robocar_motion_task", "line_barcode_task",
                 "buddy4_task", "navigation_task", "perception_task", "telemetry_mqtt_task",
                 "buddy1_network_poll", "config_store_save")
     for name in required:
@@ -144,6 +144,7 @@ if __name__ == "__main__":
         path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         for path in sources}
     result["python_protocol_sha256"] = hashlib.sha256((root / "robot_protocol.py").read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    result["debug_protocol_sha256"] = hashlib.sha256((root / "debug_protocol.py").read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     try:
         result["source_commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     except (OSError, subprocess.CalledProcessError):

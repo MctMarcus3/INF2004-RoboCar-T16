@@ -100,6 +100,23 @@ static void test_profile(void)
     assert(obstacle_distance_set(rays, 0, 0));
     p = obstacle_profile_analyze(rays);
     assert(p.right_clearance_cm == 0);
+    /* A wide flat face at40cm has longer edge slant ranges. The oldclosest+6
+     * radial rule split it, under-reporting the observed acoustic span. */
+    const unsigned flat[13] = {120, 120, 52, 46, 43, 41, 40, 41, 43, 46, 52, 120, 120};
+    for (unsigned i = 0; i < 13; ++i)
+    {
+        assert(obstacle_distance_set(rays, i, flat[i]));
+    }
+    p = obstacle_profile_analyze(rays);
+    assert(p.apparent_width_available && !p.boundary_open && !p.width_valid);
+    assert(p.apparent_width_cm >= 66 && p.apparent_width_cm <= 68);
+    /* Thirteen valid equal ranges still cannot establish physical edges. */
+    for (unsigned i = 0; i < 13; ++i)
+    {
+        assert(obstacle_distance_set(rays, i, 40));
+    }
+    p = obstacle_profile_analyze(rays);
+    assert(p.boundary_open && !p.apparent_width_available && !p.width_valid);
     memset(rays, 0, sizeof(rays));
     p = obstacle_profile_analyze(rays);
     assert(!p.valid && !p.width_valid);

@@ -29,8 +29,8 @@ The full-system entry point is [app_main.c](../app_program/app_main.c). Historic
 Buddy 5 bench code is explicitly selected only by
 `ROBOT_BUDDY5_ULTRASONIC_TEST`; the full-system build leaves that and the offline
 wheel test disabled. The older 26-byte vehicle and 8-byte IMU codecs remain for
-archived diagnostics/tests; **the active full-system MQTT schema is version 2,
-102-byte telemetry and 11-byte heartbeat**. The Tribunal's eight-byte total-frame
+archived diagnostics/tests; **the active full-system MQTT schema is version 3,
+105-byte telemetry and 11-byte heartbeat**. The Tribunal's eight-byte total-frame
 target was explicitly provisional and cannot hold the current required fields.
 
 Where drafts conflict, the implemented contract uses the documented ranges in
@@ -51,8 +51,8 @@ from this integrated image on this robot; no row below currently has that status
 **Unverified** includes all physical performance targets and the explicit partial
 requirements below.
 
-The reproducible [host test record](../validation/host-tests.json) reports 29 native
-programs and five Python programs, including 24 desktop unit tests. Native tests
+The reproducible [host test record](../validation/host-tests.json) reports 32 native
+programs and six Python programs, including 49 desktop unit tests. Native tests
 use host models/mutexes/mock peripherals, not RP2040 electrical inputs or scheduler
 timing. [PC integration evidence](../telemetry_gui/integration-results.json)
 records 13 checks using real local Mosquitto brokers, Paho, the binary simulator
@@ -103,9 +103,9 @@ Consult its timestamp/hash for the exact artifact being flashed.
 |---|---|---|
 | Field ranges, precision and minimum bits | [MINIMUM_BITS.md](MINIMUM_BITS.md), [MQTT_PROTOCOL.md](MQTT_PROTOCOL.md), shared wire field definition; packed application/scan/barcode fields and bounded integer arithmetic. Five faults use five meaningful bits with subsystem-owned updates. | Atomic/kernel/hardware containers and ABI padding still occupy addressable storage; meaningful bits must not be confused with allocated bytes. Full-range counters/timestamps retain their declared range. |
 | Safe shared packed data | Task mutexes for RobotState/IMU snapshots; atomic coherent encoder/IRQ exchange; bounded barcode ring; owner-only networking and copy-out snapshots. Host multi-thread stress and concurrent bridge tests pass. | Host mutex/atomic models do not measure RP2040 memory ordering, ISR latency or integrated lock timing. Disabling local interrupts alone would not protect SMP-shared fields. |
-| Message size and correctness | Current full telemetry: **816 bits / 102 bytes**; heartbeat: **84 bits / 11 bytes**; diagnostic commands one/two bytes. C/Python golden vectors, 1,000 full round trips, all 65,536 two-byte command words, malformed/range/padding cases; no raw PWM in full telemetry. | Historical 26-byte/8-byte messages describe less information and cannot be used as a like-for-like full-system compression ratio. MQTT/TCP/topic headers and fixed buffer allocation are separate costs. |
+| Message size and correctness | Current full telemetry: **840 bits / 105 bytes**; heartbeat: **84 bits / 11 bytes**; diagnostic commands one/two bytes. C/Python golden vectors, 1,000 full round trips, all 65,536 two-byte command words, malformed/range/padding cases; no raw PWM in full telemetry. | Historical 26-byte/8-byte messages describe less information and cannot be used as a like-for-like full-system compression ratio. MQTT/TCP/topic headers and fixed buffer allocation are separate costs. |
 | RAM comparison | Representation/layout reports and ARM ELF/link-map evidence are documented separately; manifest records static main RAM and reserved configuration flash. | Added subsystem integration changes the workload. Do not equate a smaller struct or payload with whole-system RAM savings; distinguish comparable baseline measurements from estimates. Runtime heap use, task/interrupt stack high-water and exhaustion margin still require hardware measurements. |
-| Correctness/performance | Strict host compile/syntax checks, 29 native + five Python program runs, concurrency models, binary interoperability and 13 local broker/GUI checks. | Full MCU timing, physical numeric accuracy and course functionality remain unverified. CR1's required no-unacceptable-performance-degradation demonstration is not complete until hardware measurements exist. |
+| Correctness/performance | Strict host compile/syntax checks, 32 native + six Python program runs, concurrency models, binary interoperability and 13 local broker/GUI checks. | Full MCU timing, physical numeric accuracy and course functionality remain unverified. CR1's required no-unacceptable-performance-degradation demonstration is not complete until hardware measurements exist. |
 
 The user-requested [MQTT manual controls](MQTT_MANUAL_TEST.md) are an optional
 bench profile, outside FR8's assessment scope. Default assessment firmware still
@@ -125,8 +125,8 @@ Confirm every cable and the ECHO voltage/level shifting before issuing
 restart; it does not itself test the hardware.
 
 Boot remains disarmed. GP20 requests local start only after calibrated/fresh
-sensor and motion readiness checks; GP21 requests local stop. MQTT cannot arm or
-drive the robot. Save network settings while disarmed, then physically verify
+sensor and motion readiness checks; GP21 requests local stop. Assessment MQTT cannot arm or
+drive the robot; the separate bench image permits supervised local-enabled manual testing. Save network settings while disarmed, then physically verify
 restart persistence. A saved home profile can be replaced over USB for school or
 the professor's broker without a firmware rebuild.
 
@@ -137,3 +137,18 @@ margin. Historical Buddy 5 isolated bench observations (including apparent width
 far exceeding the test objects) justify keeping physical width invalid; they do
 not verify this full-system image. The user still needs to flash manually and
 perform these measurements before assessment readiness can be claimed.
+
+
+### 28 October GUI/sensor-debug integration
+
+The top-down view, conservative projected-depth acoustic span, bounded binary
+sensor diagnostics and always-visible manual bench panel are documented in
+[SENSOR_DEBUG_AND_VISUALIZATION.md](SENSOR_DEBUG_AND_VISUALIZATION.md). IMU
+rejection/filter/timing/freshness fixes and remaining magnetic data-ready limits
+are in [IMU_REVIEW_20261028.md](IMU_REVIEW_20261028.md). Assessment FR8 remains
+unchanged; the manual bench profile is distinct. Diagnostic publications have
+bounded optional admission and do not become a navigation/liveness input.
+The software evidence is32 native programs, six Python programs including49
+GUI units, and29 isolated real-broker checks across the three integration suites.
+Physical servo rotation, echo voltage, width/heading/height accuracy, PID and
+full course/timing verification remain outstanding.

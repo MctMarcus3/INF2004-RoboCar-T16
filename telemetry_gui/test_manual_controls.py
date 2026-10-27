@@ -158,6 +158,27 @@ class ManualTests(unittest.TestCase):
         data["profile_age_ms"] = 15001
         self.assertIn("expired", self.window.display_value("closest_distance_cm",80,data,True))
 
+    def test_stop_ack_requires_new_live_same_boot_frame(self):
+        state = self.window.state
+        self.window._stop_pending = True
+        self.window._stop_request = (1234, state.sequence, self.now)
+        state.data.update(nav_state=0, motor_stopped=1)
+        state.connected = False
+        self.window.manual_tick(self.now)
+        self.assertTrue(self.window._stop_pending)
+        state.connected = True
+        self.window.manual_tick(self.now)
+        self.assertTrue(self.window._stop_pending)
+        state.received_at = self.now + .1
+        state.sequence = (state.sequence+1) & 65535
+        self.window.manual_tick(self.now+.1)
+        self.assertFalse(self.window._stop_pending)
+
+    def test_imu_health_cannot_label_stale_source_sample_valid(self):
+        text = self.window.display_value("imu_health",1,{"imu_flags":3,"imu_age_ms":101},True)
+        self.assertIn("STALE", text)
+        self.assertNotIn("VALID", text)
+
     def test_sender_clock_and_sequence_wrap(self):
         manual = ManualSession()
         manual.sequence = 65535

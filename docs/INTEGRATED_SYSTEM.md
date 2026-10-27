@@ -255,3 +255,7 @@ successful build/link does not prove peripheral timing or physical operation.
 Read the traceability and representation reports for exact tested scope. No
 physical robot, Wi-Fi association, USB configuration, PID tuning, sensor accuracy
 or complete track run has been verified by this software-only integration.
+
+
+For the28 October top-down obstacle view, sensor log filters/exports, IMU fixes
+and always-visible manual MQTT panel, see [the updated sensor/debug guide](SENSOR_DEBUG_AND_VISUALIZATION.md).

@@ -141,3 +141,29 @@ multi-ray cluster with observed, nonzero exterior returns on both sides.
 Physical width_valid remains zero pending calibration. A broad wall, an object
 outside the scan limits, or a sensor that never physically rotates cannot
 produce a bounded width. The profile expires in the GUI after 15 seconds.
+
+
+## Optional sensor diagnostics on the telemetry topic
+
+`debug_protocol.py` defines a separate exact schema with marker0xD4. The GUI
+routes only14..48-byte0xD4 frames to its diagnostic decoder;105-byte telemetry
+and11-byte heartbeat retain their existing codecs and sequence streams.
+The diagnostic header is110 bits: marker8, session32, sequence16, uptime32,
+kind4, severity2, cumulative dropped16. Kind-specific payloads and final zero
+padding are strictly checked. The twelve kinds cover network, wheel feedback,
+line/barcodes, IMU health, navigation, raw sonar echoes, median rays, profile
+decisions, command outcomes, queue statistics, raw IMU axes and motion/hump
+counter events. Exact bit offsets/ranges are exported in the validation folder.
+
+The32-slot queue admits with TMO_POL, counts dropped events and discards backlog
+older than10 seconds. Normal heartbeat/full telemetry has publication priority;
+at most two diagnostics are attempted per50 ms. Failed optional publication
+counts as debug loss. No diagnostic is a command or navigation dependency.
+
+Desktop debug reception requires a current live Pico boot established by normal
+telemetry/heartbeat. It rejects retained data, wrong sessions, replay/old sequences
+and stale events. Debug data never calls TelemetryState.receive and cannot keep a
+robot ONLINE or make stale control data fresh. Record UTC arrival time and Pico
+uptime separately. Command-outcome records distinguish queued/published commands
+from firmware acceptance; motor target/state acknowledgements are still separate
+from physical motion verification. See SENSOR_DEBUG_AND_VISUALIZATION.md.

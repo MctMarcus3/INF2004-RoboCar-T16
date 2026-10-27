@@ -3,16 +3,16 @@ CC ?= cc
 PYTHON ?= python3
 CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -Werror -O2
 CPPFLAGS += -I../app_program
-TARGETS = test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
+TARGETS = test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
 ifneq ($(strip $(PICO_SDK_PATH)),)
 TARGETS += test_buddy1_network
 TARGETS += test_buddy1_network_manual
 
-test_buddy1_network: test_buddy1_network.c ../app_program/buddy1_network.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -DBUDDY1=1 -DTM_WIFI_DHCP=1 -DTM_WIFI_TCP=0 -DTM_WIFI_STATIC=0 -DTM_WIFI_DNS=1 -DTM_WIFI_JOIN=1 -I../lib/libnet/lwip/include -I"$(PICO_SDK_PATH)/lib/lwip/src/include" -I"$(PICO_SDK_PATH)/src/rp2_common/pico_lwip/include" $^ -o $@
+test_buddy1_network: test_buddy1_network.c ../app_program/buddy1_network.c diagnostics_stubs.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY1=1 -DTM_WIFI_DHCP=1 -DTM_WIFI_TCP=0 -DTM_WIFI_STATIC=0 -DTM_WIFI_DNS=1 -DTM_WIFI_JOIN=1 -I../lib/libnet/lwip/include -I"$(PICO_SDK_PATH)/lib/lwip/src/include" -I"$(PICO_SDK_PATH)/src/rp2_common/pico_lwip/include" $^ -o $@
 
-test_buddy1_network_manual: test_buddy1_network.c ../app_program/buddy1_network.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -DBUDDY1=1 -DROBOT_MQTT_MANUAL_TEST=1 -DTM_WIFI_DHCP=1 -DTM_WIFI_TCP=0 -DTM_WIFI_STATIC=0 -DTM_WIFI_DNS=1 -DTM_WIFI_JOIN=1 -I../lib/libnet/lwip/include -I"$(PICO_SDK_PATH)/lib/lwip/src/include" -I"$(PICO_SDK_PATH)/src/rp2_common/pico_lwip/include" $^ -o $@
+test_buddy1_network_manual: test_buddy1_network.c ../app_program/buddy1_network.c diagnostics_stubs.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY1=1 -DROBOT_MQTT_MANUAL_TEST=1 -DTM_WIFI_DHCP=1 -DTM_WIFI_TCP=0 -DTM_WIFI_STATIC=0 -DTM_WIFI_DNS=1 -DTM_WIFI_JOIN=1 -I../lib/libnet/lwip/include -I"$(PICO_SDK_PATH)/lib/lwip/src/include" -I"$(PICO_SDK_PATH)/src/rp2_common/pico_lwip/include" $^ -o $@
 endif
 .PHONY: all test clean syntax
 all: $(TARGETS)
@@ -92,6 +92,8 @@ syntax:
 test: all syntax
 	./test_mqtt_manual
 	./test_manual_assessment
+	./test_lsm303_driver
+	./test_robot_diagnostics
 	./test_diagnostic_scan
 	./test_sonar_gate
 	./test_navigation_integration
@@ -105,6 +107,7 @@ ifneq ($(strip $(PICO_SDK_PATH)),)
 	./test_buddy1_network
 	./test_buddy1_network_manual
 endif
+	$(PYTHON) test_debug_protocol.py
 	$(PYTHON) test_full_protocol.py
 	./test_offline_test
 	./test_wifi_retry
@@ -131,5 +134,12 @@ clean:
 	rm -f $(TARGETS)
 
 
-test_diagnostic_scan: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c
+test_diagnostic_scan: test_diagnostic_scan.c fake_kernel.c diagnostics_stubs.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config $^ -pthread -o $@
+
+
+test_lsm303_driver: test_lsm303_driver.c ../app_program/lsm303dlhc_utk.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Ilsm303_stubs -Istubs -DLSM303_HOST_TEST $^ -o $@
+
+test_robot_diagnostics: test_robot_diagnostics.c ../app_program/robot_diagnostics.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@

@@ -39,7 +39,7 @@ RobotState,robot_state.h,left_kd_gain,uint16_t,,,"0..65535 fixed-point gain; ste
 RobotState,robot_state.h,right_kp_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
 RobotState,robot_state.h,right_ki_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
 RobotState,robot_state.h,right_kd_gain,uint16_t,,,"0..65535 fixed-point gain; step 0.001, physical range 0..65.535"
-RobotState,robot_state.h,nav_state,unsigned int,4,,"nine navigation states, 0..8"
+RobotState,robot_state.h,nav_state,unsigned int,4,,"nine assessment plus three optional manual navigation states, 0..11"
 RobotState,robot_state.h,application_ready,unsigned int,1,,boolean 0/1
 RobotState,robot_state.h,line_state,unsigned int,3,,"six line states, 0..5"
 RobotState,robot_state.h,safety_stop,unsigned int,1,,boolean 0/1
@@ -98,7 +98,7 @@ NavigationCore,navigation_logic.h,request,MotionRequest,,,nested measured applic
 NavigationCore,navigation_logic.h,since_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
 NavigationCore,navigation_logic.h,barcode_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
 NavigationCore,navigation_logic.h,profile_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
-NavigationCore,navigation_logic.h,state,unsigned int,4,,"nine navigation states, 0..8"
+NavigationCore,navigation_logic.h,state,unsigned int,4,,"nine assessment plus three optional manual navigation states, 0..11"
 NavigationCore,navigation_logic.h,stage,unsigned int,3,,"navigation stages 0..7, including terminal stage"
 NavigationCore,navigation_logic.h,left_side,unsigned int,1,,boolean 0/1
 NavigationCore,navigation_logic.h,search_left,unsigned int,1,,boolean 0/1
@@ -338,3 +338,15 @@ LocalButtonState,robot_navigation.c,start_count,unsigned int,3,,"0..4 debounce s
 LocalButtonState,robot_navigation.c,stop_count,unsigned int,3,,"0..4 debounce samples, saturating at 4"
 LocalButtonState,robot_navigation.c,start_held,unsigned int,1,,boolean 0/1
 LocalButtonState,robot_navigation.c,stop_held,unsigned int,1,,boolean 0/1
+DiagnosticField,robot_diagnostics.c,bits,unsigned int,6,,"wire field width, 1..32"
+DiagnosticField,robot_diagnostics.c,minimum,int16_t,,,signed lower bound -18000..0; int16 sufficient
+DiagnosticField,robot_diagnostics.c,maximum,uint32_t,,,"full uint32 upper range, up to4294967295"
+DiagnosticQueueState,robot_diagnostics.c,head,unsigned int,5,,0..31 ring index
+DiagnosticQueueState,robot_diagnostics.c,tail,unsigned int,5,,0..31 ring index
+DiagnosticQueueState,robot_diagnostics.c,used,unsigned int,6,,0..32 queue count
+DiagnosticPreviousState,robot_diagnostics.c,nav,unsigned int,4,,0..11 plus uninitialized15
+DiagnosticPreviousState,robot_diagnostics.c,faults,unsigned int,6,,five faults plus uninitialized63
+DiagnosticPreviousState,robot_diagnostics.c,line,unsigned int,3,,six states plus uninitialized7
+DiagnosticPreviousState,robot_diagnostics.c,imu_flags,unsigned int,8,,eight independent flags
+DiagnosticPreviousState,robot_diagnostics.c,imu_state,unsigned int,7,,seven defined state bits
+DiagnosticPreviousState,robot_diagnostics.c,link,unsigned int,5,,wifi/mqtt2 + phase3; uninitialized31

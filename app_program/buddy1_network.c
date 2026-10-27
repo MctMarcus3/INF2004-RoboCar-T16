@@ -9,6 +9,7 @@
 #include "lwip/netif.h"
 #include "lwip/sys.h"
 #include "buddy1.h"
+#include "robot_diagnostics_wire.h"
 extern uint64_t time_us_64(void);
 extern uint32_t lwip_utk_rand(void);
 extern void robot_heartbeat_encode(uint32_t, uint16_t, uint32_t, bool, uint8_t *);
@@ -17,6 +18,7 @@ static RuntimeProfile profile;
 static uint32_t dns_generation, generation, retry_at, connect_at, next_telemetry, next_heartbeat,
     request_generation;
 static uint16_t sequence, heartbeat_sequence;
+static uint32_t next_diagnostics;
 static mqtt_client_t *client;
 static char session_name[24];
 static uint8_t will_message[BUDDY1_HEARTBEAT_BYTES];
@@ -300,6 +302,26 @@ void buddy1_network_poll(void)
                 }
             }
             next_telemetry = now + buddy1_period_ms();
+        }
+        if ((int32_t)(now - next_diagnostics) >= 0)
+        {
+            /* Debug traffic has a separate sequence and never replaces a live
+             * full snapshot/heartbeat. Bound work and bandwidth per radio release. */
+            for (unsigned budget = 0; budget < 2U; ++budget)
+            {
+                uint8_t debug[ROBOT_DIAGNOSTIC_BYTES];
+                size_t bytes = robot_diagnostics_take(debug, now);
+                if (!bytes)
+                {
+                    break;
+                }
+                if (mqtt_publish(client, profile.telemetry, debug, (u16_t)bytes, 0, 0, NULL,
+                                 NULL) != ERR_OK)
+                {
+                    robot_diagnostics_publish_failed();
+                }
+            }
+            next_diagnostics = now + 50U;
         }
     }
     link.mqtt_connected = state.connected && state.subscribed;

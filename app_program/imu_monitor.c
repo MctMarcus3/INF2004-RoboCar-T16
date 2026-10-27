@@ -243,9 +243,12 @@ bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const i
         return false;
     }
     uint32_t magnitude = fx_isqrt((int64_t)ax * ax + (int64_t)ay * ay + (int64_t)az * az);
-    if (!magnitude)
+    if (magnitude < 250U)
     {
-        return false; /* gravity-based orientation undefined */
+        /* A near-free-fall/noise vector does not support gravity-based tilt.
+         * This is a conservative software observability gate, not a measured
+         * sensor accuracy bound. Impact samples remain observable separately. */
+        return false;
     }
     int32_t mx = s->mx_mgauss - m->mag_offset_x_mgauss;
     int32_t my = s->my_mgauss - m->mag_offset_y_mgauss;
@@ -255,8 +258,16 @@ bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const i
     int32_t roll = raw_roll, pitch = raw_pitch;
     if (m->initialized)
     {
-        roll = (c->tilt_alpha_milli * m->roll_cd + (1000 - (int)c->tilt_alpha_milli) * raw_roll) /
-               1000;
+        roll = m->roll_cd +
+               (1000 - (int)c->tilt_alpha_milli) * heading_difference(raw_roll, m->roll_cd) / 1000;
+        if (roll > 18000)
+        {
+            roll -= 36000;
+        }
+        if (roll < -18000)
+        {
+            roll += 36000;
+        }
         pitch =
             (c->tilt_alpha_milli * m->pitch_cd + (1000 - (int)c->tilt_alpha_milli) * raw_pitch) /
             1000;
@@ -314,8 +325,13 @@ bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const i
         {
             heading -= 36000;
         }
-        m->turn_ddps = fx_clamp((int64_t)heading_difference(heading, m->heading_cd) * 100000 / dt,
-                                -7200, 7200);
+        /* Rate belongs to the real measurement interval. The integrator's
+         * bounded dt must not make a late measurement appear to turn faster. */
+        m->turn_ddps = actual_dt > UINT32_MAX
+                           ? 0
+                           : fx_clamp((int64_t)heading_difference(heading, m->heading_cd) * 100000 /
+                                          (int64_t)actual_dt,
+                                      -7200, 7200);
         m->heading_cd = heading;
         update_hump(m, c, dt);
     }

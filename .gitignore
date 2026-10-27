@@ -77,3 +77,7 @@ validation/representation_*/
 *.secrets
 
 tests/test_diagnostic_scan
+
+tests/test_lsm303_driver
+tests/test_robot_diagnostics
+telemetry_gui/logs/

@@ -32,8 +32,8 @@ a newer start, stop, manual permission or stopped scan with stale state.
 4. Wait for a live heartbeat, fresh data, calibrated IMU and valid encoders.
    Maintain more than 25 cm forward clearance, also for reverse/turn tests.
    Use 200 ms telemetry. The manual tab now states any remaining blocker.
-5. Tick **Enable the bench controls**, then press and release the physical
-   **GP20** button. Click **START manual session** within 15 seconds.
+5. Press and release the physical **GP20** button. Click **START / ENABLE**
+   in the always-visible manual panel within 15 seconds; START also opts in on the PC.
    Wait for **MANUAL ARMED**, then hold a direction button. Release requests zero
    speed. **STOP / disarm** or local **GP21** ends the permission. Repeat GP20
    before another manual session. Changing windows also ends the session.
@@ -76,3 +76,7 @@ test reports for executed results.
 Actual motor direction/speed/braking, PID tuning, physical servo rotation, ECHO
 voltage, sensor calibration, width accuracy and full autonomous operation still
 require hardware tests. No real robot driving was performed by these tests.
+
+
+For the28 October top-down obstacle view, sensor log filters/exports, IMU fixes
+and always-visible manual MQTT panel, see [the updated sensor/debug guide](SENSOR_DEBUG_AND_VISUALIZATION.md).

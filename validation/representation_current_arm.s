@@ -445,6 +445,42 @@ audit_size_LocalButtonState:
 	.size	audit_align_LocalButtonState, 4
 audit_align_LocalButtonState:
 	.space	4
+	.global	audit_size_DiagnosticField
+	.align	2
+	.type	audit_size_DiagnosticField, %object
+	.size	audit_size_DiagnosticField, 8
+audit_size_DiagnosticField:
+	.space	8
+	.global	audit_align_DiagnosticField
+	.align	2
+	.type	audit_align_DiagnosticField, %object
+	.size	audit_align_DiagnosticField, 4
+audit_align_DiagnosticField:
+	.space	4
+	.global	audit_size_DiagnosticQueueState
+	.align	2
+	.type	audit_size_DiagnosticQueueState, %object
+	.size	audit_size_DiagnosticQueueState, 4
+audit_size_DiagnosticQueueState:
+	.space	4
+	.global	audit_align_DiagnosticQueueState
+	.align	2
+	.type	audit_align_DiagnosticQueueState, %object
+	.size	audit_align_DiagnosticQueueState, 4
+audit_align_DiagnosticQueueState:
+	.space	4
+	.global	audit_size_DiagnosticPreviousState
+	.align	2
+	.type	audit_size_DiagnosticPreviousState, %object
+	.size	audit_size_DiagnosticPreviousState, 8
+audit_size_DiagnosticPreviousState:
+	.space	8
+	.global	audit_align_DiagnosticPreviousState
+	.align	2
+	.type	audit_align_DiagnosticPreviousState, %object
+	.size	audit_align_DiagnosticPreviousState, 4
+audit_align_DiagnosticPreviousState:
+	.space	4
 	.global	audit_size_atomic_uchar
 	.align	2
 	.type	audit_size_atomic_uchar, %object

@@ -8,6 +8,7 @@
 #include "buddy4_runtime.h"
 #include "manual_test.h"
 #include "robot_scan.h"
+#include "robot_diagnostics.h"
 _Static_assert(ROBOT_FULL_BYTES == BUDDY1_SNAPSHOT_BYTES, "Wire snapshot size mismatch");
 
 void telemetry_mqtt_task(INT stacd, void *exinf)
@@ -19,6 +20,7 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
         /* Provisioning and explicit flash save execute in this task on core0,
          * outside all SDK callbacks. USB/network owners never wait on flash. */
         buddy1_console_poll();
+        robot_diagnostics_set_session(buddy1_session_id());
         for (unsigned budget = 0; budget < 16U; ++budget)
         {
             uint8_t payload[BUDDY1_MAX_COMMAND_BYTES];
@@ -27,23 +29,37 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
             {
                 break;
             }
+#if ROBOT_MQTT_MANUAL_TEST
             if (size == MANUAL_COMMAND_BYTES)
             {
-                (void)robot_manual_receive(payload, (size_t)size, buddy1_session_id(),
-                                           (uint32_t)(buddy4_time_us() / 1000U));
+                uint32_t stamp = (uint32_t)(buddy4_time_us() / 1000U);
+                bool accepted =
+                    robot_manual_receive(payload, (size_t)size, buddy1_session_id(), stamp);
+                uint16_t command_sequence = 0;
+                for (unsigned bit = 0; bit < 16U; ++bit)
+                {
+                    command_sequence |=
+                        ((uint16_t)(payload[(37U + bit) / 8U] >> ((37U + bit) % 8U)) & 1U) << bit;
+                }
+                robot_diagnostics_command(stamp, 3U, (payload[0] >> 2U) & 7U, accepted ? 0U : 1U,
+                                          command_sequence);
                 continue;
             }
+#endif
             RobotCommand command;
             if (!robot_command_decode(payload, (size_t)size, &command))
             {
+                robot_diagnostics_command((uint32_t)(buddy4_time_us() / 1000U), payload[0] & 3U,
+                                          63U, 2U, 0);
                 continue;
             }
+            unsigned outcome = 0;
             if (command.kind == 0)
             {
                 if (command.code == 1)
                 {
                     robot_state_lock();
-                    (void)robot_scan_request_locked(robot_state_get());
+                    outcome = robot_scan_request_locked(robot_state_get()) ? 0U : 3U;
                     robot_state_unlock();
                 }
                 buddy1_request_status();
@@ -60,6 +76,11 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
                 robot_state_unlock();
                 buddy1_request_status();
             }
+            robot_diagnostics_command((uint32_t)(buddy4_time_us() / 1000U), command.kind,
+                                      command.kind == 0   ? command.code
+                                      : command.kind == 2 ? command.code
+                                                          : 0,
+                                      outcome, 0);
         }
         Buddy1Link link;
         uint64_t now = buddy4_time_us();
@@ -88,6 +109,7 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
         uint32_t session = buddy1_session_id();
         if (session)
         {
+            robot_diagnostics_snapshot((uint32_t)(now / 1000U), &vehicle, &imu, faults);
             uint8_t payload[ROBOT_FULL_BYTES];
             if (robot_full_encode(&vehicle, &imu, faults, session, 0, (uint32_t)(now / 1000U),
                                   buddy1_period_ms(), payload))

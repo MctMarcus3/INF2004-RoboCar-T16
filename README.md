@@ -407,3 +407,7 @@ SDK under Infineon's own terms. It is not redistributed here.
 | T-License 2.1 and 2.2 | TRON Forum, distributed with the upstream µT-Kernel 3.0 release |
 | Apache-2.0 | The canonical text from apache.org |
 | BSD-3-Clause (Raspberry Pi) | `LICENSE.TXT` from the Pico SDK repository |
+
+
+For the28 October top-down obstacle view, sensor log filters/exports, IMU fixes
+and always-visible manual MQTT panel, see [the updated sensor/debug guide](docs/SENSOR_DEBUG_AND_VISUALIZATION.md).

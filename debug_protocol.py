@@ -1,0 +1,145 @@
+"""Compact bounded firmware diagnostics, independent of robot liveness frames.
+
+Magic0xD4 identifies this exact diagnostic schema. LSB-first header is110bits:
+magic8/session32/sequence16/uptime32/kind4/severity2/cumulative_dropped16.
+Each kind has a fixed checked payload; all final padding bits must be zero.
+No strings, credentials, arbitrary memory or C struct layouts are transmitted.
+"""
+MAGIC = 0xD4
+MAX_BYTES = 48
+SEVERITIES = ("DEBUG", "INFO", "WARNING", "ERROR")
+HEADER = (("magic",8,0,255),("session_id",32,1,0xffffffff),
+          ("sequence",16,0,65535),("uptime_ms",32,0,0xffffffff),
+          ("kind",4,1,12),("severity",2,0,3),("dropped",16,0,65535))
+
+SCHEMAS = {
+ 1: ("network", "link_status", (
+     ("wifi_connected",1,0,1),("mqtt_connected",1,0,1),("wifi_phase",3,0,6),("ip_addr",32,0,0xffffffff))),
+ 2: ("motors", "wheel_feedback", (
+     ("left_target_dcms",11,-1000,1000),("right_target_dcms",11,-1000,1000),
+     ("left_speed_dcms",11,-1000,1000),("right_speed_dcms",11,-1000,1000),
+     ("left_pwm_percent",8,-100,100),("right_pwm_percent",8,-100,100),
+     ("left_encoder_count",32,0,0xffffffff),("right_encoder_count",32,0,0xffffffff),
+     ("left_invalid",16,0,65535),("right_invalid",16,0,65535),
+     ("motor_stopped",1,0,1),("motion_busy",1,0,1),("motion_failed",1,0,1),
+     ("encoder_valid",1,0,1),("encoder_calibrated",1,0,1),
+     ("deadline_misses",32,0,0xffffffff),("max_execution_us",32,0,0xffffffff))),
+ 3: ("line", "ir_barcode", (
+     ("left_ir",1,0,1),("right_ir",1,0,1),("line_state",3,0,5),("barcode",6,0,63),
+     ("barcode_sequence",16,0,65535),("dropped_edges",32,0,0xffffffff),("age_ms",16,0,65535))),
+ 4: ("imu", "orientation_health", (
+     ("flags",8,0,255),("pitch_cd",15,-9000,9000),("roll_cd",16,-18000,18000),
+     ("heading_cd",16,0,35999),("turn_ddps",14,-7200,7200),("acceleration_mg",14,0,14188),
+     ("state",7,0,127),("current_height_mm",11,-1000,1000),("last_height_mm",10,0,1000),
+     ("maximum_height_mm",10,0,1000),("height_valid",1,0,1),("height_source",1,0,1),
+     ("read_errors",32,0,0xffffffff),("deadline_misses",32,0,0xffffffff),
+     ("max_execution_us",32,0,0xffffffff),("max_release_lateness_us",32,0,0xffffffff),("age_ms",16,0,65535))),
+ 5: ("navigation", "state_safety", (
+     ("nav_state",4,0,11),("action",3,0,6),("running",1,0,1),("manual",1,0,1),
+     ("safety_stop",1,0,1),("faults",5,0,31),("start_blockers",14,0,16383),
+     ("control_epoch",32,0,0xffffffff),("motion_sequence",16,0,65535),
+     ("profile_sequence",16,0,65535),("scan_request_sequence",16,0,65535))),
+ 6: ("ultrasonic", "raw_echo", (
+     ("angle_deg",8,0,180),("phase",2,0,3),("raw_cm",9,0,400),("attempt",3,1,5))),
+ 7: ("ultrasonic", "filtered_ray", (
+     ("angle_deg",8,0,180),("phase",2,0,3),("filtered_cm",9,0,400),
+     ("valid_samples",2,0,3),("attempts",3,1,5))),
+ 8: ("ultrasonic", "profile_decision", (
+     ("scan_status",3,0,7),("valid_rays",4,0,13),("closest_cm",9,0,400),
+     ("closest_angle_deg",8,0,180),("acoustic_span_cm",10,0,800),
+     ("left_clearance_cm",9,0,400),("right_clearance_cm",9,0,400),
+     ("profile_valid",1,0,1),("physical_width_valid",1,0,1),
+     ("acoustic_span_available",1,0,1),("age_ms",16,0,65535),("profile_sequence",16,0,65535))),
+ 9: ("commands", "command_outcome", (
+     ("opcode",2,0,3),("operation",6,0,63),("outcome",2,0,3),("command_sequence",16,0,65535))),
+ 10: ("system", "diagnostic_queue", (("queued",6,0,32),("dropped",16,0,65535))),
+ 11: ("imu", "raw_sensor_axes", (
+     ("ax_mg",14,-4096,4096),("ay_mg",14,-4096,4096),("az_mg",14,-4096,4096),
+     ("mx_mgauss",13,-2089,2089),("my_mgauss",13,-2089,2089),("mz_mgauss",13,-2089,2089),
+     ("valid",1,0,1))),
+ 12: ("imu", "motion_hump_event", (
+     ("flags",8,0,255),("state",7,0,127),("completed_humps",32,0,0xffffffff),("impact_count",32,0,0xffffffff))),
+}
+
+
+def is_diagnostic(payload):
+    """Routing hint only; decode_diagnostic performs exact validation."""
+    return isinstance(payload,(bytes,bytearray)) and 14 <= len(payload) <= MAX_BYTES and payload[0] == MAGIC
+
+
+def _pack(fields, values):
+    word = offset = 0
+    for name,bits,minimum,maximum in fields:
+        value = values[name]
+        if type(value) is not int or not minimum <= value <= maximum:
+            raise ValueError(f"Diagnostic {name} outside {minimum}..{maximum}")
+        word |= (value-minimum) << offset
+        offset += bits
+    return word,offset
+
+
+def encode_diagnostic(kind, fields, *, session_id=1, sequence=0, uptime_ms=0,
+                      severity="DEBUG", dropped=0):
+    """PC reference encoder for isolated fixtures; never a robot command."""
+    if kind not in SCHEMAS: raise ValueError("Unknown diagnostic kind")
+    if severity not in SEVERITIES: raise ValueError("Unknown diagnostic severity")
+    # Header integers except session are direct; session range validation is
+    # nonzero but its32bits retain the actual value rather than an offset.
+    header=dict(magic=MAGIC,session_id=session_id,sequence=sequence,uptime_ms=uptime_ms,
+                kind=kind,severity=SEVERITIES.index(severity),dropped=dropped)
+    header_fields=tuple((n,b,0 if n in ("session_id","kind") else lo,hi) for n,b,lo,hi in HEADER)
+    if type(session_id) is not int or session_id == 0: raise ValueError("Nonzero session required")
+    word,offset=_pack(header_fields,header)
+    schema=SCHEMAS[kind][2]
+    if set(fields)!=set(name for name,_,_,_ in schema): raise ValueError("Diagnostic fields mismatch")
+    body,bits=_pack(schema,fields)
+    packet=(word | (body << offset)).to_bytes((offset+bits+7)//8,"little")
+    decode_diagnostic(packet)
+    return packet
+
+
+def decode_diagnostic(payload):
+    if not is_diagnostic(payload): raise ValueError("Invalid diagnostic marker or length")
+    word=int.from_bytes(payload,"little")
+    header={}
+    offset=0
+    for name,bits,minimum,maximum in HEADER:
+        value=(word>>offset)&((1<<bits)-1)
+        if not minimum <= value <= maximum: raise ValueError(f"Invalid diagnostic {name}")
+        header[name]=value
+        offset+=bits
+    kind=header["kind"]
+    if header["magic"]!=MAGIC or kind not in SCHEMAS: raise ValueError("Unsupported diagnostic kind")
+    subsystem,event,schema=SCHEMAS[kind]
+    total=offset+sum(bits for _,bits,_,_ in schema)
+    if len(payload)!=(total+7)//8 or word>>total: raise ValueError("Diagnostic length/padding mismatch")
+    fields={}
+    for name,bits,minimum,maximum in schema:
+        value=((word>>offset)&((1<<bits)-1))+minimum
+        if value>maximum: raise ValueError(f"Invalid diagnostic {name}")
+        fields[name]=value
+        offset+=bits
+    if kind==3 and fields["barcode"] not in (*range(39),63):
+        raise ValueError("Invalid diagnostic barcode")
+    if kind in (6,7):
+        field="raw_cm" if kind==6 else "filtered_cm"
+        fields["valid"] = bool(fields[field])
+        if not fields[field]: fields["rejection"]="no valid echo / timeout"
+    if kind==8:
+        fields["width_reason"]=("calibrated physical width" if fields["physical_width_valid"] else
+            "bounded acoustic span; physical width uncalibrated" if fields["acoustic_span_available"] else
+            "no valid returns" if not fields["valid_rays"] else
+            "single valid angular return" if fields["valid_rays"]==1 else
+            "object edges unresolved; inspect raw rays, background and physical servo motion")
+    if kind==9:
+        fields["outcome_label"]=("accepted","rejected","malformed","gated / busy")[fields["outcome"]]
+    return dict(source="pico",diagnostic_version=1,session_id=header["session_id"],
+                sequence=header["sequence"],uptime_ms=header["uptime_ms"],
+                subsystem=subsystem,severity=SEVERITIES[header["severity"]],event=event,
+                fields=fields,dropped=header["dropped"],kind=kind)
+
+
+WIRE_BITS = {kind:110+sum(bits for _,bits,_,_ in schema)
+             for kind,(_,_,schema) in SCHEMAS.items()}
+WIRE_BYTES = {kind:(bits+7)//8 for kind,bits in WIRE_BITS.items()}
+assert max(WIRE_BYTES.values()) <= MAX_BYTES

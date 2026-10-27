@@ -27,6 +27,8 @@ def check():
                 raise ValueError("Application source differs from image: " + filename)
         if source_digest(ROOT/"robot_protocol.py", normalized) != manifest["python_protocol_sha256"]:
             raise ValueError("Shared desktop codec differs from the verified image")
+        if "debug_protocol_sha256" in manifest and source_digest(ROOT/"debug_protocol.py", normalized) != manifest["debug_protocol_sha256"]:
+            raise ValueError("Diagnostic desktop codec differs from verified image")
         print("Verified", image, manifest["uf2_sha256"])
 
 

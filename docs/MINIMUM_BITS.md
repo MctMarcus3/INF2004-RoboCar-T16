@@ -17,7 +17,7 @@ The complete mechanically extracted inventory is
 [representation_fields.csv](../validation/representation_fields.csv), including
 private anonymous structs copied from the actual C sources. It records each
 member's C type, bit width, array size and declared range/unit. The inventory
-currently contains 339 members in 36 measured records. It includes task-lifetime
+currently contains 351 members in 39 measured records. It includes task-lifetime
 local scan, line-filter and button state, rather than auditing header types only.
 
 ## State, control, sensor and message contracts
@@ -206,8 +206,11 @@ or firmware build output is changed.
 | Optional MQTT bench control state (not linked in assessment) | 20 | 12 | 8 |
 | Line history / local button state | 20 / 16 | 4 / 4 | 16 / 12 |
 | BarcodeEdge / five-bit fault record | 16 / 4 | 16 / 4 | 0 / 0 |
+| Diagnostic field descriptor | 12 | 8 | 4 |
+| Diagnostic queue indices/count | 12 | 4 | 8 |
+| Diagnostic previous-state/change flags | 24 | 8 | 16 |
 
-All 36 results, including unchanged legacy/helper records and optional bench state, are in
+All 39 results, including unchanged legacy/helper records and optional bench state, are in
 [representation.csv](../validation/representation.csv). **Do not sum this table**:
 aggregates contain other listed records and actual instance counts differ.
 ABI padding explains the measured zero-saving rows. The 33-bit encoder
@@ -225,8 +228,8 @@ one value:
 
 The linked firmware's actual static RAM, image hash and flash reservation are
 measured separately in [firmware_manifest.json](../validation/firmware_manifest.json).
-The measurement snapshot used here records 65364 bytes of static main RAM out
-of 262144, leaving 196780 before dynamic kernel allocations, plus the separate
+The measurement snapshot used here records 66956 bytes of static main RAM out
+of 262144, leaving 195188 before dynamic kernel allocations, plus the separate
 8192-byte core1 stack SRAM region. This is current-image link evidence, not a
 runtime free-heap, stack high-water or timing measurement. There is no claimed
 whole-firmware before/after RAM saving because a feature-equivalent complete
@@ -295,3 +298,36 @@ states 9..11 fit the same four-bit field; full telemetry stays 105 bytes. The
 measured private bench state is absent from the default linked image. Default
 ABI inventory substitutes the compile-time length width with 2; the bench build
 uses 4. Refer to the separate manifests for actual whole-image storage.
+
+
+## Bounded diagnostic representation
+
+The additional diagnostic protocol leaves the105-byte full frame and11-byte
+heartbeat unchanged. A110-bit header carries a fixed schema marker8, boot32,
+independent sequence16, uptime32, kind4, severity2 and dropped16. Twelve typed
+payloads use only their bounded field widths, including sonar centimetres9,
+angle8, median count2, attempts3, signed PWM8, raw acceleration14 and raw magnetic
+axes13 bits. The exact range/offset/size inventory is
+[diagnostic_wire_fields.csv](../validation/diagnostic_wire_fields.csv).
+Mechanical tests compare every C descriptor with its Python codec; final padding,
+lengths, ranges and unused kind values are checked. Marker/header fields are
+protocol overhead; diagnostic frames contain17–48 bytes.
+
+The optional logger has32 fixed48-byte buffers (1536 bytes). This worst-case
+allocation is intentionally separate from actual variable frame lengths. Queue
+head/tail use5 bits and occupancy6; drop counters are saturating16-bit atomics,
+each with a single producer owner. A poll-only priority-inheritance mutex protects
+packed queue bytes/indices. Framework IDs and atomic storage use the required
+addressable native containers. The three extra records are included in the
+39-record ARM/reference comparison above. Static readonly field descriptors use
+width6, signed minimum16 and maximum32 because the generic table covers widths
+through32, lower bounds through-18000 and upper bounds throughUINT32_MAX.
+
+Transient serializer validation/arithmetic uses native signed64-bit work values
+to compare mixed signed and full-range uint32 inputs safely. These are not the
+retained state, wire representation or inter-task queue; only validated packed
+bytes cross the logging queue. Arithmetic/ABI workspace must not be described as
+zero-cost packing. Runtime stack peaks remain a hardware measurement task.
+The current ELF static increase is separately reported in
+[diagnostic-overhead.json](../validation/diagnostic-overhead.json), not attributed
+to representation savings alone.

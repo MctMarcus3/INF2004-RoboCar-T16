@@ -168,7 +168,7 @@ void buddy4_task(INT stacd, void *exinf)
             terrain_height_fuse(&geometric_height, r->timestamp_us, buddy4_time_us(), odometry_us,
                                 distance_mm, r->pitch_cd, r->hump_state, encoder_valid);
             snapshot.height_source = 1U;
-            snapshot.height_valid = geometric_height.valid;
+            snapshot.height_valid = geometric_height.valid && (snapshot.flags & IMU_VALID);
             snapshot.current_height_mm = geometric_height.height_um / 1000;
             snapshot.last_height_mm = geometric_height.last_height_mm;
             snapshot.maximum_height_mm = geometric_height.maximum_height_mm;

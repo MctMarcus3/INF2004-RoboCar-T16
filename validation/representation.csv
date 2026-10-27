@@ -35,3 +35,6 @@ BarcodeHistory,barcode.c,4,4,0,0.0,4
 PerceptionScanState,task_perception.c,44,8,36,81.82,4
 LineHistory,robot_navigation.c,20,4,16,80.0,4
 LocalButtonState,robot_navigation.c,16,4,12,75.0,4
+DiagnosticField,robot_diagnostics.c,12,8,4,33.33,4
+DiagnosticQueueState,robot_diagnostics.c,12,4,8,66.67,4
+DiagnosticPreviousState,robot_diagnostics.c,24,8,16,66.67,4

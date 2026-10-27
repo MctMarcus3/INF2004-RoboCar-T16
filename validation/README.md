@@ -11,12 +11,12 @@ checks and the host suite pass without an external sibling GUI folder. See
 - `firmware_manifest.json`: exact UF2/ELF SHA256, matching flash bytes, RP2040
   family/blocks, all-subsystem linked symbols, SRAM flash-save routines, reserved
   settings sectors, source hashes and actual ELF static RAM/flash size.
-- `host-tests.json`: 30 passing native programs (29 tests plus a layout reporter)
-  and five passing Python programs, including the 27-test desktop unit suite.
+- `host-tests.json`: 32 passing native programs (31 tests plus a layout reporter)
+  and six passing Python programs, including the 49-test desktop unit suite.
   Strict native compile/syntax checks used C11, `-Wall -Wextra -Wpedantic -Werror`.
   GPIO/kernel/network models are explicitly identified in test output.
 - `representation.json`, `.csv`, `_fields.csv`, `_wire_fields.csv`, and the two
-  ARM `.s` probes: measured Cortex-M0+ layout for 36 records / 339 members,
+  ARM `.s` probes: measured Cortex-M0+ layout for 39 records / 351 members,
   controlled scalar reference comparisons and complete full-wire bit offsets.
   These are per-record comparisons, not historical whole-firmware RAM savings.
 - [Desktop integration record](../telemetry_gui/integration-results.json):
@@ -43,7 +43,7 @@ The final full telemetry has 840 meaningful bits / 105 bytes; heartbeat has
 full-frame round trips were checked. A same-field compact JSON reference is
 1,466 bytes. Transport/topic overhead is excluded from this comparison.
 
-Current static main RAM is 65,364 bytes for assessment and 65,380 for the bench
+Current static main RAM is 66,956 bytes for assessment and 66,972 for the bench
 image. The manifests record exact flash sizes and hashes. Remaining main RAM is
 not measured free heap: dynamic kernel allocations,
 task stacks and runtime peaks must still be measured. Physical ECHO voltage,
@@ -55,3 +55,21 @@ Reproduce using `tools/test_full_system.ps1`, `tools/build_full_system.ps1`,
 `tools/verify_firmware.py`, `tools/measure_representation.py` and the desktop
 folder's `integration_test.py`. `tools/package_release.py` creates a public
 source/GUI/UF2 bundle without local credentials or virtual environments.
+
+
+28 October sensor/debug update:
+
+- `diagnostics-gui-integration.json`:10 additional isolated Mosquitto/Qt checks,
+  including actual C encoder output, every subsystem, filter/pause/export and
+  proof that diagnostic-only traffic cannot refresh robot liveness.
+- `diagnostic-overhead.json`: measured static RAM change from commit3540055
+  (1592 bytes), with its scope/limits;32x48-byte packet storage separately.
+- `diagnostic_wire_fields.csv`: all twelve minimum-bit record schemas and
+  header/payload offsets. Native tests exercise90000 concurrent producer attempts;
+  Python tests cover1800 diagnostic round trips plus actual C vectors and complete
+  descriptor agreement. The39-record/351-member ABI inventory includes logger
+  state. The49 GUI units include top-down geometry, log bounds, source IMU age
+  handling and fresh same-boot STOP acknowledgements.
+- GUI previews are explicitly SYNTHETIC. The new debug dashboard preview is in
+  telemetry_gui/debug-dashboard-preview.png. Physical width/IMU/motor accuracy
+  is not inferred from screenshots or passing software tests.

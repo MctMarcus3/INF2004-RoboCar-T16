@@ -1,0 +1,462 @@
+#include "robot_diagnostics.h"
+#include "robot_readiness.h"
+#include <stdatomic.h>
+#include <string.h>
+typedef struct
+{
+    unsigned int bits : 6; /* 1..32 */
+    int16_t minimum;
+    uint32_t maximum;
+} DiagnosticField;
+#define F(bits, minimum, maximum) {bits, minimum, maximum}
+static const DiagnosticField network_fields[] = {F(1, 0, 1), F(1, 0, 1), F(3, 0, 6),
+                                                 F(32, 0, UINT32_MAX)};
+static const DiagnosticField motor_fields[] = {
+    F(11, -1000, 1000),  F(11, -1000, 1000), F(11, -1000, 1000),   F(11, -1000, 1000),
+    F(8, -100, 100),     F(8, -100, 100),    F(32, 0, UINT32_MAX), F(32, 0, UINT32_MAX),
+    F(16, 0, 65535),     F(16, 0, 65535),    F(1, 0, 1),           F(1, 0, 1),
+    F(1, 0, 1),          F(1, 0, 1),         F(1, 0, 1),           F(32, 0, UINT32_MAX),
+    F(32, 0, UINT32_MAX)};
+static const DiagnosticField line_fields[] = {F(1, 0, 1),     F(1, 0, 1),      F(3, 0, 5),
+                                              F(6, 0, 63),    F(16, 0, 65535), F(32, 0, UINT32_MAX),
+                                              F(16, 0, 65535)};
+static const DiagnosticField imu_fields[] = {
+    F(8, 0, 255),         F(15, -9000, 9000),   F(16, -18000, 18000), F(16, 0, 35999),
+    F(14, -7200, 7200),   F(14, 0, 14188),      F(7, 0, 127),         F(11, -1000, 1000),
+    F(10, 0, 1000),       F(10, 0, 1000),       F(1, 0, 1),           F(1, 0, 1),
+    F(32, 0, UINT32_MAX), F(32, 0, UINT32_MAX), F(32, 0, UINT32_MAX), F(32, 0, UINT32_MAX),
+    F(16, 0, 65535)};
+static const DiagnosticField navigation_fields[] = {
+    F(4, 0, 11),     F(3, 0, 6),      F(1, 0, 1),      F(1, 0, 1),
+    F(1, 0, 1),      F(5, 0, 31),     F(14, 0, 16383), F(32, 0, UINT32_MAX),
+    F(16, 0, 65535), F(16, 0, 65535), F(16, 0, 65535)};
+static const DiagnosticField sonar_raw_fields[] = {F(8, 0, 180), F(2, 0, 3), F(9, 0, 400),
+                                                   F(3, 1, 5)};
+static const DiagnosticField sonar_ray_fields[] = {F(8, 0, 180), F(2, 0, 3), F(9, 0, 400),
+                                                   F(2, 0, 3), F(3, 1, 5)};
+static const DiagnosticField sonar_profile_fields[] = {
+    F(3, 0, 7),   F(4, 0, 13), F(9, 0, 400), F(8, 0, 180), F(10, 0, 800),   F(9, 0, 400),
+    F(9, 0, 400), F(1, 0, 1),  F(1, 0, 1),   F(1, 0, 1),   F(16, 0, 65535), F(16, 0, 65535)};
+static const DiagnosticField command_fields[] = {F(2, 0, 3), F(6, 0, 63), F(2, 0, 3),
+                                                 F(16, 0, 65535)};
+static const DiagnosticField statistics_fields[] = {F(6, 0, 32), F(16, 0, 65535)};
+static const DiagnosticField imu_raw_fields[] = {
+    F(14, -4096, 4096), F(14, -4096, 4096), F(14, -4096, 4096), F(13, -2089, 2089),
+    F(13, -2089, 2089), F(13, -2089, 2089), F(1, 0, 1)};
+#undef F
+static const DiagnosticField imu_event_fields[] = {
+    {8, 0, 255}, {7, 0, 127}, {32, 0, UINT32_MAX}, {32, 0, UINT32_MAX}};
+static const DiagnosticField *const schemas[] = {NULL,
+                                                 network_fields,
+                                                 motor_fields,
+                                                 line_fields,
+                                                 imu_fields,
+                                                 navigation_fields,
+                                                 sonar_raw_fields,
+                                                 sonar_ray_fields,
+                                                 sonar_profile_fields,
+                                                 command_fields,
+                                                 statistics_fields,
+                                                 imu_raw_fields,
+                                                 imu_event_fields};
+#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+static const uint8_t schema_counts[] = {0,
+                                        COUNT(network_fields),
+                                        COUNT(motor_fields),
+                                        COUNT(line_fields),
+                                        COUNT(imu_fields),
+                                        COUNT(navigation_fields),
+                                        COUNT(sonar_raw_fields),
+                                        COUNT(sonar_ray_fields),
+                                        COUNT(sonar_profile_fields),
+                                        COUNT(command_fields),
+                                        COUNT(statistics_fields),
+                                        COUNT(imu_raw_fields),
+                                        COUNT(imu_event_fields)};
+_Static_assert(COUNT(schemas) == COUNT(schema_counts), "Diagnostic schema/count mismatch");
+static atomic_int queue_mutex;
+static atomic_uint boot_session;
+static atomic_ushort dropped[DIAG_OWNER_COUNT];
+static uint8_t packets[ROBOT_DIAGNOSTIC_QUEUE][ROBOT_DIAGNOSTIC_BYTES];
+static struct
+{
+    unsigned int head : 5;
+    unsigned int tail : 5;
+    unsigned int used : 6;
+} queue;
+static uint16_t event_sequence;
+static uint32_t snapshot_due, imu_due, forward_due, line_due;
+static uint32_t last_humps, last_impacts;
+static uint16_t last_barcode_sequence;
+static uint16_t last_profile_sequence;
+static struct
+{
+    unsigned int nav : 4;
+    unsigned int faults : 6; /* five faults plus uninitialized sentinel63 */
+    unsigned int line : 3;
+    unsigned int imu_flags : 8;
+    unsigned int imu_state : 7;
+    unsigned int link : 5; /* flags2+phase3, sentinel31 unused by valid phases */
+} previous = {.nav = 15U, .faults = 63U, .line = 7U, .link = 31U};
+static void put(uint8_t *out, unsigned *at, uint32_t value, unsigned width)
+{
+    for (unsigned bit = 0; bit < width; ++bit, ++*at)
+    {
+        if (value & (UINT32_C(1) << bit))
+        {
+            out[*at / 8U] |= (uint8_t)(1U << (*at % 8U));
+        }
+    }
+}
+static uint32_t get(const uint8_t *p, unsigned at, unsigned width)
+{
+    uint32_t value = 0;
+    for (unsigned bit = 0; bit < width; ++bit)
+    {
+        value |= ((uint32_t)(p[(at + bit) / 8U] >> ((at + bit) % 8U)) & 1U) << bit;
+    }
+    return value;
+}
+static size_t packet_size(unsigned kind)
+{
+    if (!kind || kind >= COUNT(schemas))
+    {
+        return 0;
+    }
+    unsigned bits = ROBOT_DIAGNOSTIC_HEADER_BITS;
+    for (unsigned i = 0; i < schema_counts[kind]; ++i)
+    {
+        bits += schemas[kind][i].bits;
+    }
+    return (bits + 7U) / 8U;
+}
+size_t robot_diagnostics_encode(unsigned kind, unsigned severity, uint32_t session,
+                                uint16_t sequence, uint32_t now, uint16_t losses,
+                                const int64_t *values, size_t count,
+                                uint8_t out[ROBOT_DIAGNOSTIC_BYTES])
+{
+    size_t size = packet_size(kind);
+    if (!out || !values || !size || size > ROBOT_DIAGNOSTIC_BYTES || count != schema_counts[kind] ||
+        severity > DIAG_ERROR || !session)
+    {
+        return 0;
+    }
+    for (unsigned i = 0; i < count; ++i)
+    {
+        if (values[i] < schemas[kind][i].minimum || values[i] > (int64_t)schemas[kind][i].maximum)
+        {
+            return 0;
+        }
+    }
+    if (kind == DIAG_LINE && values[3] >= 39 && values[3] != 63)
+    {
+        return 0;
+    }
+    memset(out, 0, ROBOT_DIAGNOSTIC_BYTES);
+    unsigned at = 0;
+    put(out, &at, ROBOT_DIAGNOSTIC_MAGIC, 8);
+    put(out, &at, session, 32);
+    put(out, &at, sequence, 16);
+    put(out, &at, now, 32);
+    put(out, &at, kind, 4);
+    put(out, &at, severity, 2);
+    put(out, &at, losses, 16);
+    for (unsigned i = 0; i < count; ++i)
+    {
+        put(out, &at, (uint32_t)(values[i] - schemas[kind][i].minimum), schemas[kind][i].bits);
+    }
+    return size;
+}
+bool robot_diagnostics_init(void)
+{
+    if (atomic_load(&queue_mutex) > 0)
+    {
+        return false;
+    }
+    T_CMTX spec = {0};
+    spec.mtxatr = TA_INHERIT;
+    ID id = tk_cre_mtx(&spec);
+    if (id <= 0)
+    {
+        return false;
+    }
+    atomic_store(&queue_mutex, id);
+    return true;
+}
+void robot_diagnostics_set_session(uint32_t session)
+{
+    atomic_store(&boot_session, session);
+}
+static void drop(unsigned owner)
+{
+    uint16_t value = atomic_load(&dropped[owner]);
+    if (value < UINT16_MAX)
+    {
+        atomic_store(&dropped[owner], (uint16_t)(value + 1U));
+    }
+}
+void robot_diagnostics_publish_failed(void)
+{
+    drop(DIAG_RADIO_OWNER);
+}
+uint16_t robot_diagnostics_dropped(void)
+{
+    unsigned sum = 0;
+    for (unsigned i = 0; i < DIAG_OWNER_COUNT; ++i)
+    {
+        sum += atomic_load(&dropped[i]);
+    }
+    return sum > UINT16_MAX ? UINT16_MAX : (uint16_t)sum;
+}
+bool robot_diagnostics_log(unsigned owner, unsigned kind, unsigned severity, uint32_t now,
+                           const int64_t *values, size_t count)
+{
+    if (owner >= DIAG_OWNER_COUNT)
+    {
+        return false;
+    }
+    uint32_t session = atomic_load(&boot_session);
+    ID id = atomic_load(&queue_mutex);
+    if (!session || id <= 0)
+    {
+        return false;
+    }
+    if (tk_loc_mtx(id, TMO_POL) != E_OK)
+    {
+        drop(owner);
+        return false;
+    }
+    size_t size = 0;
+    if (queue.used < ROBOT_DIAGNOSTIC_QUEUE)
+    {
+        size = robot_diagnostics_encode(kind, severity, session, event_sequence++, now,
+                                        robot_diagnostics_dropped(), values, count,
+                                        packets[queue.head]);
+    }
+    if (size)
+    {
+        queue.head = (queue.head + 1U) % ROBOT_DIAGNOSTIC_QUEUE;
+        ++queue.used;
+    }
+    (void)tk_unl_mtx(id);
+    if (!size)
+    {
+        drop(owner);
+    }
+    return size != 0;
+}
+size_t robot_diagnostics_take(uint8_t out[ROBOT_DIAGNOSTIC_BYTES], uint32_t now)
+{
+    ID id = atomic_load(&queue_mutex);
+    if (!out || id <= 0 || tk_loc_mtx(id, TMO_POL) != E_OK)
+    {
+        return 0;
+    }
+    size_t size = 0;
+    /* At most32 bounded copies, never an unbounded drain in the radio owner. */
+    while (queue.used)
+    {
+        memcpy(out, packets[queue.tail], ROBOT_DIAGNOSTIC_BYTES);
+        queue.tail = (queue.tail + 1U) % ROBOT_DIAGNOSTIC_QUEUE;
+        --queue.used;
+        if ((uint32_t)(now - get(out, 56, 32)) <= 10000U)
+        {
+            size = packet_size(get(out, 88, 4));
+            break;
+        }
+        drop(DIAG_RADIO_OWNER);
+    }
+    (void)tk_unl_mtx(id);
+    return size;
+}
+static uint16_t age(uint32_t now, uint32_t stamp)
+{
+    uint32_t value = now - stamp;
+    return !stamp || value > 65534U ? 65535U : (uint16_t)value;
+}
+void robot_diagnostics_command(uint32_t now, unsigned opcode, unsigned operation, unsigned outcome,
+                               uint16_t sequence)
+{
+    int64_t values[] = {opcode, operation, outcome, sequence};
+    (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_COMMAND,
+                                outcome == 0 ? DIAG_INFO : DIAG_WARNING, now, values,
+                                COUNT(values));
+}
+void robot_diagnostics_sonar_raw(uint32_t now, unsigned angle, unsigned phase, int cm,
+                                 unsigned attempt)
+{
+    if (!phase && (int32_t)(now - forward_due) < 0)
+    {
+        return;
+    }
+    if (!phase)
+    {
+        forward_due = now + 1000U;
+    }
+    int64_t values[] = {angle, phase, cm > 0 && cm <= 400 ? cm : 0, attempt};
+    (void)robot_diagnostics_log(DIAG_PERCEPTION_OWNER, DIAG_SONAR_RAW, DIAG_DEBUG, now, values,
+                                COUNT(values));
+}
+void robot_diagnostics_sonar_ray(uint32_t now, unsigned angle, unsigned phase, unsigned cm,
+                                 unsigned count, unsigned attempts)
+{
+    int64_t values[] = {angle, phase, cm, count, attempts};
+    (void)robot_diagnostics_log(DIAG_PERCEPTION_OWNER, DIAG_SONAR_RAY,
+                                cm ? DIAG_DEBUG : DIAG_WARNING, now, values, COUNT(values));
+}
+void robot_diagnostics_imu_raw(const imu_sample_t *sample)
+{
+    if (!sample)
+    {
+        return;
+    }
+    uint32_t now = (uint32_t)(sample->timestamp_us / 1000U);
+    if ((int32_t)(now - imu_due) < 0)
+    {
+        return;
+    }
+    imu_due = now + 1000U;
+    int64_t values[] = {sample->ax_mg,     sample->ay_mg,     sample->az_mg, sample->mx_mgauss,
+                        sample->my_mgauss, sample->mz_mgauss, sample->valid};
+    (void)robot_diagnostics_log(DIAG_IMU_OWNER, DIAG_IMU_RAW, DIAG_DEBUG, now, values,
+                                COUNT(values));
+}
+void robot_diagnostics_snapshot(uint32_t now, const RobotState *s, const buddy4_snapshot_t *imu,
+                                uint8_t faults)
+{
+    if (!s || !imu)
+    {
+        return;
+    }
+    bool due = (int32_t)(now - snapshot_due) >= 0;
+    if (due)
+    {
+        snapshot_due = now + 1000U;
+    }
+    unsigned links = s->wifi_connected | (s->mqtt_connected << 1U) | (s->wifi_phase << 2U);
+    if (due || links != previous.link)
+    {
+        previous.link = links;
+        int64_t values[] = {s->wifi_connected, s->mqtt_connected, s->wifi_phase, s->ip_addr};
+        (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_NETWORK, DIAG_INFO, now, values,
+                                    COUNT(values));
+    }
+    if (due)
+    {
+        int64_t motors[] = {s->left_target_dcms,
+                            s->right_target_dcms,
+                            s->left_speed_dcms,
+                            s->right_speed_dcms,
+                            s->left_pwm,
+                            s->right_pwm,
+                            s->left_encoder_count,
+                            s->right_encoder_count,
+                            s->left_encoder_invalid,
+                            s->right_encoder_invalid,
+                            s->motor_stopped,
+                            s->motion_busy,
+                            s->motion_failed,
+                            s->encoder_valid,
+                            s->encoder_calibrated,
+                            s->motion_deadline_misses,
+                            s->motion_max_execution_us};
+        (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_MOTORS, DIAG_DEBUG, now, motors,
+                                    COUNT(motors));
+        int64_t orientation[] = {imu->flags,
+                                 imu->pitch_cd,
+                                 imu->roll_cd,
+                                 imu->heading_cd,
+                                 imu->turn_ddps,
+                                 imu->acceleration_mg,
+                                 imu->state,
+                                 imu->current_height_mm,
+                                 imu->last_height_mm,
+                                 imu->maximum_height_mm,
+                                 imu->height_valid,
+                                 imu->height_source,
+                                 imu->read_errors,
+                                 imu->deadline_misses,
+                                 imu->max_execution_us,
+                                 imu->max_release_lateness_us,
+                                 age(now, (uint32_t)(imu->timestamp_us / 1000U))};
+        (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_IMU,
+                                    imu->flags & IMU_VALID ? DIAG_DEBUG : DIAG_WARNING, now,
+                                    orientation, COUNT(orientation));
+        ID id = atomic_load(&queue_mutex);
+        unsigned used = 0;
+        if (id > 0 && tk_loc_mtx(id, TMO_POL) == E_OK)
+        {
+            used = queue.used;
+            (void)tk_unl_mtx(id);
+        }
+        int64_t stats[] = {used, robot_diagnostics_dropped()};
+        (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_STATISTICS, DIAG_INFO, now, stats,
+                                    COUNT(stats));
+    }
+    if (due || ((s->line_state != previous.line || s->barcode_sequence != last_barcode_sequence) &&
+                (int32_t)(now - line_due) >= 0))
+    {
+        previous.line = s->line_state;
+        last_barcode_sequence = s->barcode_sequence;
+        line_due = now + 100U;
+        int64_t line[] = {s->line_left,
+                          s->line_right,
+                          s->line_state,
+                          s->last_barcode,
+                          s->barcode_sequence,
+                          s->barcode_dropped_edges,
+                          age(now, s->line_timestamp_ms)};
+        (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_LINE, DIAG_DEBUG, now, line,
+                                    COUNT(line));
+    }
+    if (due || imu->flags != previous.imu_flags || imu->state != previous.imu_state ||
+        imu->completed_humps != last_humps || imu->impact_count != last_impacts)
+    {
+        previous.imu_flags = imu->flags;
+        previous.imu_state = imu->state;
+        last_humps = imu->completed_humps;
+        last_impacts = imu->impact_count;
+        int64_t event[] = {imu->flags, imu->state, imu->completed_humps, imu->impact_count};
+        (void)robot_diagnostics_log(
+            DIAG_TELEMETRY_OWNER, DIAG_IMU_EVENT,
+            (imu->state & (1U << 5)) || !(imu->flags & IMU_VALID) ? DIAG_WARNING : DIAG_INFO, now,
+            event, COUNT(event));
+    }
+    if (due || s->nav_state != previous.nav || faults != previous.faults)
+    {
+        previous.nav = s->nav_state;
+        previous.faults = faults;
+        int64_t navigation[] = {s->nav_state,
+                                s->current_action,
+                                s->is_running,
+                                s->manual_override,
+                                s->safety_stop,
+                                faults,
+                                robot_start_blockers(s, imu, now),
+                                s->control_epoch,
+                                s->motion_sequence,
+                                s->profile_sequence,
+                                s->scan_request_sequence};
+        (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_NAVIGATION,
+                                    faults ? DIAG_WARNING : DIAG_INFO, now, navigation,
+                                    COUNT(navigation));
+    }
+    if (due || s->profile_sequence != last_profile_sequence)
+    {
+        last_profile_sequence = s->profile_sequence;
+        int64_t profile[] = {s->scan_status,
+                             s->scan_valid_rays,
+                             s->closest_distance_cm,
+                             s->closest_angle_deg,
+                             s->apparent_width_cm,
+                             s->left_clearance_cm,
+                             s->right_clearance_cm,
+                             s->profile_valid,
+                             s->width_valid,
+                             s->apparent_width_available,
+                             age(now, s->profile_timestamp_ms),
+                             s->profile_sequence};
+        (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_SONAR_PROFILE, DIAG_INFO, now,
+                                    profile, COUNT(profile));
+    }
+}

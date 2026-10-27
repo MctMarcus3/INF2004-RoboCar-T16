@@ -95,3 +95,7 @@ generated archives are ignored.
 
 For the updated build/readiness messages, manual button unlock steps and stopped
 ultrasonic scan workflow, see [GUI controls and scan testing](docs/GUI_CONTROL_AND_SCAN.md).
+
+
+For the28 October top-down obstacle view, sensor log filters/exports, IMU fixes
+and always-visible manual MQTT panel, see [the updated sensor/debug guide](docs/SENSOR_DEBUG_AND_VISUALIZATION.md).
