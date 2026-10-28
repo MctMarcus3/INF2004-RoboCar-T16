@@ -365,7 +365,7 @@ void display_task(INT code, void *argument)
                    state.nav_state);
         sh1106_print(text);
         sh1106_cursor(1, 0);
-        sh1106_print(state.ultrasonic_enabled ? "HW CONFIRMED" : "CHECK ECHO + WIRING");
+        sh1106_print(state.ultrasonic_enabled ? "SONAR ENABLED" : "SONAR DISABLED");
         sh1106_cursor(2, 0);
         tm_sprintf((UB *)text, (UB *)"WIFI:%s MQTT:%s", state.wifi_connected ? "UP" : "DOWN",
                    state.mqtt_connected ? "UP" : "DOWN");

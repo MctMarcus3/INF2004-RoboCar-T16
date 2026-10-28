@@ -6,8 +6,8 @@
 #include <stddef.h>
 #define ROBOT_TELEMETRY_BYTES 26U /* 202 meaningful bits, 6 zero pad bits */
 #define ROBOT_WIRE_VERSION 3U
-#define ROBOT_FULL_BITS 840U
-#define ROBOT_FULL_BYTES 105U
+#define ROBOT_FULL_BITS 1022U /* 840-bit v3 prefix + feature revision 1, two pad bits */
+#define ROBOT_FULL_BYTES 128U
 #define ROBOT_HEARTBEAT_BYTES 11U /* 84 meaningful bits; four zero pad bits */
 typedef struct
 {
@@ -15,6 +15,8 @@ typedef struct
     unsigned int code : 6;
     unsigned int action : 3;
     unsigned int period_offset : 14; /* milliseconds minus 100, 0..9900 */
+    unsigned int auto_scan_enabled : 1;
+    unsigned int auto_scan_period_offset : 7; /* 1000+500*n, n=0..118 */
 } RobotCommand;
 bool robot_command_decode(const uint8_t *payload, size_t size, RobotCommand *out);
 void robot_command_apply(const RobotCommand *command, RobotState *state);

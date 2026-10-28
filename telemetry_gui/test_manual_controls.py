@@ -63,6 +63,8 @@ class ManualTests(unittest.TestCase):
             self.window.state.data.update(nav_state=nav,source=source)
             self.window.manual_arm()
             self.assertFalse(self.window.manual.arm_pending)
+            self.assertTrue(self.window._manual_error)
+            self.assertIn("ARM not sent", self.window.manual_status.text())
         self.window.client.publish.assert_not_called()
 
     def test_arm_requires_robot_ack_before_directions(self):
@@ -117,7 +119,7 @@ class ManualTests(unittest.TestCase):
         self.assertIn("assessment firmware", readiness_message(self.window.state, self.now))
         data.update(manual_test_enabled=1, start_blockers=(1 << 6) | (1 << 8))
         reason = readiness_message(self.window.state, self.now)
-        self.assertIn("hardware confirmation", reason)
+        self.assertIn("ultrasonic acquisition disabled", reason)
         self.assertIn("25 cm", reason)
         data["start_blockers"] = 0
         self.assertIn("GP20", readiness_message(self.window.state, self.now))
@@ -127,6 +129,28 @@ class ManualTests(unittest.TestCase):
         self.window.manual_check.setChecked(True)
         self.window.manual_tick(self.now)
         self.assertTrue(self.window.manual_start.isEnabled())
+
+    def test_23cm_blocks_arm_even_with_local_permission_and_names_measured_clearance(self):
+        self.window.state.data.update(nav_state=9,start_blockers=1<<8,distance=23,range_valid=1)
+        self.window.manual_tick(self.now)
+        self.assertFalse(self.window.manual_start.isEnabled())
+        self.assertIn("23 cm",self.window.manual_status.toolTip())
+        self.assertIn("23 cm",self.window.manual_panel.feedback_label.text())
+        self.window.manual_arm()
+        self.window.client.publish.assert_not_called()
+        self.window.state.data.update(start_blockers=0,distance=40)
+        self.window.manual_tick(self.now)
+        self.assertTrue(self.window.manual_start.isEnabled())
+
+    def test_stopped_scan_failure_is_visible_and_never_retried(self):
+        self.window.state.data.update(nav_state=0,manual=0,running=0,motor_stopped=1,motion_busy=0,
+            diagnostic_scan=0,scan_status=4,servo_pwm_status=1)
+        self.window.client.publish.return_value.rc=4
+        self.window.request_scan()
+        self.assertEqual(self.window.scan_request.phase,"REJECTED")
+        self.assertIn("not queued",self.window.scan_feedback.text())
+        self.assertIsNone(self.window.scan_request.pending)
+        self.assertEqual(self.window.client.publish.call_count,1)
 
     def test_stopped_scan_is_diagnostic_and_cannot_run_during_driving(self):
         data = self.window.state.data
@@ -178,6 +202,32 @@ class ManualTests(unittest.TestCase):
         text = self.window.display_value("imu_health",1,{"imu_flags":3,"imu_age_ms":101},True)
         self.assertIn("STALE", text)
         self.assertNotIn("VALID", text)
+
+    def test_pending_arm_renews_only_hold_and_times_out_without_ack(self):
+        self.window.manual_arm()
+        self.assertEqual(self.operations(), ["ARM"])
+        self.window.manual_tick(self.now+.2)
+        self.assertEqual(self.operations(), ["ARM", "HOLD"])
+        self.assertTrue(self.window.manual.arm_pending)
+        self.assertFalse(self.window.manual.active)
+        self.window.state.received_at = self.now+1.1
+        self.window.manual_tick(self.now+1.1)
+        self.assertEqual(self.operations()[-1], "STOP")
+        self.assertFalse(self.window.manual.active)
+        self.assertFalse(self.window.manual.arm_pending)
+
+    def test_only_matching_rejected_arm_reports_failure_and_disarms(self):
+        self.window.manual_arm()
+        sequence = self.window._last_arm_sequence
+        self.window.handle_command_diagnostic(dict(fields=dict(opcode=3,operation=1,
+            command_sequence=(sequence+1)&65535,outcome=1)))
+        self.assertTrue(self.window.manual.arm_pending)
+        self.assertIsNone(self.window._manual_error)
+        self.window.handle_command_diagnostic(dict(fields=dict(opcode=3,operation=1,
+            command_sequence=sequence,outcome=1)))
+        self.assertFalse(self.window.manual.arm_pending)
+        self.assertIn("rejected ARM", self.window._manual_error)
+        self.assertEqual(self.operations()[-1], "STOP")
 
     def test_sender_clock_and_sequence_wrap(self):
         manual = ManualSession()

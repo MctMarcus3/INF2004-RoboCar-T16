@@ -33,8 +33,8 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
             if (size == MANUAL_COMMAND_BYTES)
             {
                 uint32_t stamp = (uint32_t)(buddy4_time_us() / 1000U);
-                bool accepted =
-                    robot_manual_receive(payload, (size_t)size, buddy1_session_id(), stamp);
+                bool accepted = robot_manual_receive_result(payload, (size_t)size,
+                    buddy1_session_id(), stamp) == MANUAL_RESULT_ACCEPTED;
                 uint16_t command_sequence = 0;
                 for (unsigned bit = 0; bit < 16U; ++bit)
                 {
@@ -43,6 +43,7 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
                 }
                 robot_diagnostics_command(stamp, 3U, (payload[0] >> 2U) & 7U, accepted ? 0U : 1U,
                                           command_sequence);
+                buddy1_request_status(); /* Prompt durable result/armed-state acknowledgement. */
                 continue;
             }
 #endif
@@ -60,6 +61,18 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
                 {
                     robot_state_lock();
                     outcome = robot_scan_request_locked(robot_state_get()) ? 0U : 3U;
+                    robot_state_unlock();
+                }
+                else if (command.code == 2) {
+                    robot_state_lock();
+                    outcome = buddy4_calibration_request_locked(robot_state_get(),
+                        (uint32_t)(buddy4_time_us()/1000U)) ? 0U : 3U;
+                    robot_state_unlock();
+                }
+                else if (command.code == 3) {
+                    robot_state_lock();
+                    robot_auto_scan_configure_locked(robot_state_get(), command.auto_scan_enabled,
+                        command.auto_scan_period_offset, (uint32_t)(buddy4_time_us()/1000U));
                     robot_state_unlock();
                 }
                 buddy1_request_status();
@@ -106,6 +119,9 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
         {
             imu.flags = IMU_HEIGHT_EXPERIMENTAL;
         }
+        /* Timestamp after both copies: another core can publish between the
+         * earlier clock read and acquisition of the snapshot mutex. */
+        now = buddy4_time_us();
         uint32_t session = buddy1_session_id();
         if (session)
         {

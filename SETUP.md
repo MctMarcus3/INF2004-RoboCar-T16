@@ -1,5 +1,10 @@
 # Run CSC16 from a fresh GitHub clone
 
+Current automatic-scan, calibration, command-feedback and 128-byte protocol instructions: [Auto scan and calibration guide](docs/AUTO_SCAN_AND_CALIBRATION.md).
+
+Latest dashboard/width changes, tested layout sizes and sensor limitations:
+[GUI refresh guide](docs/GUI_REFRESH_20261028.md).
+
 The GUI is now **inside this repository** in `telemetry_gui/`. The shared codec,
 kernel/application sources, build/test tools, configuration examples, test
 evidence and both ready-to-flash images are included. No sibling workspace
@@ -46,8 +51,9 @@ Changing supported broker/network settings requires no rebuild.
 | `firmware/robocar_full_system.uf2` | All five subsystems and autonomous coordination; assessment MQTT diagnostic-only |
 | `firmware/robocar_mqtt_bench.uf2` | Sensing/telemetry plus separate MQTT manual motor testing; local GP20 permission required |
 
-Both boot disarmed with sonar triggering disabled until a physical wiring/ECHO
-check is confirmed. Flash manually through BOOTSEL/RPI-RP2. Keep wheels raised
+Both boot disarmed with sonar acquisition enabled for this robot's confirmed
+wiring. The repeated hardware-confirmation checkbox is removed; software does
+not measure the ECHO voltage. Flash manually through BOOTSEL/RPI-RP2. Keep wheels raised
 for initial tests. [Bench instructions](docs/MQTT_MANUAL_TEST.md) explain the
 controls and software lease. Actual motion/PID/sensor accuracy remains hardware
 work; a populated GUI does not prove safe autonomous operation.

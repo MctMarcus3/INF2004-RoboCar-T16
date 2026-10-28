@@ -21,6 +21,15 @@ GUI_FILES = (".gitignore", "README.md", "requirements.txt", "config.example.json
 GUI_FILES += ("manual_controls.py", "test_manual_controls.py", "manual_integration_test.py",
               "manual-integration-results.json", "manual-controls-preview.png")
 GUI_FILES += ("setup_dashboard.cmd", "run_broker.cmd")
+GUI_FILES += ("dashboard_theme.py", "obstacle_view.py", "sonar_profile.py",
+              "sensor_logging.py", "debug_log_panel.py", "test_dashboard_layout.py",
+              "test_sonar_estimate.py")
+GUI_FILES += ("sensor_workflows.py", "test_sensor_workflows.py", "test_manual_outcomes.py",
+              "feature_integration_test.py", "render_dashboard_preview.py", "validate_dashboard_layout.py",
+              "dashboard-calibration-preview.png")
+GUI_FILES += ("drive_pad.py", "test_drive_pad.py", "sensor_readouts.py", "test_sensor_readouts.py",
+              "render_sonar_preview.py", "test_dashboard_network.py")
+GUI_FILES += ("operator_requests.py", "calibration_checks.py", "test_operator_feedback.py")
 PRIVATE_CONFIG = {"wifi_credentials.h", "network_config.h", "mqtt_broker.h",
                   "tcp_test_config.h", "udp_test_config.h"}
 EXCLUDED_SUFFIXES = {".exe", ".elf", ".uf2", ".o", ".d", ".map", ".zip", ".log", ".secrets"}
@@ -62,17 +71,17 @@ def main():
         if hashlib.sha256(bench.read_bytes()).hexdigest() != bench_manifest["uf2_sha256"]:
             raise ValueError("Bench firmware changed after verification")
         files["INF2004-RoboCar/firmware/robocar_mqtt_bench.uf2"] = bench
-    readme = ("CSC16 full-system software integration, 27 October 2026\n\n"
+    readme = ("CSC16 full-system software integration, 28 October 2026\n\n"
               "Start with INF2004-RoboCar/SETUP.md.\n"
               "Flash firmware/robocar_full_system.uf2 manually; no automatic flashing.\n"
-              "Firmware boots DISARMED with sonar OFF until physical ECHO/wiring confirmation.\n"
+              "Firmware boots DISARMED with sonar acquisition enabled for the operator-confirmed wiring.\n"
               "Optional MQTT movement uses robocar_mqtt_bench.uf2 and docs/MQTT_MANUAL_TEST.md; default firmware rejects driving.\n"
               "Hardware accuracy/tuning/course operation are unverified; apparent width is uncalibrated.\n"
               "Install desktop dependencies from telemetry_gui/requirements.txt on a new PC.\n"
               "telemetry_gui is inside the repository. Local credentials and environments are excluded.\n"
               "UF2 SHA256: " + manifest["uf2_sha256"] + "\n")
     args.output_directory.mkdir(parents=True, exist_ok=True)
-    destination = args.output_directory / ("CSC16-integrated-20261027-" + manifest["uf2_sha256"][:8] + ".zip")
+    destination = args.output_directory / ("CSC16-integrated-20261028-" + manifest["uf2_sha256"][:8] + ".zip")
     hashes = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in sorted(files.items())}
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for name, path in sorted(files.items()):

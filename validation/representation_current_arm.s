@@ -16,9 +16,9 @@
 	.bss
 	.align	2
 	.type	audit_size_RobotState, %object
-	.size	audit_size_RobotState, 152
+	.size	audit_size_RobotState, 184
 audit_size_RobotState:
-	.space	152
+	.space	184
 	.global	audit_align_RobotState
 	.align	2
 	.type	audit_align_RobotState, %object
@@ -280,14 +280,26 @@ audit_align_Buddy1Link:
 	.global	audit_size_RobotCommand
 	.align	2
 	.type	audit_size_RobotCommand, %object
-	.size	audit_size_RobotCommand, 4
+	.size	audit_size_RobotCommand, 8
 audit_size_RobotCommand:
-	.space	4
+	.space	8
 	.global	audit_align_RobotCommand
 	.align	2
 	.type	audit_align_RobotCommand, %object
 	.size	audit_align_RobotCommand, 4
 audit_align_RobotCommand:
+	.space	4
+	.global	audit_size_Buddy4CalibrationStatus
+	.align	2
+	.type	audit_size_Buddy4CalibrationStatus, %object
+	.size	audit_size_Buddy4CalibrationStatus, 8
+audit_size_Buddy4CalibrationStatus:
+	.space	8
+	.global	audit_align_Buddy4CalibrationStatus
+	.align	2
+	.type	audit_align_Buddy4CalibrationStatus, %object
+	.size	audit_align_Buddy4CalibrationStatus, 4
+audit_align_Buddy4CalibrationStatus:
 	.space	4
 	.global	audit_size_OfflineTest
 	.align	2

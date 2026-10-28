@@ -30,7 +30,7 @@ Buddy 5 bench code is explicitly selected only by
 `ROBOT_BUDDY5_ULTRASONIC_TEST`; the full-system build leaves that and the offline
 wheel test disabled. The older 26-byte vehicle and 8-byte IMU codecs remain for
 archived diagnostics/tests; **the active full-system MQTT schema is version 3,
-105-byte telemetry and 11-byte heartbeat**. The Tribunal's eight-byte total-frame
+128-byte telemetry and 11-byte heartbeat**. The Tribunal's eight-byte total-frame
 target was explicitly provisional and cannot hold the current required fields.
 
 Where drafts conflict, the implemented contract uses the documented ranges in
@@ -51,8 +51,8 @@ from this integrated image on this robot; no row below currently has that status
 **Unverified** includes all physical performance targets and the explicit partial
 requirements below.
 
-The reproducible [host test record](../validation/host-tests.json) reports 32 native
-programs and six Python programs, including 49 desktop unit tests. Native tests
+The reproducible [host test record](../validation/host-tests.json) reports 34 native
+programs and six Python programs, including 51 desktop unit tests. Native tests
 use host models/mutexes/mock peripherals, not RP2040 electrical inputs or scheduler
 timing. [PC integration evidence](../telemetry_gui/integration-results.json)
 records 13 checks using real local Mosquitto brokers, Paho, the binary simulator
@@ -77,7 +77,7 @@ Consult its timestamp/hash for the exact artifact being flashed.
 | Buddy 3 FR16â€“FR17: barcode decoding and navigation instructions | GP7 edge capture, bounded ISR/task ring, encoder-normalized widths, framed Code39 validation and action mapping. Default A/B/C/D = left/right/straight/U-turn, with 1/2/3/4 aliases. [barcode.c](../app_program/barcode.c), [barcode_decode.c](../app_program/barcode_decode.c), [robot_actions.c](../app_program/robot_actions.c). | `test_barcode_capture` producer/consumer stress, overflow recovery and framed spatial fixtures; navigation mapping and motion tests. | Printed barcode dimensions/contrast, pulse quality, maximum edge rate and interrupt latency under MCU load; physical Aâ€“D manoeuvres. Invalid/dropped captures are not navigation commands. |
 | Buddy 4 FR18â€“FR19: sensor, calibration and orientation | LSM303DLHC accelerometer/magnetometer, stationary calibration with rejection/retry, integer orientation and heading-derived turn rate; no gyroscope assumed. [buddy4_runtime.c](../app_program/buddy4_runtime.c), [imu_monitor.c](../app_program/imu_monitor.c). | `test_imu_monitor`, `test_buddy4_runtime` (simulated sensor/kernel), `test_fixed_math`, `test_imu_numeric`; 21,420 orientation reference fixtures. | Mounting axis, bias/scale/magnetic calibration, vibration and motor interference. Numerical fixture error is not physical sensor accuracy. |
 | Buddy 4 FR20â€“FR21: hump and motion events | Climb/descent/completed/incomplete/impact events; separate validity and age. Timestamped pitch plus encoder distance estimates current/last/max height; invalid or stale fusion invalidates height and incomplete events are bounded. [terrain_height.c](../app_program/terrain_height.c). Height source and validity are transmitted. | `test_terrain_height`: known synthetic triangular hump, level drift, stale/invalid odometry and incomplete recovery; runtime/codec event tests. | Known physical humps, event thresholds, pitch/wheel-slip/time-alignment effects and highest-peak accuracy. Both geometric and retained acceleration-based estimates remain experimental. |
-| Buddy 5 FR22â€“FR24: coarse/fine sensing and detection | Nonblocking echo capture/timeouts, 30/60/90/120/150-degree coarse pass, additional 10-degree profile rays and targeted 5-degree fine pass, median filtering, servo settling, stopped-only scans. [task_perception.c](../app_program/task_perception.c), [ultrasonic.c](../app_program/ultrasonic.c). | Packed profile and invalid-range model tests in `test_navigation_integration`; driver/source build checks. | **Electrical gate currently blocks sonar and arming.** Verify TRIG/ECHO wiring and 3.3 V-safe ECHO, then explicitly confirm over USB. Real servo angles, echoes, detection rate and scan duration remain unmeasured. |
+| Buddy 5 FR22â€“FR24: coarse/fine sensing and detection | Nonblocking echo capture/timeouts, 30/60/90/120/150-degree coarse pass, additional 10-degree profile rays and targeted 5-degree fine pass, median filtering, servo settling, stopped-only scans. [task_perception.c](../app_program/task_perception.c), [ultrasonic.c](../app_program/ultrasonic.c). | Packed profile and invalid-range model tests in `test_navigation_integration`; driver/source build checks. | **Acquisition enables at boot for operator-confirmed wiring.** No repeated USB confirmation. Software does not measure ECHO voltage. Real servo angles, echoes, detection rate and scan duration remain unmeasured. |
 | Buddy 5 FR25: location, width, closest point and clearance | Thirteen-ray profile, closest return, angular region, conservative lateral projection and apparent acoustic chord. [obstacle_profile.c](../app_program/obstacle_profile.c). | Geometry/packed-ray fixtures and invalid/boundary cases in navigation integration test. | **Partial:** `width_valid` deliberately stays false. Acoustic chord is not calibrated physical obstacle width; clearance is a provisional estimate. Known-width/distance/angle trials and a defensible width method are still required. |
 | Buddy 5 FR26â€“FR28: avoidance, unsafe stop and line reacquisition | Stop confirmation before scan, profile validity/freshness/clearance checks, side selection, encoder-based bypass sequence, forward-range monitoring and bounded IR recovery; failed/unknown conditions hold stopped. [navigation_logic.c](../app_program/navigation_logic.c). | Simulated stopâ†’scanâ†’bypassâ†’searchâ†’reacquisition; invalid range and motion timeout tests. | Course-specific detour geometry, lateral blind regions, obstacle lengths, collision-free clearance and physical line reacquisition. Fixed geometry/thresholds are provisional; simulation does not prove a safe real route. |
 
@@ -103,9 +103,9 @@ Consult its timestamp/hash for the exact artifact being flashed.
 |---|---|---|
 | Field ranges, precision and minimum bits | [MINIMUM_BITS.md](MINIMUM_BITS.md), [MQTT_PROTOCOL.md](MQTT_PROTOCOL.md), shared wire field definition; packed application/scan/barcode fields and bounded integer arithmetic. Five faults use five meaningful bits with subsystem-owned updates. | Atomic/kernel/hardware containers and ABI padding still occupy addressable storage; meaningful bits must not be confused with allocated bytes. Full-range counters/timestamps retain their declared range. |
 | Safe shared packed data | Task mutexes for RobotState/IMU snapshots; atomic coherent encoder/IRQ exchange; bounded barcode ring; owner-only networking and copy-out snapshots. Host multi-thread stress and concurrent bridge tests pass. | Host mutex/atomic models do not measure RP2040 memory ordering, ISR latency or integrated lock timing. Disabling local interrupts alone would not protect SMP-shared fields. |
-| Message size and correctness | Current full telemetry: **840 bits / 105 bytes**; heartbeat: **84 bits / 11 bytes**; diagnostic commands one/two bytes. C/Python golden vectors, 1,000 full round trips, all 65,536 two-byte command words, malformed/range/padding cases; no raw PWM in full telemetry. | Historical 26-byte/8-byte messages describe less information and cannot be used as a like-for-like full-system compression ratio. MQTT/TCP/topic headers and fixed buffer allocation are separate costs. |
+| Message size and correctness | Current full telemetry: **1022 bits / 128 bytes**; heartbeat: **84 bits / 11 bytes**; diagnostic commands one/two bytes. C/Python golden vectors, 1,000 full round trips, all 65,536 two-byte command words, malformed/range/padding cases; no raw PWM in full telemetry. | Historical 26-byte/8-byte messages describe less information and cannot be used as a like-for-like full-system compression ratio. MQTT/TCP/topic headers and fixed buffer allocation are separate costs. |
 | RAM comparison | Representation/layout reports and ARM ELF/link-map evidence are documented separately; manifest records static main RAM and reserved configuration flash. | Added subsystem integration changes the workload. Do not equate a smaller struct or payload with whole-system RAM savings; distinguish comparable baseline measurements from estimates. Runtime heap use, task/interrupt stack high-water and exhaustion margin still require hardware measurements. |
-| Correctness/performance | Strict host compile/syntax checks, 32 native + six Python program runs, concurrency models, binary interoperability and 13 local broker/GUI checks. | Full MCU timing, physical numeric accuracy and course functionality remain unverified. CR1's required no-unacceptable-performance-degradation demonstration is not complete until hardware measurements exist. |
+| Correctness/performance | Strict host compile/syntax checks, 34 native + six Python program runs, concurrency models, binary interoperability and 13 local broker/GUI checks. | Full MCU timing, physical numeric accuracy and course functionality remain unverified. CR1's required no-unacceptable-performance-degradation demonstration is not complete until hardware measurements exist. |
 
 The user-requested [MQTT manual controls](MQTT_MANUAL_TEST.md) are an optional
 bench profile, outside FR8's assessment scope. Default assessment firmware still
@@ -120,9 +120,11 @@ The source pin map resolves the old GP16 IR/sonar collision: line GP2/GP6,
 barcode GP7, sonar TRIG/ECHO GP16/GP17, servo GP12, encoders GP26/GP27 and GP0/GP1,
 IMU I2C0 GP4/GP5, OLED I2C1 GP14/GP15 and motors GP8â€“GP11. GP18 belongs to the
 onboard NeoPixel. **This is the intended map, not a continuity-test result.**
-Confirm every cable and the ECHO voltage/level shifting before issuing
-`ROBOSONAR 1`. Confirmation is deliberately not saved and must be repeated after
-restart; it does not itself test the hardware.
+The operator has confirmed the assembled ultrasonic hardware and requested
+removal of repeated confirmation. Acquisition enables at boot; the GUI has no
+hardware-confirmation checkbox. Software does not verify ECHO voltage or cable
+continuity. Local USB `ROBOSONAR 0/1` remains an optional session disable/enable,
+with the configured enabled default restored on restart.
 
 Boot remains disarmed. GP20 requests local start only after calibrated/fresh
 sensor and motion readiness checks; GP21 requests local stop. Assessment MQTT cannot arm or
@@ -148,7 +150,7 @@ rejection/filter/timing/freshness fixes and remaining magnetic data-ready limits
 are in [IMU_REVIEW_20261028.md](IMU_REVIEW_20261028.md). Assessment FR8 remains
 unchanged; the manual bench profile is distinct. Diagnostic publications have
 bounded optional admission and do not become a navigation/liveness input.
-The software evidence is32 native programs, six Python programs including49
-GUI units, and29 isolated real-broker checks across the three integration suites.
+The software evidence is34 native programs, six Python programs including49
+GUI units, and30 isolated real-broker checks across the three integration suites.
 Physical servo rotation, echo voltage, width/heading/height accuracy, PID and
 full course/timing verification remain outstanding.

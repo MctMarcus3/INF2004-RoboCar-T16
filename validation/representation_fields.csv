@@ -79,6 +79,29 @@ RobotState,robot_state.h,control_epoch,uint32_t,,,full-range uint32 modular time
 RobotState,robot_state.h,barcode_dropped_edges,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
 RobotState,robot_state.h,motion_deadline_misses,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
 RobotState,robot_state.h,motion_max_execution_us,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+RobotState,robot_state.h,auto_scan_enabled,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,auto_scan_period_offset,unsigned int,7,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,auto_scan_state,unsigned int,3,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,scan_progress,unsigned int,5,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,scan_pwm_fault,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,servo_pwm_status,unsigned int,3,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,servo_pulse_us,unsigned int,12,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,scan_duration_ms,uint16_t,,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,scan_elapsed_ms,uint16_t,,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,scan_started_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+RobotState,robot_state.h,auto_scan_next_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
+RobotState,robot_state.h,imu_calibrating,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,imu_calibration_status,unsigned int,3,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,imu_calibration_progress,unsigned int,8,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,imu_calibration_retained,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,imu_calibration_reason,unsigned int,3,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,imu_calibration_bias_x,signed int,9,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,imu_calibration_bias_y,signed int,9,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,imu_calibration_bias_z,signed int,9,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,imu_calibration_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+RobotState,robot_state.h,manual_result_valid,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,manual_result,unsigned int,4,,See defining header/source for full-range numeric/framework contract
+RobotState,robot_state.h,manual_result_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
 MotionRequest,motion_plan.h,sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
 MotionRequest,motion_plan.h,mode,unsigned int,2,,"four stop/speed/distance/turn modes, 0..3"
 MotionRequest,motion_plan.h,left_dcms,signed int,11,,-1000..1000 tenths cm/s (0.1 cm/s precision)
@@ -289,6 +312,16 @@ RobotCommand,robot_protocol.h,kind,unsigned int,2,,three diagnostic/configuratio
 RobotCommand,robot_protocol.h,code,unsigned int,6,,"39 Code39 symbols plus NONE, invalid codes rejected"
 RobotCommand,robot_protocol.h,action,unsigned int,3,,"seven agreed actions, value 7 rejected"
 RobotCommand,robot_protocol.h,period_offset,unsigned int,14,,0..9900 ms; telemetry period = 100 + offset
+RobotCommand,robot_protocol.h,auto_scan_enabled,unsigned int,1,,"explicit stopped-scan opt-in, 0 or 1"
+RobotCommand,robot_protocol.h,auto_scan_period_offset,unsigned int,7,,0..118; minimum interval = 1000 + 500*n ms
+Buddy4CalibrationStatus,buddy4_runtime.h,status,unsigned int,3,,See defining header/source for full-range numeric/framework contract
+Buddy4CalibrationStatus,buddy4_runtime.h,reason,unsigned int,3,,See defining header/source for full-range numeric/framework contract
+Buddy4CalibrationStatus,buddy4_runtime.h,progress,unsigned int,8,,See defining header/source for full-range numeric/framework contract
+Buddy4CalibrationStatus,buddy4_runtime.h,retained_previous,unsigned int,1,,boolean 0/1
+Buddy4CalibrationStatus,buddy4_runtime.h,sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+Buddy4CalibrationStatus,buddy4_runtime.h,bias_x_mg,signed int,9,,See defining header/source for full-range numeric/framework contract
+Buddy4CalibrationStatus,buddy4_runtime.h,bias_y_mg,signed int,9,,See defining header/source for full-range numeric/framework contract
+Buddy4CalibrationStatus,buddy4_runtime.h,bias_z_mg,signed int,9,,See defining header/source for full-range numeric/framework contract
 OfflineTest,offline_test.h,since_ms,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
 OfflineTest,offline_test.h,phase,unsigned int,2,,"four offline test phases, 0..3"
 MqttReceiver,mqtt_receive.h,data,uint8_t,,64,64 addressable elements; see source contract
@@ -315,6 +348,8 @@ Buddy1NetworkState,buddy1_network.c,resolving,unsigned int,1,,boolean 0/1
 Buddy1NetworkState,buddy1_network.c,connecting,unsigned int,1,,boolean 0/1
 Buddy1NetworkState,buddy1_network.c,connected,unsigned int,1,,boolean 0/1
 Buddy1NetworkState,buddy1_network.c,subscribed,unsigned int,1,,boolean 0/1
+Buddy1NetworkState,buddy1_network.c,heartbeat_retrying,unsigned int,1,,boolean 0/1
+Buddy1NetworkState,buddy1_network.c,telemetry_retrying,unsigned int,1,,boolean 0/1
 Buddy1NetworkState,buddy1_network.c,command_used,unsigned int,2,,0..2 binary diagnostic command bytes
 Buddy1NetworkState,buddy1_network.c,command_expected,unsigned int,2,,0..2 binary diagnostic command bytes
 BarcodeHistory,barcode.c,initialized,unsigned int,1,,boolean 0/1
@@ -323,6 +358,7 @@ PerceptionScanState,task_perception.c,index,unsigned int,4,,0..13 ray iterator (
 PerceptionScanState,task_perception.c,visited,unsigned int,13,,one visited bit for each of 13 rays
 PerceptionScanState,task_perception.c,waiting,unsigned int,1,,boolean 0/1
 PerceptionScanState,task_perception.c,centering,unsigned int,1,,boolean 0/1
+PerceptionScanState,task_perception.c,pwm_fault,unsigned int,1,,boolean 0/1
 PerceptionScanState,task_perception.c,count,unsigned int,2,,0..3 median samples
 PerceptionScanState,task_perception.c,attempts,unsigned int,3,,0..5 acquisition attempts
 PerceptionScanState,task_perception.c,failures,unsigned int,2,,0..3 saturating no-echo failures

@@ -1,0 +1,291 @@
+"""Synthetic feature command, acknowledgement, calibration and safety UI tests."""
+import os
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import time
+import unittest
+from unittest.mock import MagicMock, patch
+
+from PySide6.QtCore import QRect
+from PySide6.QtWidgets import QApplication, QScrollArea
+from common import wire
+from dashboard import Dashboard, configure_font
+from sensor_workflows import AutoScanPanel, CalibrationDialog, calibration_readiness
+from sonar_profile import analyze_profile
+from test_dashboard_layout import put_synthetic_data
+
+
+def feature_data(window):
+    put_synthetic_data(window)
+    now = time.monotonic()
+    window.state.data.update(source="pico", feature_revision=1, auto_scan_enabled=0,
+        auto_scan_period_ms=2000, auto_scan_state=0, scan_duration_ms=4900,
+        scan_elapsed_ms=0, scan_progress=18, servo_pwm_status=1, servo_pulse_us=1444,
+        wifi_connected=1, mqtt_connected=1, wifi_phase=3, ip_addr=0xc0a81249,
+        imu_calibration_status=0, imu_calibration_progress=0, imu_calibration_sequence=0,
+        imu_calibration_retained=1, imu_calibration_bias_x=5, imu_calibration_bias_y=-8,
+        imu_calibration_bias_z=2, imu_calibration_reason=0, manual_result_valid=0)
+    window.state.received_at = now
+    window.client = MagicMock()
+    window.client.publish.return_value.rc = 0
+    return now
+
+
+class SensorWorkflowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        configure_font(cls.app)
+
+    def setUp(self):
+        with patch("dashboard.list_ports.comports", return_value=[]):
+            self.window = Dashboard()
+        self.window.timer.stop()
+        self.now = feature_data(self.window)
+
+    def tearDown(self):
+        if self.window.calibration_dialog:
+            self.window.calibration_dialog.close()
+        self.window.manual.reset()
+        self.window.client = None
+        self.window.close()
+
+    def test_defaults_and_receiving_settings_never_publish(self):
+        panel = AutoScanPanel()
+        self.assertFalse(panel.enabled.isChecked())
+        self.assertEqual(panel.interval.value(), 2)
+        self.window.tick()
+        self.window.client.publish.assert_not_called()
+        self.assertIn("minimum interval 2.0", self.window.auto_scan.status.text())
+        self.assertIn("4.90", self.window.auto_scan.status.text())
+        self.assertIn("limited by acquisition", self.window.auto_scan.status.text())
+
+    def test_scan_setting_is_explicit_binary_and_acknowledged_only_by_new_same_boot_data(self):
+        # Codec shape is asserted by root's independent C/Python round trips.
+        with patch("dashboard.encode_command", return_value=b"\x0c\x01") as encode:
+            self.window.apply_auto_scan(True, 2000)
+        encode.assert_called_once_with("SET_AUTO_SCAN", {"enabled":True, "period_ms":2000})
+        call = self.window.client.publish.call_args
+        self.assertEqual(call.kwargs, dict(qos=0, retain=False))
+        panel = self.window.auto_scan
+        self.assertIsNotNone(panel._pending)
+        panel.update_snapshot(self.window.state.data, True, self.now, self.now+.01)
+        self.assertIsNotNone(panel._pending)
+        self.window.state.data["auto_scan_enabled"] = 1
+        panel.update_snapshot(self.window.state.data, True, self.now+.1, self.now+.1)
+        self.assertIsNone(panel._pending)
+        self.assertIn("acknowledged", panel.status.text())
+
+    def test_scan_setting_timeout_does_not_auto_retry_or_restore_after_reboot(self):
+        panel = self.window.auto_scan
+        panel.queued(True, 2000, 1234, self.now, self.now)
+        panel.update_snapshot(self.window.state.data, True, self.now+.1, self.now+3)
+        self.assertIn("timed out", panel.status.text())
+        self.assertIsNone(panel._pending)
+        self.window.client.publish.assert_not_called()
+        panel.queued(True, 2000, 1234, self.now, self.now)
+        self.window.state.data["session_id"] = 1235
+        panel.update_snapshot(self.window.state.data, True, self.now+.2, self.now+.2)
+        self.assertIn("restarted", panel.status.text())
+        self.window.client.publish.assert_not_called()
+
+    def test_scan_pause_reasons_do_not_claim_2_second_completed_sweeps(self):
+        panel = self.window.auto_scan
+        expected = {2:"SCANNING",3:"manual",4:"autonomous",5:"moving",6:"not ready",7:"calibration"}
+        for state, text in expected.items():
+            self.window.state.data["auto_scan_state"] = state
+            panel.update_snapshot(self.window.state.data, True, self.now, self.now)
+            self.assertIn(text.lower(), panel.status.text().lower())
+        self.assertIn("RAM-only", panel.findChildren(type(panel.status))[-1].text())
+
+    def test_calibration_admission_rejects_movement_scan_legacy_and_auto_scan(self):
+        baseline = dict(self.window.state.data)
+        self.assertEqual(calibration_readiness(baseline, True), "")
+        for change in (dict(running=1), dict(manual=1), dict(motor_stopped=0), dict(motion_busy=1),
+                       dict(diagnostic_scan=1), dict(scan_status=2), dict(auto_scan_enabled=1),
+                       dict(feature_revision=0), dict(imu_calibration_status=2)):
+            self.assertTrue(calibration_readiness(dict(baseline, **change), True))
+        self.assertTrue(calibration_readiness(baseline, False))
+        self.window.state.data["imu_calibration_status"] = 2
+        self.window.tick()
+        self.assertFalse(self.window.scan_button.isEnabled())
+        self.assertIn("calibration", self.window.scan_button.toolTip())
+
+    def test_opening_calibration_does_not_publish_or_start_calibration(self):
+        dialog = CalibrationDialog(self.window)
+        self.window.calibration_dialog = dialog
+        self.assertFalse(dialog.imu_start.isEnabled())
+        self.window.client.publish.assert_not_called()
+        dialog.level_check.setChecked(True)
+        self.assertTrue(dialog.imu_start.isEnabled())
+        with patch.object(self.window, "publish_feature_command", return_value=True) as publish:
+            dialog.request_imu()
+        publish.assert_called_once_with("CALIBRATE_IMU")
+        self.assertIsNotNone(dialog._imu_pending)
+
+    def test_calibration_result_shows_progress_failure_and_preserved_previous_parameters(self):
+        dialog = CalibrationDialog(self.window)
+        self.window.calibration_dialog = dialog
+        for status, progress, expected in ((2,80,"ACQUIRING"),(3,200,"New calibration applied in RAM"),
+                                           (4,70,"Previous valid calibration was retained")):
+            self.window.state.data.update(imu_calibration_status=status, imu_calibration_progress=progress,
+                                          imu_calibration_reason=4)
+            dialog.refresh()
+            self.assertEqual(dialog.imu_progress.value(), progress)
+            self.assertIn(expected, dialog.imu_status.text())
+        self.assertIn("Samples vary", dialog.imu_status.text())
+        self.assertIn("5 mg / -8 mg / 2 mg", dialog.imu_result.text())
+
+    def test_sonar_reference_compares_but_does_not_apply_unvalidated_offset(self):
+        dialog = CalibrationDialog(self.window)
+        self.window.calibration_dialog = dialog
+        self.window.state.data["distance"] = 40
+        dialog.reference_cm.setValue(50)
+        dialog.compare_range()
+        self.assertIn("error -10.0 cm", dialog.range_result.text())
+        self.assertIn("No correction applied", dialog.range_result.text())
+        self.window.client.publish.assert_not_called()
+
+    def test_encoder_calculator_handles_wrap_and_never_drives(self):
+        dialog = CalibrationDialog(self.window)
+        self.window.calibration_dialog = dialog
+        self.window.state.data.update(left_count=0xfffffff0,right_count=10)
+        dialog.capture_wheels()
+        self.window.state.data.update(left_count=984,right_count=2010)
+        dialog.refresh()
+        dialog.finish_wheels()
+        self.assertIn("left 1000, right 2000", dialog.wheel_result.text())
+        self.assertIn("NOT applied", dialog.wheel_result.text())
+        self.window.client.publish.assert_not_called()
+
+    def test_entire_sensor_overview_has_each_subsystem_and_no_fabricated_link_status(self):
+        self.window.tick()
+        self.assertEqual(self.window.main_tabs.tabText(0), "All sensors overview")
+        for name in ("broker_state","robot_heartbeat","wifi_connected","mqtt_connected","left_target",
+                     "right_target","left_count","right_count","line_left","line_right","barcode",
+                     "imu_health","imu_calibration","hump_state","maximum_height_mm","range_age_ms",
+                     "scan_progress","scan_duration_ms","estimated_object_width","state","fault_labels"):
+            self.assertIn(name, self.window.values)
+        self.assertEqual(self.window.values["ip_addr"].text(), "192.168.18.73")
+        self.assertEqual(self.window.values["wifi_connected"].text(), "CONNECTED")
+        self.window.state.data.pop("wifi_connected")
+        self.window.tick()
+        self.assertEqual(self.window.values["wifi_connected"].text(), "— unavailable")
+
+    def test_servo_register_failure_suppresses_width_without_claiming_physical_motion(self):
+        distances = [120,120,52,46,43,41,40,41,43,46,52,120,120]
+        self.assertTrue(analyze_profile(distances, servo_pwm_status=1).width_available)
+        for status in (2,3,4,5):
+            result = analyze_profile(distances, servo_pwm_status=status)
+            self.assertFalse(result.width_available)
+            self.assertIn("servo_signal_fault", result.reason_codes)
+            self.assertIn("physical movement", result.suggestion)
+
+    def test_manual_rejection_requires_correlated_new_frame_and_preserves_actionable_reason(self):
+        now = time.monotonic()
+        self.window._manual_command_sequences[7] = ("ARM",1234,now)
+        self.window.state.data.update(manual_result_valid=1,manual_result=4,manual_result_sequence=7)
+        self.window.state.received_at = now-.01
+        self.window.handle_manual_result(now)
+        self.assertIsNone(self.window._manual_error)
+        self.window.state.received_at = now+.01
+        self.window.handle_manual_result(now+.01)
+        self.assertIn("Robot rejected ARM", self.window._manual_error)
+        self.assertIn("GP20", self.window._manual_error)
+
+    def test_calibration_dialog_pages_remain_accessible_at_laptop_size(self):
+        dialog = CalibrationDialog(self.window)
+        self.window.calibration_dialog = dialog
+        dialog.resize(600,480)
+        dialog.show()
+        for index in range(dialog.tabs.count()):
+            dialog.tabs.setCurrentIndex(index)
+            for _ in range(3): self.app.processEvents()
+            scroll = dialog.tabs.currentWidget()
+            self.assertIsInstance(scroll, QScrollArea)
+            self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+            self.assertTrue(dialog.rect().contains(dialog.tabs.geometry()))
+
+    def test_sensor_menu_selects_specific_workflow_without_starting_it(self):
+        menu=self.window.calibrate_button.menu()
+        self.assertEqual(len(menu.actions()),4)
+        for index,action in enumerate(menu.actions()):
+            action.trigger()
+            self.assertEqual(self.window.calibration_dialog.tabs.currentIndex(),index)
+            self.assertFalse(self.window.calibration_dialog.range_trial.active)
+        self.window.client.publish.assert_not_called()
+
+    def test_passive_capture_waits_for_a_new_fresh_packet_without_button_flicker(self):
+        dialog=CalibrationDialog(self.window)
+        self.window.calibration_dialog=dialog
+        data=self.window.state.data
+        data.update(left_count=10,right_count=20,motion_age_ms=10,line_age_ms=10)
+        with patch("sensor_workflows.time.monotonic",return_value=self.now+.22):
+            dialog.refresh()
+            self.assertTrue(dialog.wheel_start.isEnabled())
+            self.assertTrue(dialog.ir_white.isEnabled())
+            dialog.capture_wheels()
+            self.assertIsNotNone(dialog._capture_pending)
+            self.assertIsNone(dialog._wheel_baseline)
+        self.window.state.received_at=self.now+.25
+        with patch("sensor_workflows.time.monotonic",return_value=self.now+.26):
+            dialog.refresh()
+        self.assertEqual(dialog._wheel_baseline,(1234,10,20))
+        self.assertIsNone(dialog._capture_pending)
+        self.window.client.publish.assert_not_called()
+
+    def test_range_trial_ui_collects_fresh_samples_and_retains_report_on_failure(self):
+        dialog=CalibrationDialog(self.window)
+        self.window.calibration_dialog=dialog
+        self.window.state.data.update(distance=49,range_age_ms=10,uptime_ms=10000,sequence=50)
+        with patch("sensor_workflows.time.monotonic",return_value=self.now):
+            dialog.start_range_trial()
+        for index in range(10):
+            stamp=self.now+.2*(index+1)
+            self.window.state.received_at=stamp
+            self.window.state.data.update(sequence=51+index,uptime_ms=10200+200*index)
+            with patch("sensor_workflows.time.monotonic",return_value=stamp):
+                dialog.refresh()
+        self.assertEqual(dialog.range_progress.value(),10)
+        self.assertIn("error -1.0 cm",dialog.range_trial_status.text())
+        self.assertFalse(dialog.range_trial.previous_result["applied"])
+        self.assertFalse(dialog.range_trial.active)
+        previous=dict(dialog.range_trial.previous_result)
+        with patch("sensor_workflows.time.monotonic",return_value=stamp):
+            dialog.start_range_trial()
+            self.window.state.data["manual"]=1
+            dialog.refresh()
+        self.assertFalse(dialog.range_trial.active)
+        self.assertEqual(dialog.range_trial.previous_result,previous)
+        self.window.client.publish.assert_not_called()
+
+    def test_ir_capture_checks_each_surface_without_changing_thresholds(self):
+        dialog=CalibrationDialog(self.window)
+        self.window.calibration_dialog=dialog
+        self.window.state.data.update(l=0,r=0,line_age_ms=0)
+        dialog.request_capture("ir_WHITE")
+        self.window.state.data.update(l=1,r=0)
+        dialog.request_capture("ir_BLACK")
+        self.assertIn("Left: PASS",dialog.ir_result.text())
+        self.assertIn("Right: NO CONTRAST",dialog.ir_result.text())
+        self.window.client.publish.assert_not_called()
+
+    def test_feature_rich_pages_fit_without_horizontal_overflow(self):
+        self.window.state.data.update(auto_scan_enabled=1, auto_scan_state=3, start_blockers=16383,
+                                      manual_result_valid=1, manual_result=7, manual_result_sequence=2)
+        self.window.tick()
+        self.window.timer.stop()
+        for size in ((800,600),(1024,768),(1366,768)):
+            self.window.resize(*size)
+            self.window.show()
+            for index in range(self.window.main_tabs.count()):
+                self.window.main_tabs.setCurrentIndex(index)
+                for _ in range(3): self.app.processEvents()
+                current = self.window.main_tabs.currentWidget()
+                for scroll in [current, *current.findChildren(QScrollArea)]:
+                    if isinstance(scroll,QScrollArea) and scroll.isVisible():
+                        self.assertEqual(scroll.horizontalScrollBar().maximum(),0,(size,index))
+                self.assertTrue(self.window.manual_panel.isVisible())
+
+
+if __name__ == "__main__":
+    unittest.main()

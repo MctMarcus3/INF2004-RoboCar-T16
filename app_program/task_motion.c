@@ -8,6 +8,7 @@
 #include "motor.h"
 #include "PID.h"
 #include "manual_test.h"
+#include "robot_time.h"
 #include <stdlib.h>
 static int pwm_round(int milli)
 {
@@ -41,11 +42,11 @@ void robocar_motion_task(INT code, void *arg)
         robot_state_unlock();
         MotionRequest request;
         robot_motion_read(&request);
-        bool permitted = (s.is_running || manual) && !s.safety_stop && feedback.valid &&
-                         !feedback.stalled && s.ultrasonic_enabled && s.range_valid &&
-                         (uint32_t)(ms - s.range_timestamp_ms) <= 300U &&
+        bool permitted = (s.is_running || manual) && !s.safety_stop && !s.imu_calibrating && feedback.valid &&
+                         !feedback.stalled && s.ultrasonic_enabled && s.servo_pwm_status < 2U && s.range_valid &&
+                         robot_sample_age_ms(ms, s.range_timestamp_ms) <= 300U &&
                          s.front_distance_cm > (request.mode == MOTION_TURN ? 15U : 25U) &&
-                         (uint32_t)(ms - s.navigation_timestamp_ms) <= 100U;
+                         robot_sample_age_ms(ms, s.navigation_timestamp_ms) <= 100U;
         int16_t lt = 0, rt = 0;
         motion_plan_update(&plan, &request, s.left_distance_mm, s.right_distance_mm, ms, permitted,
                            ROBOT_TRACK_WIDTH_MM, &lt, &rt);
@@ -87,7 +88,7 @@ void robocar_motion_task(INT code, void *arg)
         /* Close the snapshot-to-actuator race with local stop/revoke and the
          * disarmed flash-save interlock. Only bounded MMIO runs under lock. */
         if ((!out->is_running && !robot_manual_permitted_locked(out, ms)) || out->safety_stop ||
-            !out->ultrasonic_enabled)
+            !out->ultrasonic_enabled || out->servo_pwm_status >= 2U || out->imu_calibrating)
         {
             left = right = lt = rt = 0;
         }

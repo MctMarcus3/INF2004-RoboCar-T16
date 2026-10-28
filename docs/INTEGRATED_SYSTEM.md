@@ -54,8 +54,8 @@ UF2 files in other folders are not substitutes for this image.
 5. Wait for copying to finish. The drive disappearing is normal: the Pico
    restarts into the program. It should then expose a normal USB serial COM port.
    BOOTSEL storage mode itself has no application COM port.
-6. Keep the car level and still during IMU calibration. Leave the ultrasonic
-   hardware confirmation unchecked until its wiring and ECHO voltage are checked.
+6. Keep the car level and still during IMU calibration. Sonar acquisition enables
+   at boot for the wiring you have confirmed; motors remain disarmed.
 
 The official Raspberry Pi [BOOTSEL/UF2 instructions](https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html)
 describe the same mass-storage programming mechanism. This project supplies its
@@ -136,7 +136,7 @@ Settings behaviour:
 | Save PC profile JSON | Addresses, SSID, usernames/topics; passwords excluded |
 | Explicit Windows Remember checkbox when saving PC profile | Passwords restored from a Windows DPAPI-protected sidecar on this account |
 | MQTT telemetry-rate and barcode-map diagnostics | RAM only; defaults return after robot restart |
-| Ultrasonic physical confirmation | No; intentionally repeat after every restart |
+| Sonar acquisition enable | Enabled at each boot; local USB disable/enable overrides are session-only |
 
 Robot storage uses two reserved flash sectors with generation and CRC checks.
 Only explicit stopped/disarmed saves write flash; identical saves avoid wear.
@@ -158,14 +158,13 @@ Ask ahead about TCP/TLS policy and a mutually reachable network. If school Wi-Fi
 isolates devices or uses enterprise login, use an allowed lab router or mutually
 reachable hotspot instead. Changing networks can change laptop IP addresses.
 
-## 5. Hardware confirmation and first motion
+## 5. Configured wiring and first motion
 
-You said you are unsure whether ECHO is protected. **Do not tick the ultrasonic
-hardware checkbox yet.** Confirm the sensor model/supply and trace ECHO to ensure
-the Pico receives a safe 3.3 V signal (appropriate level shifting/divider or
-verified compatible sensor). A firmware flag cannot protect an unsafe voltage.
-Power off before changing wiring. Disconnect the sensor signal/supply if its
-electrical compatibility cannot be established.
+You have confirmed the robot's ultrasonic hardware and requested removal of the
+repeated confirmation. Sonar acquisition now enables at boot. This records your
+configuration decision; software does not measure ECHO voltage or verify cable
+continuity. Keep ECHO within Pico-safe 3.3 V levels and power off before changing
+wiring. The firmware still boots disarmed and requires fresh valid sensors.
 
 The final documented assignment below is implemented. Photos show the hardware
 but do not establish continuity/polarity for every cable. Use GPIO numbers, not
@@ -179,7 +178,7 @@ physical header pin numbers.
 | Left encoder A/B; right A/B | GP26/27; GP0/1 |
 | IMU LSM303DLHC | I2C0 GP4 SDA / GP5 SCL |
 | Servo | GP12, PWM slice 6; retained -10° alignment offset |
-| Ultrasonic TRIG / ECHO | GP16 / GP17, runtime gate defaults OFF |
+| Ultrasonic TRIG / ECHO | GP16 / GP17, acquisition enabled at boot |
 | OLED | I2C1 GP14 SDA / GP15 SCL |
 | Local START / STOP buttons | GP20 / GP21, active-low |
 | Robo Pico NeoPixel | GP18 reserved; **do not move TRIG to GP18** |
@@ -189,9 +188,10 @@ different I2C controllers; motor/servo PWM slices do not conflict. USB console
 is used because GP0/GP1 are encoders. Historical kernel examples using a GP16
 test LED and UART0 wiring are incompatible with this robot assignment.
 
-After actual wiring/ECHO checks, the GUI can send `ROBOSONAR 1` through its
-explicit confirmation button. It does not start movement. `ROBOSONAR 0` revokes
-authorization and stops the mission. Reconfirm after restart. Start is refused
+The repeated USB confirmation button has been removed. The legacy local USB
+`ROBOSONAR 0` disables acquisition and stops the mission; `ROBOSONAR 1` re-enables
+it without starting movement. These overrides reset to the enabled boot default
+after restart. Start is refused
 until application, IMU calibration, encoder feedback, fresh line/range/navigation
 and forward clearance gates pass. **GP20 starts; GP21 stops.** Start/stop are
 local controls; use lifted wheels and low-speed trials before track tests.

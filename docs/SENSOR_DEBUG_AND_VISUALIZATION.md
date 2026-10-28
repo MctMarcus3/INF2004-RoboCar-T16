@@ -18,8 +18,9 @@ After flashing, close the existing dashboard and double-click
 **telemetry_gui/run_dashboard.cmd**. Keep the laptop broker running and reconnect
 using the existing profile. Connection/USB settings now collapse after connection;
 expand the button at the top to edit them. Saved robot network settings are
-outside the firmware image and are preserved. Electrical sonar confirmation is
-not saved: verify safe 3.3 V ECHO wiring before confirming it again over USB.
+outside the firmware image and are preserved. Sonar acquisition now enables at
+boot for the wiring you have confirmed, without a repeated USB confirmation.
+This setting does not measure ECHO voltage or establish physical servo movement.
 
 ## Read the obstacle view
 
@@ -138,10 +139,10 @@ implemented; the75 Hz magnetometer can repeat samples in the100 Hz task.
 
 Software evidence includes strict C tests, real-driver I2C stubs,21,420 numerical
 orientation fixtures, scan geometry/partial/cancel tests,90,000 concurrent logging
-attempts, all diagnostic schemas/C-to-Python fixtures,49 GUI units and isolated
+attempts, all diagnostic schemas/C-to-Python fixtures,51 GUI units and isolated
 real-broker integration. Reports are in **validation/** and the GUI folder.
-The new representation inventory covers39 ARM records/351 members and separate
-diagnostic wire fields. Static main RAM is66,956 bytes for assessment and66,972
+The new representation inventory covers40 ARM records/383 members and separate
+diagnostic wire fields. Static main RAM is67,060 bytes for assessment and67,076
 for bench. The measured1592-byte increase from commit3540055 includes this whole
 integration update; it is not a pure logging or packing saving. Runtime kernel
 allocations, stack high-water and physical timing remain unmeasured.

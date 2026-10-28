@@ -77,7 +77,7 @@ typedef struct
     unsigned int line_state : 3;        /* unknown/on-track/left/right/lost/junction */
     unsigned int safety_stop : 1;
     unsigned int motor_stopped : 1;
-    unsigned int ultrasonic_enabled : 1; /* explicit physical hardware confirmation */
+    unsigned int ultrasonic_enabled : 1; /* acquisition enabled; not measured wiring verification */
     unsigned int range_valid : 1;
     unsigned int profile_ready : 1;
     unsigned int profile_valid : 1;
@@ -109,6 +109,28 @@ typedef struct
     uint32_t control_epoch;         /* wrapping ownership generation; mutex protected */
     uint32_t barcode_dropped_edges; /* full-range saturating diagnostic */
     uint32_t motion_deadline_misses, motion_max_execution_us;
+    /* Feature revision 1. Protected by the same mutex as scan/motion ownership. */
+    unsigned int auto_scan_enabled : 1;
+    unsigned int auto_scan_period_offset : 7; /* 1000 + 500*n ms; n=0..118 */
+    unsigned int auto_scan_state : 3; /* off/wait/scan/manual/mission/moving/notready/cal */
+    unsigned int scan_progress : 5; /* 0..18 filtered medians, never physical position */
+    unsigned int scan_pwm_fault : 1; /* latched anywhere in the current/completed sweep */
+    unsigned int servo_pwm_status : 3; /* register readback only, not servo feedback */
+    unsigned int servo_pulse_us : 12; /* 0 unknown, configured compare 500..2500 us */
+    uint16_t scan_duration_ms, scan_elapsed_ms; /* saturate 65535; zero not measured */
+    uint32_t scan_started_ms, auto_scan_next_ms;
+    unsigned int imu_calibrating : 1;
+    unsigned int imu_calibration_status : 3;
+    unsigned int imu_calibration_progress : 8; /* 0..200 accepted samples */
+    unsigned int imu_calibration_retained : 1;
+    unsigned int imu_calibration_reason : 3;
+    signed int imu_calibration_bias_x : 9; /* accepted level-pose calibration +/-153 mg */
+    signed int imu_calibration_bias_y : 9;
+    signed int imu_calibration_bias_z : 9;
+    uint16_t imu_calibration_sequence;
+    unsigned int manual_result_valid : 1;
+    unsigned int manual_result : 4; /* accepted or eleven explicit rejection reasons */
+    uint16_t manual_result_sequence;
 } RobotState;
 
 BOOL robot_state_init(void);

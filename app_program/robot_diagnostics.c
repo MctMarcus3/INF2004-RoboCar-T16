@@ -1,4 +1,5 @@
 #include "robot_diagnostics.h"
+#include "robot_time.h"
 #include "robot_readiness.h"
 #include <stdatomic.h>
 #include <string.h>
@@ -271,7 +272,7 @@ size_t robot_diagnostics_take(uint8_t out[ROBOT_DIAGNOSTIC_BYTES], uint32_t now)
 }
 static uint16_t age(uint32_t now, uint32_t stamp)
 {
-    uint32_t value = now - stamp;
+    uint32_t value = robot_sample_age_ms(now, stamp);
     return !stamp || value > 65534U ? 65535U : (uint16_t)value;
 }
 void robot_diagnostics_command(uint32_t now, unsigned opcode, unsigned operation, unsigned outcome,

@@ -1,5 +1,7 @@
 # Runtime MQTT and binary interface
 
+Current automatic-scan, calibration, command-feedback and 128-byte protocol instructions: [Auto scan and calibration guide](AUTO_SCAN_AND_CALIBRATION.md).
+
 This document describes the default assessment image. A separate, opt-in
 [MQTT manual-test profile](MQTT_MANUAL_TEST.md) adds the user's requested driving
 controls for bench work. The default image still rejects those commands.
@@ -32,10 +34,13 @@ to redundant CRC-protected flash slots while disarmed, returning
 `ROBOSAVE OK SAVED` only after read-back verification. Saved profiles are validated
 and loaded at boot. The GUI saves no passwords in its PC profile by default.
 
-The operator-only `ROBOSONAR 1` confirms the documented ultrasonic GPIO/voltage
-checks; `ROBOSONAR 0` revokes that confirmation and disarms motion. This physical
-confirmation is never persisted. MQTT cannot enable it or start/stop/drive the
-robot. Mission start/stop belong to local GP20/GP21 buttons.
+Sonar acquisition enables at boot for this robot's operator-confirmed wiring;
+there is no repeated hardware-confirmation workflow. The legacy local USB
+`ROBOSONAR 0` command still disables acquisition and disarms motion, while
+`ROBOSONAR 1` re-enables acquisition within the compiled hardware configuration.
+These session overrides are not saved and do not claim electrical verification.
+MQTT cannot change acquisition enable. Assessment mission start/stop belong to
+local GP20/GP21 buttons; the separate bench image retains its scoped manual path.
 
 ## MQTT behaviour
 
@@ -57,8 +62,8 @@ mission start/stop state or motion permissions.
 ## Compact binary format
 
 `robot_protocol.py` and `app_program/robot_wire_fields.def` define the ordered
-LSB-first full-system fields. Version 3 full telemetry has **840 meaningful
-bits in 105 bytes**, with no unused padding. Raw PWM is deliberately
+LSB-first full-system fields. The current frame has **1022 meaningful
+bits in128 bytes**, with two checked zero pad bits. It retains the840-bit v3 prefix and appends feature revision1. Raw PWM is deliberately
 excluded from the full-system stream; measured/target speeds and encoder-derived
 distance remain available. The archived 26-byte legacy telemetry decoder remains
 for old log inspection only. The full build does not publish legacy frames.
@@ -86,7 +91,7 @@ must be zero.
 ## Diagnostic commands
 
 - REQUEST_STATUS: one byte `00` (opcode2 + diagnostic subcode1 + five zero padding bits).
-- REQUEST_SCAN: one byte `04` (same opcode0, diagnostic subcode1). It requests a stopped-only servo scan; no motor movement. Accepted only with hardware confirmation, application ready, stopped motors, no motion request, and no active manual/autonomous session. A repeated request during scanning is ignored.
+- REQUEST_SCAN: one byte `04` (same opcode0, diagnostic subcode1). It requests a stopped-only servo scan; no motor movement. Accepted only with acquisition enabled, application ready, stopped motors, no motion request, and no active manual/autonomous session. A repeated request during scanning is ignored.
 - SET_TELEMETRY_RATE: two bytes, opcode 1 in bits 1:0 and milliseconds minus 100
   in the following 14 bits; accepted range is 100..10000 ms.
 - MAP: two bytes, opcode 2, Code39 symbol index6, action3 and five zero padding
@@ -98,9 +103,9 @@ inter-task command buffer has a 128-byte budget and maximum message size 2.
 
 ## Software evidence and limits
 
-The cross-language golden full-system sample is 105 bytes. An explicit
+The cross-language golden full-system sample is128 bytes. An explicit
 compact-JSON reference containing the same ordered raw field/value records is
-1466 bytes, a 92.84% payload reduction. This is a
+2067 bytes, a 93.81% payload reduction. This is a
 like-for-like representation comparison, not a measured historical firmware
 traffic capture and not a comparison with the narrower old 26-byte frame.
 MQTT/TCP headers and topic strings are additional transport overhead.
@@ -120,7 +125,7 @@ network-outage timing and motion isolation still require hardware verification.
 The original 816 field bits retain their offsets; version bits now identify 3.
 The final 24 bits are manual_test_enabled1, start_blockers14, diagnostic_scan1,
 scan_status3, scan_valid_rays4, apparent_width_available1. This makes 840 bits /
-105 bytes. Both firmware images publish this layout. The new GUI also reads
+105 bytes in the base prefix. Both current images append the feature revision described in AUTO_SCAN_AND_CALIBRATION.md. The new GUI also reads
 archived v2 102-byte frames and v2 heartbeats; old frames cannot identify build
 capability before local manual permission. Restart the GUI after updating.
 
@@ -146,7 +151,7 @@ produce a bounded width. The profile expires in the GUI after 15 seconds.
 ## Optional sensor diagnostics on the telemetry topic
 
 `debug_protocol.py` defines a separate exact schema with marker0xD4. The GUI
-routes only14..48-byte0xD4 frames to its diagnostic decoder;105-byte telemetry
+routes only14..48-byte0xD4 frames to its diagnostic decoder;128-byte telemetry
 and11-byte heartbeat retain their existing codecs and sequence streams.
 The diagnostic header is110 bits: marker8, session32, sequence16, uptime32,
 kind4, severity2, cumulative dropped16. Kind-specific payloads and final zero

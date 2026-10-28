@@ -1,6 +1,7 @@
 #include "manual_test.h"
 #if ROBOT_MQTT_MANUAL_TEST
 #include "navigation_logic.h"
+#include "robot_time.h"
 #include <string.h>
 /* Full-range wrapping timing/sequence counters; only one mutex-protected owner.
  * Speeds are fixed +/-50 deci-cm/s = +/-5 cm/s, not arbitrary PWM from MQTT. */
@@ -26,9 +27,23 @@ static bool healthy(const RobotState *s, uint32_t now)
     return s->application_ready && s->wifi_connected && s->mqtt_connected && s->encoder_valid &&
            s->encoder_calibrated && s->ultrasonic_enabled && s->range_valid &&
            s->front_distance_cm > 25U && !s->motion_failed && !s->diagnostic_scan &&
-           (uint32_t)(now - s->range_timestamp_ms) <= 300U &&
-           (uint32_t)(now - s->motion_timestamp_ms) <= 100U &&
-           (uint32_t)(now - s->navigation_timestamp_ms) <= 100U;
+           s->servo_pwm_status <= 1U &&
+           !s->imu_calibrating && robot_sample_age_ms(now, s->range_timestamp_ms) <= 300U &&
+           robot_sample_age_ms(now, s->motion_timestamp_ms) <= 100U &&
+           robot_sample_age_ms(now, s->navigation_timestamp_ms) <= 100U;
+}
+static RobotManualResult reject(RobotManualResult result, const uint8_t *p, size_t size)
+{
+    if (p && size == MANUAL_COMMAND_BYTES)
+    {
+        robot_state_lock();
+        RobotState *s = robot_state_get();
+        s->manual_result = result;
+        s->manual_result_sequence = (uint16_t)bits(p, 37, 16);
+        s->manual_result_valid = 1;
+        robot_state_unlock();
+    }
+    return result;
 }
 void robot_manual_stop_locked(RobotState *s)
 {
@@ -43,7 +58,9 @@ void robot_manual_stop_locked(RobotState *s)
 void robot_manual_enable_locked(RobotState *s, uint32_t now)
 {
     robot_manual_stop_locked(s);
-    s->motion_failed = 0;
+    /* A new physical permission must not reuse a previous window/session's
+     * sequence-zero ACK before its new ARM reaches this parser. */
+    s->manual_result_valid = 0;
     if (!s->motor_stopped || !healthy(s, now))
     {
         return;
@@ -58,13 +75,21 @@ bool robot_manual_permitted_locked(const RobotState *s, uint32_t now)
     return s->manual_override && !s->is_running && !s->safety_stop && control.armed &&
            (int32_t)(control.deadline_ms - now) > 0 && healthy(s, now);
 }
-bool robot_manual_receive(const uint8_t *p, size_t size, uint32_t session, uint32_t now)
+RobotManualResult robot_manual_receive_result(const uint8_t *p, size_t size, uint32_t session,
+                                              uint32_t now)
 {
     if (!p || size != MANUAL_COMMAND_BYTES || (p[10] & 0xe0U) || bits(p, 0, 2) != 3U ||
-        bits(p, 2, 3) > MANUAL_RIGHT || !session || bits(p, 5, 32) != session ||
-        (uint32_t)(now - bits(p, 53, 32)) > 600U)
+        bits(p, 2, 3) > MANUAL_RIGHT)
     {
-        return false;
+        return reject(MANUAL_RESULT_MALFORMED, p, size);
+    }
+    if (!session || bits(p, 5, 32) != session)
+    {
+        return reject(MANUAL_RESULT_WRONG_SESSION, p, size);
+    }
+    if ((uint32_t)(now - bits(p, 53, 32)) > 600U)
+    {
+        return reject(MANUAL_RESULT_STALE_COMMAND, p, size);
     }
     unsigned direction = bits(p, 2, 3);
     uint32_t issued = bits(p, 53, 32);
@@ -72,16 +97,43 @@ bool robot_manual_receive(const uint8_t *p, size_t size, uint32_t session, uint3
     robot_state_lock();
     RobotState *s = robot_state_get();
     uint16_t delta = (uint16_t)(sequence - control.last_sequence);
-    bool valid = s->manual_override && !s->is_running &&
-                 (!control.received || (delta != 0U && delta < 32768U));
-    if (direction != MANUAL_STOP)
+    RobotManualResult result = MANUAL_RESULT_ACCEPTED;
+    if (!s->manual_override || s->is_running)
     {
-        valid = valid && !s->safety_stop && healthy(s, now) &&
-                (uint32_t)(now - issued) < MANUAL_LEASE_MS &&
-                (int32_t)(control.deadline_ms - now) > 0 &&
-                (control.armed || (direction == MANUAL_ARM && s->motor_stopped));
+        result = MANUAL_RESULT_NO_PERMISSION;
     }
-    if (valid)
+    else if (control.received && (!delta || delta >= 32768U))
+    {
+        result = MANUAL_RESULT_REPLAY;
+    }
+    else if (direction != MANUAL_STOP)
+    {
+        if (s->safety_stop)
+        {
+            result = MANUAL_RESULT_SAFETY_HOLD;
+        }
+        else if (!healthy(s, now))
+        {
+            result = MANUAL_RESULT_SENSOR_UNHEALTHY;
+        }
+        else if ((uint32_t)(now - issued) >= MANUAL_LEASE_MS)
+        {
+            result = MANUAL_RESULT_STALE_COMMAND;
+        }
+        else if ((int32_t)(control.deadline_ms - now) <= 0)
+        {
+            result = MANUAL_RESULT_PERMISSION_EXPIRED;
+        }
+        else if (!control.armed && direction != MANUAL_ARM)
+        {
+            result = MANUAL_RESULT_ARM_REQUIRED;
+        }
+        else if (!control.armed && !s->motor_stopped)
+        {
+            result = MANUAL_RESULT_ROBOT_MOVING;
+        }
+    }
+    if (result == MANUAL_RESULT_ACCEPTED)
     {
         control.last_sequence = sequence;
         control.received = 1;
@@ -96,8 +148,15 @@ bool robot_manual_receive(const uint8_t *p, size_t size, uint32_t session, uint3
             control.deadline_ms = issued + MANUAL_LEASE_MS;
         }
     }
+    s->manual_result = result;
+    s->manual_result_sequence = sequence;
+    s->manual_result_valid = 1;
     robot_state_unlock();
-    return valid;
+    return result;
+}
+bool robot_manual_receive(const uint8_t *p, size_t size, uint32_t session, uint32_t now)
+{
+    return robot_manual_receive_result(p, size, session, now) == MANUAL_RESULT_ACCEPTED;
 }
 void robot_manual_request_locked(RobotState *s, uint32_t now, MotionRequest *out)
 {

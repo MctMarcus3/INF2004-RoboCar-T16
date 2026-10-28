@@ -56,6 +56,16 @@ static unsigned fine_angle(unsigned center, unsigned index)
     int angle = (int)center + ((int)index - 2) * 5;
     return angle < 30 ? 30U : angle > 150 ? 150U : (unsigned)angle;
 }
+/* Bounded actuator writes/readback under RobotState ownership. Publish the
+ * requested angle and its register observation together, never a mixed pair. */
+static void servo_publish_locked(RobotState *out, unsigned requested)
+{
+    unsigned pulse = 0;
+    servo_set_angle((INT)requested + ROBOT_SERVO_OFFSET_DEG);
+    out->servo_pwm_status = servo_read_pwm_status((INT)requested + ROBOT_SERVO_OFFSET_DEG, &pulse);
+    out->servo_pulse_us = pulse;
+    out->scan_angle_deg = requested;
+}
 void perception_task(INT code, void *arg)
 {
     (void)code;
@@ -63,7 +73,9 @@ void perception_task(INT code, void *arg)
     ultrasonic_init();
     servo_init();
     uint8_t angle = 90;
-    servo_set_angle((INT)angle + ROBOT_SERVO_OFFSET_DEG);
+    robot_state_lock();
+    servo_publish_locked(robot_state_get(), angle);
+    robot_state_unlock();
     uint32_t ready_ms = (uint32_t)(buddy4_time_us() / 1000U) + 200U;
     uint16_t request_sequence = 0;
     uint8_t rays[OBSTACLE_PACKED_BYTES] = {0}, fine[6] = {0};
@@ -74,6 +86,7 @@ void perception_task(INT code, void *arg)
         unsigned int visited : 13;
         unsigned int waiting : 1;
         unsigned int centering : 1;
+        unsigned int pwm_fault : 1;
         unsigned int count : 2;
         unsigned int attempts : 3;
         unsigned int failures : 2;
@@ -88,7 +101,19 @@ void perception_task(INT code, void *arg)
     {
         uint64_t us = buddy4_time_us();
         uint32_t now = (uint32_t)(us / 1000U);
+        unsigned pulse = 0;
+        unsigned pwm_status = servo_read_pwm_status((INT)angle + ROBOT_SERVO_OFFSET_DEG, &pulse);
         robot_state_lock();
+        RobotState *live = robot_state_get();
+        live->servo_pwm_status = pwm_status;
+        live->servo_pulse_us = pulse;
+        if (scan.stage) {
+            if (pwm_status != 1U) scan.pwm_fault = 1;
+            live->scan_pwm_fault = scan.pwm_fault;
+            uint32_t elapsed = now - live->scan_started_ms;
+            live->scan_elapsed_ms = elapsed > 65535U ? 65535U : elapsed;
+        }
+        (void)robot_auto_scan_step_locked(live, now);
         RobotState s = *robot_state_get();
         robot_state_unlock();
         uint32_t current_authorization = ultrasonic_authorization_generation();
@@ -101,7 +126,7 @@ void perception_task(INT code, void *arg)
             ultrasonic_cancel();
             request_sequence = s.scan_request_sequence;
             angle = 90;
-            servo_set_angle((INT)angle + ROBOT_SERVO_OFFSET_DEG);
+
             ready_ms = now + 200U;
             robot_state_lock();
             RobotState *out = robot_state_get();
@@ -111,7 +136,7 @@ void perception_task(INT code, void *arg)
             out->scan_valid_rays = 0;
             out->front_distance_cm = 0;
             out->scan_phase = 0;
-            out->scan_angle_deg = 90;
+            servo_publish_locked(out, 90);
             robot_state_unlock();
         }
         if (!s.ultrasonic_enabled)
@@ -125,7 +150,7 @@ void perception_task(INT code, void *arg)
             out->range_valid = 0;
             out->front_distance_cm = 0;
             out->scan_phase = 0;
-            out->scan_angle_deg = 90;
+            servo_publish_locked(out, 90);
             robot_state_unlock();
             (void)tk_dly_tsk(20);
             continue;
@@ -139,14 +164,20 @@ void perception_task(INT code, void *arg)
             scan.centering = 0;
             ultrasonic_cancel();
             angle = 90;
-            servo_set_angle((INT)angle + ROBOT_SERVO_OFFSET_DEG);
+
             ready_ms = now + 200U;
             robot_state_lock();
             RobotState *out = robot_state_get();
+            servo_publish_locked(out, 90);
+            out->scan_phase = 0;
+            out->range_valid = 0;
+            if ((int32_t)(out->auto_scan_next_ms - now) < 600)
+                out->auto_scan_next_ms = now + 600U;
             if (out->scan_request_sequence == request_sequence)
             {
                 out->diagnostic_scan = 0;
                 out->scan_status = SCAN_ABORTED;
+                out->scan_elapsed_ms = 0;
                 out->profile_ready = out->profile_valid = out->apparent_width_available = 0;
             }
             robot_state_unlock();
@@ -163,8 +194,9 @@ void perception_task(INT code, void *arg)
             scan.centering = 0;
             scan.count = 0;
             scan.attempts = 0;
+            scan.pwm_fault = 0;
             angle = 30;
-            servo_set_angle((INT)angle + ROBOT_SERVO_OFFSET_DEG);
+
             ready_ms = now + 200U;
             robot_state_lock();
             RobotState *out = robot_state_get();
@@ -174,8 +206,13 @@ void perception_task(INT code, void *arg)
                 out->range_valid = out->profile_ready = out->profile_valid = 0;
                 out->scan_valid_rays = out->apparent_width_available = 0;
                 out->scan_status = SCAN_ACQUIRING;
+                out->scan_started_ms = now;
+                out->scan_elapsed_ms = 0;
+                out->scan_progress = 0;
                 out->scan_phase = 1;
-                out->scan_angle_deg = 30;
+                servo_publish_locked(out, 30);
+                scan.pwm_fault = out->servo_pwm_status != 1U;
+                out->scan_pwm_fault = scan.pwm_fault;
             }
             robot_state_unlock();
         }
@@ -240,8 +277,9 @@ void perception_task(INT code, void *arg)
             out->front_distance_cm = median;
             out->obstacle_detected = median != 0 && median <= 25U;
             out->range_timestamp_ms = now;
-            out->scan_angle_deg = 90;
-            if (current && (median || !scan.centering))
+            servo_publish_locked(out, 90);
+            if (current && (median || !scan.centering ||
+                robot_sample_age_ms(now, out->profile_timestamp_ms) >= 1000U))
             {
                 out->scan_phase = 0;
                 scan.centering = 0;
@@ -278,6 +316,10 @@ void perception_task(INT code, void *arg)
         }
         unsigned filtered = scan.count == 3U ? median3(scan.d0, scan.d1, scan.d2) : 0U;
         robot_diagnostics_sonar_ray(now, angle, scan.stage, filtered, scan.count, scan.attempts);
+        robot_state_lock();
+        if (robot_scan_owned(robot_state_get(), request_sequence) &&
+            robot_state_get()->scan_progress < 18U) ++robot_state_get()->scan_progress;
+        robot_state_unlock();
         unsigned ray = scan.stage == 1 ? coarse[scan.index] : scan.index;
         if (scan.stage == 2)
         {
@@ -359,6 +401,12 @@ void perception_task(INT code, void *arg)
                                authorization == ultrasonic_authorization_generation();
                 if (!current)
                 {
+                    servo_publish_locked(out, 90);
+                    out->scan_phase = 0;
+                    out->range_valid = 0;
+                    out->scan_elapsed_ms = 0;
+                    if ((int32_t)(out->auto_scan_next_ms - now) < 600)
+                        out->auto_scan_next_ms = now + 600U;
                     if (out->scan_request_sequence == request_sequence)
                     {
                         out->scan_status = SCAN_ABORTED;
@@ -369,7 +417,7 @@ void perception_task(INT code, void *arg)
                     scan.stage = 0;
                     scan.count = 0;
                     angle = 90;
-                    servo_set_angle((INT)angle + ROBOT_SERVO_OFFSET_DEG);
+
                     ready_ms = now + 200U;
                     break;
                 }
@@ -380,29 +428,35 @@ void perception_task(INT code, void *arg)
                 out->left_clearance_cm = profile.left_clearance_cm;
                 out->right_clearance_cm = profile.right_clearance_cm;
                 out->profile_valid =
-                    current && profile.valid && all_valid && !profile.boundary_open;
+                    current && profile.valid && all_valid && !profile.boundary_open &&
+                    out->servo_pwm_status == 1U && !scan.pwm_fault;
                 out->width_valid = 0;
-                out->apparent_width_available = profile.apparent_width_available;
+                out->apparent_width_available = profile.apparent_width_available &&
+                                                 out->servo_pwm_status == 1U && !scan.pwm_fault;
+                out->scan_pwm_fault = scan.pwm_fault;
                 out->scan_valid_rays = valid_rays;
                 out->scan_status = !valid_rays          ? SCAN_NO_RETURNS
                                    : out->profile_valid ? SCAN_COMPLETE
                                                         : SCAN_PARTIAL;
                 out->diagnostic_scan = 0;
                 out->profile_timestamp_ms = now;
+                uint32_t duration = now - out->scan_started_ms;
+                out->scan_duration_ms = duration > 65535U ? 65535U : duration;
+                out->scan_elapsed_ms = 0;
                 if (current)
                 {
                     ++out->profile_sequence;
                 }
                 out->profile_ready = current;
                 out->scan_phase = current ? 2U : 0U;
-                out->scan_angle_deg = 90;
+                servo_publish_locked(out, 90);
                 out->range_valid = 0;
                 robot_state_unlock();
                 scan.stage = 0;
                 scan.centering = 1;
                 scan.count = 0;
                 angle = 90;
-                servo_set_angle((INT)angle + ROBOT_SERVO_OFFSET_DEG);
+
                 ready_ms = now + 200U;
                 break;
             }
@@ -429,14 +483,16 @@ void perception_task(INT code, void *arg)
             unsigned next = scan.stage == 2 ? fine_angle(fine_center, scan.index) : 30U + ray * 10U;
             unsigned delta = next > angle ? next - angle : angle - next;
             angle = next;
-            servo_set_angle((INT)angle + ROBOT_SERVO_OFFSET_DEG);
+
             ready_ms = now + 60U + 2U * delta;
             robot_state_lock();
             RobotState *out = robot_state_get();
             if (out->ultrasonic_enabled && authorization == ultrasonic_authorization_generation())
             {
                 out->scan_phase = scan.stage;
-                out->scan_angle_deg = angle;
+                servo_publish_locked(out, angle);
+                if (out->servo_pwm_status != 1U) scan.pwm_fault = 1;
+                out->scan_pwm_fault = scan.pwm_fault;
             }
             robot_state_unlock();
         }

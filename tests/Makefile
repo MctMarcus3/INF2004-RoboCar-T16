@@ -3,19 +3,23 @@ CC ?= cc
 PYTHON ?= python3
 CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -Werror -O2
 CPPFLAGS += -I../app_program
-TARGETS = test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
+TARGETS = test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
 ifneq ($(strip $(PICO_SDK_PATH)),)
 TARGETS += test_buddy1_network
 TARGETS += test_buddy1_network_manual
 
 test_buddy1_network: test_buddy1_network.c ../app_program/buddy1_network.c diagnostics_stubs.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY1=1 -DTM_WIFI_DHCP=1 -DTM_WIFI_TCP=0 -DTM_WIFI_STATIC=0 -DTM_WIFI_DNS=1 -DTM_WIFI_JOIN=1 -I../lib/libnet/lwip/include -I"$(PICO_SDK_PATH)/lib/lwip/src/include" -I"$(PICO_SDK_PATH)/src/rp2_common/pico_lwip/include" $^ -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY1=1 -DNETWORK_DIAG_TEST -DTM_WIFI_DHCP=1 -DTM_WIFI_TCP=0 -DTM_WIFI_STATIC=0 -DTM_WIFI_DNS=1 -DTM_WIFI_JOIN=1 -I../lib/libnet/lwip/include -I"$(PICO_SDK_PATH)/lib/lwip/src/include" -I"$(PICO_SDK_PATH)/src/rp2_common/pico_lwip/include" $^ -o $@
 
 test_buddy1_network_manual: test_buddy1_network.c ../app_program/buddy1_network.c diagnostics_stubs.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY1=1 -DROBOT_MQTT_MANUAL_TEST=1 -DTM_WIFI_DHCP=1 -DTM_WIFI_TCP=0 -DTM_WIFI_STATIC=0 -DTM_WIFI_DNS=1 -DTM_WIFI_JOIN=1 -I../lib/libnet/lwip/include -I"$(PICO_SDK_PATH)/lib/lwip/src/include" -I"$(PICO_SDK_PATH)/src/rp2_common/pico_lwip/include" $^ -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY1=1 -DNETWORK_DIAG_TEST -DROBOT_MQTT_MANUAL_TEST=1 -DTM_WIFI_DHCP=1 -DTM_WIFI_TCP=0 -DTM_WIFI_STATIC=0 -DTM_WIFI_DNS=1 -DTM_WIFI_JOIN=1 -I../lib/libnet/lwip/include -I"$(PICO_SDK_PATH)/lib/lwip/src/include" -I"$(PICO_SDK_PATH)/src/rp2_common/pico_lwip/include" $^ -o $@
 endif
 .PHONY: all test clean syntax
+TARGETS += test_imu_recalibration test_manual_actuation
 all: $(TARGETS)
+
+test_manual_actuation: test_manual_actuation.c fake_kernel.c ../app_program/manual_test.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c ../app_program/robot_state.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_MQTT_MANUAL_TEST=1 $^ -pthread -o $@
 
 TARGETS += test_mqtt_manual test_manual_assessment
 all: test_mqtt_manual test_manual_assessment
@@ -77,7 +81,7 @@ test_robot_shared: test_robot_shared.c fake_kernel.c ../app_program/robot_shared
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
 test_mqtt_publish: test_mqtt_publish.c ../app_program/mqtt_publish_packet.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -o $@
-test_buddy4_runtime: test_buddy4_runtime.c fake_kernel.c ../app_program/terrain_height.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/imu_monitor.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
+test_buddy4_runtime: test_buddy4_runtime.c fake_kernel.c ../app_program/terrain_height.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/imu_monitor.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -lm -o $@
 test_robot_state: test_robot_state.c fake_kernel.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
@@ -92,6 +96,8 @@ syntax:
 test: all syntax
 	./test_mqtt_manual
 	./test_manual_assessment
+	./test_control_cadence
+	./test_oled_preemption
 	./test_lsm303_driver
 	./test_robot_diagnostics
 	./test_diagnostic_scan
@@ -133,6 +139,9 @@ endif
 clean:
 	rm -f $(TARGETS)
 
+test_imu_recalibration: test_imu_recalibration.c fake_kernel.c ../app_program/terrain_height.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/imu_monitor.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c ../app_program/robot_state.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -lm -o $@
+
 
 test_diagnostic_scan: test_diagnostic_scan.c fake_kernel.c diagnostics_stubs.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config $^ -pthread -o $@
@@ -142,4 +151,20 @@ test_lsm303_driver: test_lsm303_driver.c ../app_program/lsm303dlhc_utk.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Ilsm303_stubs -Istubs -DLSM303_HOST_TEST $^ -o $@
 
 test_robot_diagnostics: test_robot_diagnostics.c ../app_program/robot_diagnostics.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
+
+
+test_oled_preemption: test_oled_preemption.c ../app_program/sh1106.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -include stubs/oled_mmio.h $^ -o $@
+
+
+test_control_cadence: test_control_cadence.c ../config/config.h
+	$(CC) $(CFLAGS) $(CPPFLAGS) -I../config $< -o $@
+
+TARGETS += test_servo_output test_scan_scheduler
+all: test_servo_output test_scan_scheduler
+test_servo_output: test_servo_output.c ../app_program/servo.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -include stubs/servo_mmio.h $^ -o $@
+
+test_scan_scheduler: test_scan_scheduler.c fake_kernel.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@

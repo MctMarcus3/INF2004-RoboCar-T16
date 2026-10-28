@@ -1,5 +1,7 @@
 # CSC16 native telemetry dashboard
 
+Current automatic-scan, calibration, command-feedback and 128-byte protocol instructions: [Auto scan and calibration guide](../docs/AUTO_SCAN_AND_CALIBRATION.md).
+
 This is Buddy 1's windowed viewer for the integrated C/µT-Kernel firmware. It
 uses the same compact binary codec as the firmware repository. The broker runs
 on a laptop; the Pico and this dashboard are separate MQTT clients.
@@ -7,11 +9,33 @@ on a laptop; the Pico and this dashboard are separate MQTT clients.
 It provides Wi-Fi/broker profiles, USB setup, independent broker and robot
 heartbeat status, all five buddies' telemetry, an ultrasonic scan plot and
 diagnostic/configuration commands. The default assessment firmware has no MQTT
-driving. An optional **MQTT manual test** tab works only with the separate
+driving. The persistent **Manual MQTT controls** panel works only with the separate
 `robocar_mqtt_bench.uf2`, local GP20 permission and fresh safety inputs. See
 `../docs/MQTT_MANUAL_TEST.md` for flashing, controls,
 software evidence and unverified physical behaviour. Close/reopen the GUI after
 an update. No real robot motion was tested during development of this panel.
+
+The latest layout uses Overview, Ultrasonic, IMU / terrain, Debug logs, and
+Connection / USB pages, with manual controls always visible. In Ultrasonic,
+estimated object width is an uncalibrated edge-angle/flat-face estimate;
+observed return span and unavailable calibrated physical width are shown
+separately. Requested angles have no physical servo feedback. Sonar acquisition
+starts enabled on reboot for operator-confirmed wiring; repeated hardware
+confirmation is removed. See [the latest changes and testing limits](../docs/GUI_REFRESH_20261028.md).
+
+Manual controls are now a cross-shaped button pad with START / ENABLE and a red
+central STOP. Hold an arrow to move; release stops. The adjacent status explains
+any lock and confirms returned motor targets. IMU numbers retain marked last-valid
+values for up to three seconds, with separate validity/age, to avoid flickering
+into long error text. Wheel/IR/range readouts use the same bounded display policy;
+held values never satisfy control freshness. The pad shows last reported range
+and packet age (required >25 cm / ≤500 ms) beside any lock reason.
+Stopped scans show queued/acquiring/completed/rejected/timeout feedback; a failed
+request is never automatically retried. The calibration menu opens sensor-specific
+steps with ten-reading range comparisons, manual wheel trials, IR surface checks
+and explicit report export. Physical hardware adjustments remain guided checks.
+Sonar point IDs, angle/range annotations and sampled edge
+brackets improve readability; only supported fresh profiles show a width estimate.
 
 ## Start the dashboard
 
@@ -140,17 +164,16 @@ not encryption. Limits: SSID 32 bytes; Wi-Fi/MQTT passwords 63; broker host 127;
 MQTT username 63; each distinct literal topic 47. Authentication is 0 for Open or
 1 for WPA2 personal.
 
-## Ultrasonic hardware confirmation
+## Ultrasonic acquisition
 
-A network profile does not enable the ultrasonic trigger. First check final
-GPIO wiring against the integrated pin map and verify ECHO is limited to a
-Pico-safe 3.3 V level.
+The updated images enable sonar acquisition at boot for this robot's
+operator-confirmed wiring. No hardware-confirmation checkbox or USB transaction
+is required after restart. Measurements still need valid fresh echoes and the
+motors remain disarmed. Software does not measure ECHO voltage or servo position.
 
-Only after those physical checks, tick the explicit checkbox and click
-**Confirm ultrasonic hardware on robot**. This sends **ROBOSONAR 1**, expects
-**ROBOSONAR OK**, and does not arm/start movement. The confirmation is not saved:
-repeat after each restart. Do not tick it merely to clear a warning. The
-equivalent disable command is **ROBOSONAR 0**.
+The existing local USB **ROBOSONAR 0** command remains available for temporary
+acquisition disable and motion disarm; **ROBOSONAR 1** re-enables acquisition.
+These maintenance overrides last until restart. They are not MQTT drive commands.
 
 ## Understand the display
 
@@ -203,7 +226,8 @@ broker stays online, reboot sessions and bounded queues.
 It renders actual native Qt widgets to **dashboard-integrated-preview.png**.
 **integration-results.json** records observed checks and wire sizes. The older
 dashboard-preview.png is an archived image of the former JSON GUI. The current
-protocol v3 uses 105 telemetry bytes, 11 heartbeat bytes and 1–2 byte diagnostics.
+feature protocol uses 128 telemetry bytes, 11 heartbeat bytes and 1–2 byte diagnostics.
+Archived 105-byte v3 snapshots remain viewable, with new feature controls disabled.
 
 These PC tests do not verify Pico USB provisioning, device-flash recovery, actual
 Wi-Fi/assessment-network access, motor timing, navigation, hump accuracy or

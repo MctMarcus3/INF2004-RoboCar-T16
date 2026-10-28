@@ -1,0 +1,122 @@
+{
+  "executed_utc": "2026-10-28T04:13:44.314739+00:00",
+  "scope": "Real perception task executed by tests/test_diagnostic_scan with synthetic clock, immediate mocked echo poll completion, fake servo/readback and host kernel mutex; no robot, waveform, physical servo or hardware scan duration measurement",
+  "actual_hardware_measured": false,
+  "assumptions": [
+    "tk_dly_tsk advances a synthetic clock by requested milliseconds, without measured execution or scheduler/IRQ latency",
+    "Each mocked echo poll completes immediately with a predetermined valid or invalid distance; no acoustic round-trip time is simulated",
+    "Servo motion and register readback are mocked; requested settle delays are included, actual shaft motion is not measured",
+    "Three valid echoes per median, up to five attempts per ray, requested ping spacing and servo settling come from the current perception task"
+  ],
+  "requested_default_interval_ms": 2000,
+  "default_interval_is_start_to_start_minimum": true,
+  "post_scan_forward_hold_minimum_ms": 600,
+  "results": [
+    {
+      "scenario": 0,
+      "fixture": "complete",
+      "duration_ms": 4308,
+      "completed_medians": 18,
+      "elapsed_after_completion_ms": 0,
+      "final_pwm_register_status": 1,
+      "scan_pwm_fault_latched": false,
+      "navigation_profile_valid": true,
+      "acoustic_width_available": true
+    },
+    {
+      "scenario": 1,
+      "fixture": "partial_missing_ray",
+      "duration_ms": 4432,
+      "completed_medians": 18,
+      "elapsed_after_completion_ms": 0,
+      "final_pwm_register_status": 1,
+      "scan_pwm_fault_latched": false,
+      "navigation_profile_valid": false,
+      "acoustic_width_available": true
+    },
+    {
+      "scenario": 2,
+      "fixture": "no_valid_echo",
+      "duration_ms": 6540,
+      "completed_medians": 18,
+      "elapsed_after_completion_ms": 0,
+      "final_pwm_register_status": 1,
+      "scan_pwm_fault_latched": false,
+      "navigation_profile_valid": false,
+      "acoustic_width_available": false
+    },
+    {
+      "scenario": 3,
+      "fixture": "canceled",
+      "duration_ms": 0,
+      "completed_medians": 1,
+      "elapsed_after_completion_ms": 0,
+      "final_pwm_register_status": 1,
+      "scan_pwm_fault_latched": false,
+      "navigation_profile_valid": false,
+      "acoustic_width_available": false
+    },
+    {
+      "scenario": 4,
+      "fixture": "equal_range_fixed_sensor_pattern",
+      "duration_ms": 4308,
+      "completed_medians": 18,
+      "elapsed_after_completion_ms": 0,
+      "final_pwm_register_status": 1,
+      "scan_pwm_fault_latched": false,
+      "navigation_profile_valid": false,
+      "acoustic_width_available": false
+    },
+    {
+      "scenario": 5,
+      "fixture": "superseded_request_then_complete",
+      "duration_ms": 4308,
+      "completed_medians": 18,
+      "elapsed_after_completion_ms": 0,
+      "final_pwm_register_status": 1,
+      "scan_pwm_fault_latched": false,
+      "navigation_profile_valid": true,
+      "acoustic_width_available": true
+    },
+    {
+      "scenario": 6,
+      "fixture": "known_pwm_configuration_fault_with_valid_raw_echoes",
+      "duration_ms": 4308,
+      "completed_medians": 18,
+      "elapsed_after_completion_ms": 0,
+      "final_pwm_register_status": 3,
+      "scan_pwm_fault_latched": true,
+      "navigation_profile_valid": false,
+      "acoustic_width_available": false
+    },
+    {
+      "scenario": 7,
+      "fixture": "transient_pwm_fault_then_recovered_registers",
+      "duration_ms": 4308,
+      "completed_medians": 18,
+      "elapsed_after_completion_ms": 0,
+      "final_pwm_register_status": 1,
+      "scan_pwm_fault_latched": true,
+      "navigation_profile_valid": false,
+      "acoustic_width_available": false
+    }
+  ],
+  "additional_assertions": [
+    "Each task yield observes one coherent requested-angle/register-pulse pair, including canceled and superseded scans",
+    "Known persistent or transient PWM failure does not invalidate raw echo values but makes profile/acoustic width unavailable, even if final register status has recovered",
+    "Completed scans report 18 median acquisitions and positive measured synthetic elapsed duration; aborted scans do not claim completion"
+  ],
+  "all_assertions_passed": true,
+  "source_hash_encoding": "crlf_to_lf",
+  "source_sha256": {
+    "tests/test_diagnostic_scan.c": "b38abc63c1dfe19d23b5c7876b4d52b4d3701581ae3eb2afda686b2b3b6a740b",
+    "app_program/task_perception.c": "e6585295bf0bd5bf4da6cff1eea3d95afb0a0cc784772004e4256a0e52b63f82",
+    "app_program/robot_scan.h": "2c4cecb621496d79060b46dba07577bef09d7e361e7b9d1e39f39a45c9542b87",
+    "app_program/robot_state.h": "6f08a005c2a8ff5d5d4c205a4746e82e6d58998fa66e5a4d83b31f318b84dc10",
+    "app_program/obstacle_profile.c": "726a47673fd7b5120c4d08b2e61c339bfef73f13943f9c7e9411807cf8385bd2",
+    "app_program/servo.c": "f9415b35d1e4f9abf77becf98b09a69ab0980a60211f2dabfac584dc548b0204",
+    "app_program/robot_time.h": "a35e491d8ab0bf09219de639cd1f563fea9c8a1931e29c342fd82804240018ab"
+  },
+  "host_test_executable_sha256": "573f39fb2698bb57f079a254fcb503e9aa837681227e6ba3148b0892606e3e18",
+  "interpretation": "Even the idealized complete-scan model takes 4308 ms, so a 2000 ms request interval cannot produce overlapping or complete full sweeps every two seconds. Runtime firmware measures each actual software scan interval; the physical result still needs verification."
+}

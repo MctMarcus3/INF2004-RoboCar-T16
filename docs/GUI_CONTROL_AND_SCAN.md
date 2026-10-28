@@ -1,5 +1,7 @@
 # Manual controls and ultrasonic profile testing
 
+Current automatic-scan, calibration, command-feedback and 128-byte protocol instructions: [Auto scan and calibration guide](AUTO_SCAN_AND_CALIBRATION.md).
+
 Updated 28 October 2026. The screenshot shows working Wi-Fi/MQTT, heartbeat and
 fresh forward sonar. It does not establish manual permission, servo movement,
 object width accuracy or autonomous navigation.
@@ -26,9 +28,9 @@ a newer start, stop, manual permission or stopped scan with stale state.
 2. Close the existing dashboard and double-click **telemetry_gui/run_dashboard.cmd**.
    Keep Mosquitto running. Reconnect to your LAN broker using the saved profile.
    Existing durable robot network settings are preserved by ordinary UF2 flashing.
-3. After restart, the ultrasonic electrical confirmation is disabled again.
-   Verify the sensor is 3.3 V compatible or its ECHO is level-shifted before
-   confirming it in **Robot USB setup**. The checkbox does not measure voltage.
+3. Sonar acquisition now enables at boot for the wiring you have confirmed.
+   There is no repeated USB hardware confirmation. Motors remain disarmed;
+   enabling acquisition does not make a measurement valid or prove servo motion.
 4. Wait for a live heartbeat, fresh data, calibrated IMU and valid encoders.
    Maintain more than 25 cm forward clearance, also for reverse/turn tests.
    Use 200 ms telemetry. The manual tab now states any remaining blocker.
@@ -69,7 +71,7 @@ The host tests exercise the real acquisition task with simulated sensor I/O,
 complete/partial/no-echo/unresolved-boundary/canceled scans, readiness masks and
 navigation publication across ownership changes. GUI and isolated real-broker
 checks cover binary commands, arming acknowledgements, releases/stale stops,
-stopped scans, partial plots and width availability. Protocol v3 uses 105 bytes;
+stopped scans, partial plots and width availability. The base v3 prefix uses105 bytes; current feature telemetry uses128 bytes;
 the desktop retains v2 read compatibility. See the validation manifests and
 test reports for executed results.
 

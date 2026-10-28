@@ -1,8 +1,8 @@
 {
-  "executed_utc": "2026-10-27T17:52:14.680525+00:00",
+  "executed_utc": "2026-10-28T06:23:44.510571+00:00",
   "scope": "PC-only binary simulator; no physical Pico/sensor/USB validation",
   "wire_version": 3,
-  "telemetry_bytes": 105,
+  "telemetry_bytes": 128,
   "heartbeat_bytes": 11,
   "results": [
     "Windows-protected passwords restore in a new GUI instance without entering public JSON",
@@ -12,7 +12,7 @@
     "broker switching rejects callbacks from the previous connection",
     "JSON, oversized telemetry and remote-driving command attempts are rejected",
     "retained and duplicate packets do not establish robot liveness",
-    "invalid/stale encoder, line, IMU and ultrasonic readings show unavailable",
+    "Invalid/stale sensors stay explicit; IMU numbers hold marked historical values without affecting validity, and invalid height clears",
     "native GUI rendered with synthetic-data label and obstacle scan plot",
     "broker restart recovers; disconnected broker makes robot state unknown",
     "robot heartbeat stops while the broker remains connected",

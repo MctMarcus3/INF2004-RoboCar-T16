@@ -230,6 +230,8 @@ bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const i
         abs(s->az_mg) > 4096 || c->tilt_alpha_milli > 1000 || c->heading_alpha_milli > 1000 ||
         c->maximum_dt_us < 100 || c->maximum_dt_us > 50000 || c->maximum_hump_height_mm > 1000 ||
         c->climb_pitch_cd > 9000 || c->descend_pitch_cd > 9000 || c->level_pitch_cd > 9000 ||
+        c->turn_threshold_ddps > 7200 || c->impact_threshold_mg > 14188 ||
+        c->stationary_threshold_mg > 14188 ||
         c->acceleration_level_pitch_cd > 9000 || c->acceleration_level_roll_cd > 18000 ||
         (m->initialized && s->timestamp_us <= m->previous_timestamp_us))
     {

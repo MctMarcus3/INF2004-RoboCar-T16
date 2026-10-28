@@ -2,7 +2,7 @@
 import json
 import threading
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QPushButton,
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QComboBox, QPushButton,
                               QCheckBox, QPlainTextEdit, QLabel, QFileDialog)
 from sensor_logging import SUBSYSTEMS, SEVERITIES
 
@@ -18,7 +18,7 @@ class DebugLogPanel(QWidget):
         self._last_refresh = 0
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        row = QHBoxLayout()
+        row = QGridLayout()
         self.subsystem = QComboBox()
         self.subsystem.addItems(("All subsystems",) + SUBSYSTEMS)
         self.severity = QComboBox()
@@ -29,12 +29,17 @@ class DebugLogPanel(QWidget):
         clear.clicked.connect(self.clear)
         self.export_button = QPushButton("Export logs…")
         self.export_button.clicked.connect(self.export)
-        for widget in (QLabel("Subsystem"), self.subsystem, QLabel("Minimum severity"), self.severity,
-                       self.pause, clear, self.export_button):
-            row.addWidget(widget)
-        row.addStretch()
+        for column, widget in enumerate((QLabel("Subsystem"), self.subsystem,
+                                          QLabel("Minimum severity"), self.severity)):
+            row.addWidget(widget, 0, column)
+        row.addWidget(self.pause, 1, 0, 1, 2)
+        row.addWidget(clear, 1, 2)
+        row.addWidget(self.export_button, 1, 3)
+        row.setColumnStretch(1, 1)
+        row.setColumnStretch(3, 1)
         layout.addLayout(row)
         self.status = QLabel("0 records • 2000 maximum • newest 250 displayed • exports ≤4 MiB")
+        self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)

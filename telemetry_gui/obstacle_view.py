@@ -21,10 +21,82 @@ class _ReturnCanvas(QWidget):
     def __init__(self, owner):
         super().__init__(owner)
         self.owner = owner
-        self.setMinimumSize(320, 235)
+        self.setMinimumSize(280, 150)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMouseTracking(True)
         self._hits = []
+        self._annotation_rects = []
+        self._dimension_labels = []
+
+    def _annotate(self, painter, area, requests, occupied):
+        """Place useful labels without obscuring points or other labels.
+
+        Full range labels are intentionally omitted when a narrow/short view
+        cannot fit them. Every point retains its ID/angle/range hover readout.
+        """
+        self._annotation_rects = []
+        hidden = 0
+        metrics = painter.fontMetrics()
+        for anchor, label, color in requests:
+            width = metrics.horizontalAdvance(label) + 10
+            height = metrics.height() + 4
+            if width > area.width() - 6 or height > area.height() - 6:
+                hidden += 1
+                continue
+            placed = None
+            # Try short leader lines first; fan dense returns into spare rows.
+            for dx, dy in ((0, -24), (0, 25), (40, -24), (-40, -24),
+                           (40, 25), (-40, 25), (0, -48), (0, 49),
+                           (70, -48), (-70, -48), (70, 49), (-70, 49),
+                           (0, -72), (0, 73)):
+                rect = QRectF(anchor.x() + dx - width / 2,
+                              anchor.y() + dy - height / 2, width, height)
+                rect.moveLeft(max(area.left() + 3, min(rect.left(), area.right() - width - 3)))
+                rect.moveTop(max(area.top() + 3, min(rect.top(), area.bottom() - height - 3)))
+                if not any(rect.adjusted(-3, -2, 3, 2).intersects(other) for other in occupied):
+                    placed = rect
+                    break
+            if placed is None:
+                hidden += 1
+                continue
+            occupied.append(placed)
+            self._annotation_rects.append(placed)
+            painter.setPen(QPen(QColor(color), .8))
+            painter.drawLine(anchor, placed.center())
+            painter.setBrush(QColor("#fbfdff"))
+            painter.drawRoundedRect(placed, 3, 3)
+            painter.setPen(QColor(color))
+            painter.drawText(placed, Qt.AlignmentFlag.AlignCenter, label)
+        return hidden
+
+    def _dimension(self, painter, area, scale, origin, first_x, last_x,
+                   forward, label, color, dashed=False, occupied=()):
+        a = self._project(first_x, forward, scale, origin)
+        b = self._project(last_x, forward, scale, origin)
+        if not (area.contains(a) and area.contains(b)):
+            return None
+        pen = QPen(QColor(color), 1.5, Qt.PenStyle.DashLine if dashed else Qt.PenStyle.SolidLine)
+        painter.setPen(pen)
+        painter.drawLine(a, b)
+        for edge in (a, b):
+            painter.drawLine(QPointF(edge.x(), edge.y() - 4), QPointF(edge.x(), edge.y() + 4))
+        # The inward arrowheads are dimension marks, not claimed surface edges.
+        for edge, direction in ((a, 1), (b, -1)):
+            painter.drawLine(edge, QPointF(edge.x() + direction * 5, edge.y() - 3))
+            painter.drawLine(edge, QPointF(edge.x() + direction * 5, edge.y() + 3))
+        width = painter.fontMetrics().horizontalAdvance(label) + 12
+        if width > area.width() - 6:
+            return None
+        rect = QRectF((a.x() + b.x() - width) / 2, a.y() - painter.fontMetrics().height() - 6,
+                      width, painter.fontMetrics().height() + 3)
+        rect.moveLeft(max(area.left() + 3, min(rect.left(), area.right() - width - 3)))
+        if not area.contains(rect) or any(rect.intersects(other) for other in occupied):
+            return None
+        painter.fillRect(rect, QColor("#f2f8f7"))
+        painter.setPen(QColor(color))
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, label)
+        self._dimension_labels.append(label)
+        return rect
 
     def _geometry(self):
         area = QRectF(48, 27, max(1, self.width() - 68), max(1, self.height() - 100))
@@ -45,6 +117,9 @@ class _ReturnCanvas(QWidget):
         painter.fillRect(self.rect(), QColor("#f6f9fc"))
         area, extent, scale, origin, lateral_extent = self._geometry()
         self._hits = []
+        self._dimension_labels = []
+        requests = []
+        occupied = []
         step = 10 if extent <= 75 else 25 if extent <= 150 else 50 if extent <= 300 else 100
         grid_left = area.left()
         grid_right = area.right()
@@ -57,11 +132,12 @@ class _ReturnCanvas(QWidget):
             painter.drawText(QRectF(1, y - 8, max(1, grid_left - 7), 16),
                              Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, str(centimetres))
         lateral_ticks = int(lateral_extent // step)
+        label_step = step * max(1, math.ceil(46 / (scale * step)))
         for centimetres in range(-lateral_ticks * step, lateral_ticks * step + 1, step):
             x = origin.x() + centimetres * scale
             painter.setPen(QPen(QColor("#dce5ee"), 1))
             painter.drawLine(QPointF(x, origin.y()), QPointF(x, grid_top))
-            if centimetres % (2 * step) == 0 or extent <= 75:
+            if centimetres % label_step == 0:
                 painter.setPen(QColor("#62778b"))
                 painter.drawText(QRectF(x - 17, origin.y() + 5, 34, 17),
                                  Qt.AlignmentFlag.AlignCenter, str(centimetres))
@@ -108,8 +184,12 @@ class _ReturnCanvas(QWidget):
                     ray_color.setAlpha(65)
                     painter.setPen(QPen(ray_color, 1))
                     painter.drawLine(origin, xy)
-                if previous is not None and analysis.current:
-                    painter.setPen(QPen(color, 3 if selected else 1.5))
+                if previous is not None:
+                    # Dashed historical/equal-range segments only connect
+                    # consecutive observed slots; they are never a box outline.
+                    uncertain = not analysis.current or analysis.nearly_equal_ranges
+                    painter.setPen(QPen(color, 2.5 if selected else 1.5,
+                                        Qt.PenStyle.DashLine if uncertain else Qt.PenStyle.SolidLine))
                     painter.drawLine(previous, xy)
                 painter.setPen(QPen(QColor("#ffffff"), 1))
                 painter.setBrush(color)
@@ -117,28 +197,53 @@ class _ReturnCanvas(QWidget):
                 self._hits.append((xy, point, group_index))
                 previous = xy
 
+        # Orange intervals show where foreground/background transitions were
+        # sampled. The real edge is not measured at their midpoint.
+        if analysis.current and not analysis.nearly_equal_ranges:
+            for boundary in analysis.boundaries:
+                inner, outer = boundary.lateral_interval_cm
+                a = self._project(inner, boundary.depth_cm, scale, origin)
+                b = self._project(outer, boundary.depth_cm, scale, origin)
+                if area.contains(a) and area.contains(b):
+                    painter.setPen(QPen(QColor("#b86a0a"), 5))
+                    painter.drawLine(a, b)
+                    for edge in (a, b):
+                        painter.drawLine(QPointF(edge.x(), edge.y() - 5), QPointF(edge.x(), edge.y() + 5))
+                    angles = boundary.angle_interval
+                    requests.append(((a + b) / 2,
+                        f"{boundary.side.title()} edge {angles[0]}–{angles[1]}°", "#935300"))
+
         if analysis.width_available and analysis.foreground:
             group = analysis.foreground
             left = min(group.points, key=lambda p: p.right_cm)
             right = max(group.points, key=lambda p: p.right_cm)
-            dimension_y = min(extent * .91, max(p.forward_cm for p in group.points) + max(6, extent * .09))
+            dimension_y = min(extent * .78, max(p.forward_cm for p in group.points) + max(6, extent * .11))
             if (max(abs(left.right_cm), abs(right.right_cm)) <= lateral_extent and
                     max(p.forward_cm for p in group.points) <= extent):
-                a = self._project(left.right_cm, dimension_y, scale, origin)
-                b = self._project(right.right_cm, dimension_y, scale, origin)
-                painter.setPen(QPen(QColor("#116c58"), 1.5))
-                painter.drawLine(a, b)
-                for edge, endpoint in ((a, left), (b, right)):
-                    painter.drawLine(QPointF(edge.x(), edge.y() - 5), QPointF(edge.x(), edge.y() + 5))
-                    painter.setPen(QPen(QColor("#5c9f8d"), 1, Qt.PenStyle.DashLine))
-                    painter.drawLine(edge, self._project(endpoint.right_cm, endpoint.forward_cm, scale, origin))
-                    painter.setPen(QPen(QColor("#116c58"), 1.5))
-                label = f"Acoustic span ≈ {analysis.acoustic_span_cm:.0f} cm"
-                width = painter.fontMetrics().horizontalAdvance(label) + 14
-                label_rect = QRectF((a.x() + b.x() - width) / 2, a.y() - 23, width, 19)
-                painter.fillRect(label_rect, QColor("#e4f4ee"))
-                painter.setPen(QColor("#116c58"))
-                painter.drawText(label_rect, Qt.AlignmentFlag.AlignCenter, label)
+                rect = self._dimension(painter, area, scale, origin, left.right_cm, right.right_cm,
+                    dimension_y, f"Sampled span {analysis.acoustic_span_cm:.0f} cm", "#526b7c", True)
+                if rect is not None:
+                    occupied.append(rect.adjusted(0, -2, 0, 8))
+                if analysis.estimated_width_cm is not None:
+                    edge_x = sorted(boundary.midpoint_right_cm for boundary in analysis.boundaries)
+                    rect = self._dimension(painter, area, scale, origin, edge_x[0], edge_x[1],
+                        min(extent * .94, dimension_y + max(9, 34 / scale)),
+                        f"Est. width ≈ {analysis.estimated_width_cm:.0f} cm*", "#116c58", occupied=occupied)
+                    if rect is not None:
+                        occupied.append(rect.adjusted(0, -2, 0, 8))
+
+        if not analysis.current:
+            occupied.append(QRectF(area.left(), area.top(), area.width(), 24))
+        occupied.extend(QRectF(xy.x() - 8, xy.y() - 8, 16, 16) for xy, _, _ in self._hits)
+        mode = owner.labels_combo.currentData()
+        if mode != "off":
+            # Foreground labels take priority if annotation space is limited.
+            for xy, point, group_index in sorted(self._hits,
+                    key=lambda hit: (hit[2] != analysis.foreground_index, abs(hit[1].index - 6))):
+                label = (f"#{point.index + 1} {point.angle_deg}° · {point.range_cm:g} cm"
+                         if mode == "ranges" else f"#{point.index + 1}")
+                requests.append((xy, label, "#526b7c" if not analysis.current else "#08717e"))
+        hidden_labels = self._annotate(painter, area, requests, occupied)
 
         # The origin icon is symbolic; its drawn dimensions are not a measured footprint.
         painter.restore()
@@ -148,8 +253,15 @@ class _ReturnCanvas(QWidget):
                                       QPointF(origin.x() - 7, origin.y() + 1),
                                       QPointF(origin.x() + 7, origin.y() + 1))))
         painter.setPen(QColor("#244f7d"))
-        painter.drawText(QRectF(origin.x() - 54, origin.y() + 23, 108, 16),
-                         Qt.AlignmentFlag.AlignCenter, "Sensor / robot")
+        footer = ("* Edge-midpoint model; physical width uncalibrated" if analysis.width_available else
+                  "Projected echoes; physical sensor movement unverified")
+        if hidden_labels:
+            footer = f"{hidden_labels} labels hidden · hover any return for details"
+        painter.drawText(QRectF(3, origin.y() + 25, self.width() - 6, 18),
+                         Qt.AlignmentFlag.AlignCenter,
+                         painter.fontMetrics().elidedText(footer, Qt.TextElideMode.ElideRight, self.width() - 6))
+        painter.drawText(QRectF(origin.x() + 10, origin.y() - 16, 90, 16),
+                         Qt.AlignmentFlag.AlignLeft, "Robot (0, 0)")
         if clipped:
             painter.setPen(QColor("#7a6542"))
             painter.drawText(QRectF(80, 3, max(1, self.width() - 87), 20),
@@ -157,7 +269,7 @@ class _ReturnCanvas(QWidget):
         if not analysis.current:
             painter.setPen(QColor("#8a6267"))
             painter.drawText(QRectF(grid_left, grid_top + 5, area.width(), 20),
-                             Qt.AlignmentFlag.AlignCenter, "No current completed profile")
+                             Qt.AlignmentFlag.AlignCenter, "HISTORICAL · rescan while stopped")
 
     def mouseMoveEvent(self, event):
         position = event.position()
@@ -167,15 +279,21 @@ class _ReturnCanvas(QWidget):
                                 f"Angle {point.angle_deg}° · slant range {point.range_cm:g} cm\n"
                                 f"Right {point.right_cm:.1f} cm · forward {point.forward_cm:.1f} cm\n"
                                 "Acoustic reflection, not a verified physical edge")
+                self.owner.point_readout.setText(f"#{point.index + 1} · {point.angle_deg}° · {point.range_cm:g} cm slant"
+                    f" · lateral {point.right_cm:.1f}, forward {point.forward_cm:.1f} cm")
                 return
         self.setToolTip("Top-down ultrasonic returns. Hover a point for angle, slant range and projected position.")
+
+    def leaveEvent(self, event):
+        self.owner.point_readout.setText("Hover a return for angle, range and position. Lines join sampled echoes only.")
+        super().leaveEvent(event)
 
 
 class ObstacleView(QWidget):
     """Drop-in desktop view. Rich updates use set_profile(snapshot, fresh)."""
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumSize(360, 360)
+        self.setMinimumSize(320, 360)
         self.data = {}
         self.fresh = False
         self.distances = []
@@ -184,7 +302,7 @@ class ObstacleView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(5)
         controls = QHBoxLayout()
-        title = QLabel("Top-down acoustic returns")
+        title = QLabel("Top-down returns")
         title.setStyleSheet("font-weight: bold; color: #25445f")
         controls.addWidget(title)
         controls.addStretch()
@@ -194,16 +312,30 @@ class ObstacleView(QWidget):
             self.scale_combo.addItem(label, value)
         self.scale_combo.currentIndexChanged.connect(self._refresh_canvas)
         controls.addWidget(self.scale_combo)
+        layout.addLayout(controls)
+        annotation_controls = QHBoxLayout()
+        self.labels_combo = QComboBox()
+        self.labels_combo.addItem("Point IDs", "ids")
+        self.labels_combo.addItem("Angle + range", "ranges")
+        self.labels_combo.addItem("No labels", "off")
+        self.labels_combo.setToolTip("Point IDs match the thirteen commanded angle slots. Full labels show slant range, not physical edges.")
+        self.labels_combo.currentIndexChanged.connect(self._refresh_canvas)
+        annotation_controls.addWidget(self.labels_combo)
+        annotation_controls.addStretch()
         self.rays_check = QCheckBox("Rays")
         self.rays_check.toggled.connect(self._refresh_canvas)
-        controls.addWidget(self.rays_check)
-        layout.addLayout(controls)
+        annotation_controls.addWidget(self.rays_check)
+        layout.addLayout(annotation_controls)
         self.status = QLabel("No completed scan")
         self.status.setWordWrap(True)
         self.status.setStyleSheet("color: #526e87")
         layout.addWidget(self.status)
         self.canvas = _ReturnCanvas(self)
         layout.addWidget(self.canvas, 1)
+        self.point_readout = QLabel("Hover a return for angle, range and position. Lines join sampled echoes only.")
+        self.point_readout.setWordWrap(True)
+        self.point_readout.setStyleSheet("color: #526e87; font-size: 11px")
+        layout.addWidget(self.point_readout)
         self.summary = QLabel("Width unresolved")
         self.summary.setWordWrap(True)
         self.summary.setStyleSheet("font-weight: bold; color: #1b635b")
@@ -212,8 +344,8 @@ class ObstacleView(QWidget):
         self.details.setWordWrap(True)
         self.details.setStyleSheet("color: #675a43")
         layout.addWidget(self.details)
-        self.limit = QLabel("Teal: nearest group · gray: farther returns · other colours: other groups.\n"
-                            "Lines join adjacent echoes. Acoustic span is not calibrated physical width.")
+        self.limit = QLabel("Teal: nearest group · gray: farther / historical returns · orange: sampled edge-angle bracket.\n"
+                            "Sampled span uses measured points. Estimated width uses bracket midpoints; calibrated physical width is unavailable.")
         self.limit.setWordWrap(True)
         self.limit.setStyleSheet("color: #60758a; font-size: 11px")
         layout.addWidget(self.limit)
@@ -239,7 +371,8 @@ class ObstacleView(QWidget):
         scanning = bool(self.data.get("diagnostic_scan") or self.data.get("scan_status") in (1, 2))
         self.analysis = analyze_profile(self.distances, current=self.fresh,
             age_ms=self.data.get("profile_age_ms", 65535), ready=bool(self.data.get("profile_ready")),
-            scanning=scanning, hardware_enabled=bool(self.data.get("ultrasonic_enabled", True)))
+            scanning=scanning, hardware_enabled=bool(self.data.get("ultrasonic_enabled", True)),
+            servo_pwm_status=self.data.get("servo_pwm_status", 0), scan_pwm_fault=bool(self.data.get("scan_pwm_fault")))
         result = self.data.get("scan_status", 0)
         result_label = SCAN_RESULTS[result] if isinstance(result, int) and 0 <= result < len(SCAN_RESULTS) else "UNKNOWN"
         count = self.data.get("scan_valid_rays", len(self.analysis.points))
@@ -249,13 +382,16 @@ class ObstacleView(QWidget):
         self.status.setText(f"{result_label} · {count}/13 valid angle samples · profile age {age_label} · {current_label}")
         if self.analysis.width_available:
             lower, upper = self.analysis.sampling_span_interval_cm
-            self.summary.setText(f"Estimated acoustic span ≈ {self.analysis.acoustic_span_cm:.0f} cm · uncalibrated")
+            estimate = self.analysis.estimated_width_cm
+            self.summary.setText(f"Estimated object width ≈ {estimate:.0f} cm · uncalibrated" if estimate is not None
+                                 else "Object width model unresolved · sampled acoustic span available")
             right_edge, left_edge = self.analysis.edge_angle_intervals
             bracket = (f"Edge angles: right {right_edge[0]}–{right_edge[1]}°, left {left_edge[0]}–{left_edge[1]}°. "
                        f"Sampling bracket ≈ {lower:.0f}–{upper:.0f} cm (local flat-face assumption; beam error excluded).")
             firmware_note = (" Firmware still reports unresolved edges; this view is advisory."
                              if self.data.get("apparent_width_available") == 0 else "")
-            self.details.setText(self.analysis.reason + " " + bracket + firmware_note)
+            self.details.setText(f"Observed return span {self.analysis.acoustic_span_cm:.0f} cm. "
+                                 + self.analysis.reason + " " + bracket + firmware_note)
             self.details.setToolTip(self.analysis.suggestion)
         else:
             self.summary.setText("Width unresolved · " + self.analysis.reason)

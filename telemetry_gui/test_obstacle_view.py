@@ -167,6 +167,49 @@ class WidgetTests(unittest.TestCase):
         self.assertIn("scan limit", self.view.summary.text())
         self.assertIn("sensor itself rotate", self.view.details.text())
 
+    def test_point_annotations_fit_without_overlapping_in_narrow_view(self):
+        self.view.resize(360, 500)
+        for detail in (self.view.summary, self.view.details, self.view.limit):
+            detail.hide()
+        self.view.labels_combo.setCurrentIndex(1)  # Angle + slant range.
+        self.view.set_profile(current_data(), True)
+        self.view.show()
+        self.app.processEvents()
+        self.view.grab()
+        area = self.view.canvas._geometry()[0]
+        rects = self.view.canvas._annotation_rects
+        self.assertGreater(len(rects), 0)
+        for index, rect in enumerate(rects):
+            self.assertTrue(area.contains(rect))
+            self.assertFalse(any(rect.intersects(other) for other in rects[index + 1:]))
+        self.assertEqual(len(self.view.canvas._hits), 5)  # Focus omits distant background.
+
+    def test_estimated_width_and_sampled_span_are_separate_visible_dimensions(self):
+        self.view.resize(850, 660)
+        for detail in (self.view.summary, self.view.details, self.view.limit):
+            detail.hide()
+        self.view.set_profile(current_data(), True)
+        self.view.show()
+        self.app.processEvents()
+        self.view.grab()
+        labels = self.view.canvas._dimension_labels
+        self.assertTrue(any(label.startswith("Sampled span") for label in labels))
+        self.assertTrue(any(label.startswith("Est. width") for label in labels))
+        self.view.set_profile(current_data(profile_age_ms=25000), True)
+        self.app.processEvents()
+        self.view.grab()
+        self.assertEqual(self.view.canvas._dimension_labels, [])
+        self.assertGreater(len(self.view.canvas._hits), 0)  # Historical points remain inspectable.
+
+    def test_missing_rays_are_never_replaced_by_interpolated_hits(self):
+        samples = box_face()
+        samples[6] = 0
+        self.view.set_profile(current_data(scan_distances_cm=samples), True)
+        self.view.show()
+        self.app.processEvents()
+        self.view.grab()
+        self.assertNotIn(6, [point.index for _, point, _ in self.view.canvas._hits])
+
 
 if __name__ == "__main__":
     unittest.main()

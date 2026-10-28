@@ -264,6 +264,71 @@ class StateTests(unittest.TestCase):
         self.assertEqual(state.sequence, 40000)
         self.assertEqual(state.robot_status(10001), "UNKNOWN")
 
+    def test_reconnect_requires_new_full_frame_even_after_live_heartbeat(self):
+        state = TelemetryState()
+        state.connection_changed(True, 0)
+        state.receive("telemetry", self.packet(1), .1)
+        state.receive("heartbeat", self.packet(1, status="online"), .1)
+        state.connection_changed(False, .2)
+        state.connection_changed(True, .3)
+        state.receive("heartbeat", self.packet(2, status="online"), .4)
+        self.assertEqual(state.robot_status(.4), "ONLINE")
+        self.assertFalse(state.telemetry_fresh(.4))
+        self.assertIsNone(state.received_at)
+        state.receive("telemetry", self.packet(2), .5)
+        self.assertTrue(state.telemetry_fresh(.5))
+
+    def test_full_and_heartbeat_independent_sequences_reordered_across_boots(self):
+        for heartbeat_first in (False, True):
+            with self.subTest(heartbeat_first=heartbeat_first):
+                state = TelemetryState()
+                state.connection_changed(True, 0)
+                state.receive("telemetry", self.packet(100), .1)
+                state.receive("heartbeat", self.packet(60000, status="online"), .1)
+                # Independent MQTT topics can deliver the new boot's full/HB in
+                # either order. Neither can borrow liveness from the retired boot.
+                first = "heartbeat" if heartbeat_first else "telemetry"
+                second = "telemetry" if heartbeat_first else "heartbeat"
+                packets = dict(telemetry=self.packet(1, 11),
+                               heartbeat=self.packet(0, 11, status="online"))
+                state.receive(first, packets[first], .2)
+                self.assertFalse(state.telemetry_fresh(.2) and state.robot_status(.2) == "ONLINE")
+                self.assertFalse(state.receive("heartbeat", self.packet(60001, status="online"), .25))
+                state.receive(second, packets[second], .3)
+                self.assertTrue(state.telemetry_fresh(.3))
+                self.assertEqual(state.robot_status(.3), "ONLINE")
+                self.assertEqual(state.session, 11)
+                self.assertEqual(state.reboots, 1)
+                # A lost pair of heartbeat packets must stop the ONLINE claim;
+                # fresh full frames never act as a heartbeat substitute.
+                state.receive("telemetry", self.packet(2, 11), 3.3)
+                self.assertTrue(state.telemetry_fresh(3.3))
+                self.assertEqual(state.robot_status(3.3), "OFFLINE")
+                state.receive("heartbeat", self.packet(3, 11, status="online"), 3.4)
+                self.assertEqual(state.robot_status(3.4), "ONLINE")
+
+    def test_heartbeat_lock_diagnostics_preserve_rejection_evidence(self):
+        from manual_controls import readiness_message
+        state = TelemetryState()
+        state.connection_changed(True, 0)
+        state.receive("telemetry", self.packet(1), .1)
+        state.receive("heartbeat", self.packet(0, status="online"), .1, retained=True)
+        message = readiness_message(state, .2, "class/heartbeat")
+        self.assertIn("Live telemetry is arriving", message)
+        self.assertIn("class/heartbeat", message)
+        self.assertIn("1 retained", message)
+        state.receive("heartbeat", self.packet(1, status="online"), .3)
+        state.receive("heartbeat", self.packet(1, status="online"), 1)
+        self.assertIn("expired (3.0 s old)", readiness_message(state, 3.3))
+        diagnostics = state.topic_diagnostics(3.3)
+        self.assertEqual(diagnostics["messages"]["heartbeat"], dict(accepted=1, retained=1, old=1))
+        self.assertEqual(diagnostics["messages"]["telemetry"]["accepted"], 1)
+        self.assertEqual(diagnostics["heartbeat_sequence"], 1)
+        diagnostics["messages"]["heartbeat"]["accepted"] = 999
+        self.assertEqual(state.message_counts["heartbeat"]["accepted"], 1)
+        state.receive("heartbeat", self.packet(0, status="offline"), 3.4)
+        self.assertIn("last will", readiness_message(state, 3.4))
+
 
 if __name__ == "__main__":
     unittest.main()

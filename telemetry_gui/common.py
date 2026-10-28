@@ -128,11 +128,17 @@ def decode(payload, kind):
 
 
 def encode_command(name, value_ms=None):
-    if name not in ("REQUEST_STATUS", "REQUEST_SCAN", "SET_TELEMETRY_RATE"):
+    if name not in ("REQUEST_STATUS", "REQUEST_SCAN", "SET_TELEMETRY_RATE", "SET_AUTO_SCAN", "CALIBRATE_IMU"):
         raise ValueError("Only diagnostic/configuration commands are permitted")
     if name == "SET_TELEMETRY_RATE":
         if type(value_ms) is not int or not 100 <= value_ms <= 10000:
             raise ValueError("Telemetry interval must be 100-10000 ms")
+        return wire.encode_command(name, value_ms)
+    if name == "SET_AUTO_SCAN":
+        if (not isinstance(value_ms, dict) or set(value_ms) != {"enabled", "period_ms"} or
+                type(value_ms["enabled"]) is not bool or type(value_ms["period_ms"]) is not int or
+                not 1000 <= value_ms["period_ms"] <= 60000 or value_ms["period_ms"] % 500):
+            raise ValueError("Auto scan requires an enable flag and a 1–60 s interval in 0.5 s steps")
         return wire.encode_command(name, value_ms)
     return wire.encode_command(name)
 
@@ -168,6 +174,8 @@ class TelemetryState:
         self.out_of_order = 0
         self.retained = 0
         self.reboots = 0
+        self.message_counts = {kind: dict(accepted=0, retained=0, old=0)
+                               for kind in ("telemetry", "heartbeat")}
 
     def connection_changed(self, connected, now):
         self.connected = bool(connected)
@@ -177,6 +185,9 @@ class TelemetryState:
         # window. Re-establish the live baseline after each clean reconnect.
         if connected:
             self.sequence = None
+            # Keep last values available for display, but a heartbeat alone must
+            # not make pre-reconnect telemetry eligible for manual commands.
+            self.received_at = None
 
     def _session(self, session):
         if session is None or session in self.retired_sessions:
@@ -194,38 +205,73 @@ class TelemetryState:
         return True
 
     def receive(self, kind, data, now, retained=False):
+        counts = self.message_counts[kind]
         if retained:
             self.retained += 1
+            counts["retained"] += 1
             return False
         session = data.get("session_id", data.get("session"))
         if not self._session(session):
             self.out_of_order += 1
+            counts["old"] += 1
             return False
         if kind == "heartbeat":
             # A broker LWT is prepared before the first sequence exists. It can
             # conservatively mark the current session offline, never online.
             if data.get("status") == "offline":
                 self.heartbeat_at, self.heartbeat_status = now, "offline"
+                counts["accepted"] += 1
                 return True
             seq = data.get("sequence")
             if seq is not None and self.heartbeat_sequence is not None:
                 delta = (seq - self.heartbeat_sequence) & 0xFFFF
                 if delta == 0 or delta >= 0x8000:
                     self.out_of_order += 1
+                    counts["old"] += 1
                     return False
             self.heartbeat_sequence = seq
             self.heartbeat_at = now
             self.heartbeat_status = data.get("status", "online" if data.get("online") else "offline")
+            counts["accepted"] += 1
             return True
         seq = data["sequence"]
         if self.sequence is not None:
             delta = (seq - self.sequence) & 0xFFFF
             if delta == 0 or delta >= 0x8000:
                 self.out_of_order += 1
+                counts["old"] += 1
                 return False
             self.missing += delta - 1
         self.sequence, self.data, self.received_at = seq, data, now
+        counts["accepted"] += 1
         return True
+
+    def topic_diagnostics(self, now):
+        """Local receive evidence; broker connection is not robot liveness."""
+        return dict(session_id=self.session, heartbeat_status=self.robot_status(now),
+                    heartbeat_age_s=None if self.heartbeat_at is None else max(0, now-self.heartbeat_at),
+                    telemetry_age_s=None if self.received_at is None else max(0, now-self.received_at),
+                    telemetry_sequence=self.sequence, heartbeat_sequence=self.heartbeat_sequence,
+                    messages={kind: dict(counts) for kind, counts in self.message_counts.items()})
+
+    def heartbeat_problem(self, now, topic="the configured heartbeat topic"):
+        if not self.connected:
+            return "Connect the GUI to the broker first."
+        if self.robot_status(now) == "ONLINE":
+            return None
+        if self.heartbeat_at is not None:
+            if self.heartbeat_status == "offline":
+                return "Robot reported OFFLINE through its broker last will; wait for a new live heartbeat."
+            return (f"Robot heartbeat expired ({max(0, now-self.heartbeat_at):.1f} s old) on {topic}; "
+                    "check robot Wi-Fi and broker connectivity. Driving stays disabled.")
+        live_full = self.received_at is not None and now-self.received_at <= .5
+        prefix = "Live telemetry is arriving, but no" if live_full else "No"
+        message = (f"{prefix} live heartbeat has arrived for the current robot boot on {topic}. "
+                   "Check matching PC/robot heartbeat topics and broker subscription permissions.")
+        counts = self.message_counts["heartbeat"]
+        if counts["retained"] or counts["old"]:
+            message += f" Ignored heartbeats: {counts['retained']} retained, {counts['old']} old/duplicate."
+        return message
 
     def telemetry_fresh(self, now):
         if not self.connected or self.received_at is None:

@@ -1,7 +1,8 @@
 #include "buddy4_runtime.h"
 #include "buddy4_utk.h"
-#include "terrain_height.h"
 #include "robot_state.h"
+#include "robot_time.h"
+#include "terrain_height.h"
 
 #include <string.h>
 #include <tm/tmonitor.h>
@@ -10,6 +11,132 @@
 static buddy4_t imu;
 static buddy4_snapshot_t snapshot;
 static TerrainHeight geometric_height;
+static imu_accel_calibration_t candidate;
+static uint32_t calibration_started_ms;
+static bool calibration_runtime_ready; /* RobotState mutex protected */
+
+static bool calibration_safe(const RobotState *s, uint32_t now)
+{
+    return s->application_ready && !s->is_running && !s->manual_override && s->motor_stopped &&
+           !s->motion_busy && !s->motion_failed && !s->diagnostic_scan && !s->left_target_dcms &&
+           !s->right_target_dcms && !s->left_pwm && !s->right_pwm && s->left_speed_dcms >= -2 &&
+           s->left_speed_dcms <= 2 && s->right_speed_dcms >= -2 && s->right_speed_dcms <= 2 &&
+           robot_sample_age_ms(now, s->motion_timestamp_ms) <= 100U &&
+           robot_sample_age_ms(now, s->navigation_timestamp_ms) <= 100U;
+}
+
+bool buddy4_calibration_request_locked(RobotState *s, uint32_t now)
+{
+    if (!s || !calibration_runtime_ready || s->imu_calibrating || !calibration_safe(s, now))
+    {
+        return false;
+    }
+    ++s->control_epoch;
+    ++s->imu_calibration_sequence;
+    s->imu_calibrating = 1U;
+    s->imu_calibration_status = BUDDY4_CAL_QUEUED;
+    s->imu_calibration_progress = 0U;
+    s->imu_calibration_reason = BUDDY4_CAL_REASON_NONE;
+    s->imu_calibration_retained = imu.calibrated;
+    s->safety_stop = 1U;
+    return true;
+}
+
+void buddy4_calibration_read(Buddy4CalibrationStatus *out)
+{
+    if (!out)
+    {
+        return;
+    }
+    robot_state_lock();
+    const RobotState *s = robot_state_get();
+    out->status = s->imu_calibration_status;
+    out->reason = s->imu_calibration_reason;
+    out->progress = s->imu_calibration_progress;
+    out->sequence = s->imu_calibration_sequence;
+    out->retained_previous = s->imu_calibration_retained;
+    out->bias_x_mg = s->imu_calibration_bias_x;
+    out->bias_y_mg = s->imu_calibration_bias_y;
+    out->bias_z_mg = s->imu_calibration_bias_z;
+    robot_state_unlock();
+}
+
+static void calibration_finish_locked(RobotState *s, unsigned status, unsigned reason)
+{
+    s->imu_calibrating = 0U;
+    s->imu_calibration_status = status;
+    s->imu_calibration_reason = reason;
+    s->imu_calibration_retained = status != BUDDY4_CAL_SUCCEEDED && imu.calibrated;
+    s->imu_calibration_bias_x = imu.monitor.accel_bias_x_mg;
+    s->imu_calibration_bias_y = imu.monitor.accel_bias_y_mg;
+    s->imu_calibration_bias_z = imu.monitor.accel_bias_z_mg;
+}
+
+/* Exactly one candidate read per acquisition release. No extra sleeping, I/O
+ * under a shared mutex, flash access, or processing of candidate data as valid
+ * orientation occurs here. Caller publishes an invalid IMU snapshot this cycle. */
+static bool calibration_cycle(uint32_t now)
+{
+    robot_state_lock();
+    RobotState *s = robot_state_get();
+    bool active = s->imu_calibrating;
+    if (!active)
+    {
+        robot_state_unlock();
+        return false;
+    }
+    if (!calibration_safe(s, now))
+    {
+        calibration_finish_locked(s, BUDDY4_CAL_CANCELED, BUDDY4_CAL_REASON_UNSAFE);
+        robot_state_unlock();
+        return true;
+    }
+    if (s->imu_calibration_status == BUDDY4_CAL_QUEUED)
+    {
+        imu_accel_calibration_begin(&candidate);
+        calibration_started_ms = now;
+        s->imu_calibration_status = BUDDY4_CAL_ACQUIRING;
+    }
+    if ((uint32_t)(now - calibration_started_ms) > 5000U)
+    {
+        calibration_finish_locked(s, BUDDY4_CAL_FAILED, BUDDY4_CAL_REASON_TIMEOUT);
+        robot_state_unlock();
+        return true;
+    }
+    uint16_t sequence = s->imu_calibration_sequence;
+    robot_state_unlock();
+
+    uint8_t reason;
+    bool collected = buddy4_calibration_collect(&imu, &candidate, &reason);
+    robot_state_lock();
+    s = robot_state_get();
+    if (!s->imu_calibrating || s->imu_calibration_sequence != sequence ||
+        !calibration_safe(s, (uint32_t)(buddy4_time_us() / 1000U)))
+    {
+        calibration_finish_locked(s, BUDDY4_CAL_CANCELED, BUDDY4_CAL_REASON_UNSAFE);
+    }
+    else if (!collected)
+    {
+        calibration_finish_locked(s, BUDDY4_CAL_FAILED, reason);
+    }
+    else if ((uint32_t)((uint32_t)(buddy4_time_us() / 1000U) - calibration_started_ms) > 5000U)
+    {
+        calibration_finish_locked(s, BUDDY4_CAL_FAILED, BUDDY4_CAL_REASON_TIMEOUT);
+    }
+    else
+    {
+        s->imu_calibration_progress = candidate.sample_count;
+        if (candidate.sample_count == BUDDY4_CALIBRATION_SAMPLES)
+        {
+            bool committed = buddy4_calibration_commit(&imu, &candidate);
+            calibration_finish_locked(s, committed ? BUDDY4_CAL_SUCCEEDED : BUDDY4_CAL_FAILED,
+                                      committed ? BUDDY4_CAL_REASON_NONE
+                                                : BUDDY4_CAL_REASON_SPREAD);
+        }
+    }
+    robot_state_unlock();
+    return true;
+}
 uint64_t buddy4_time_us(void)
 {
 #ifdef BUDDY4_HOST_TEST
@@ -57,6 +184,16 @@ void buddy4_task(INT stacd, void *exinf)
     } history = {0};
     (void)stacd;
     (void)exinf;
+    robot_state_lock();
+    calibration_runtime_ready = false;
+    RobotState *calibration_state = robot_state_get();
+    calibration_state->imu_calibrating = 0U;
+    calibration_state->imu_calibration_status = BUDDY4_CAL_IDLE;
+    calibration_state->imu_calibration_progress = 0U;
+    calibration_state->imu_calibration_reason = BUDDY4_CAL_REASON_NONE;
+    calibration_state->imu_calibration_retained = 0U;
+    calibration_state->imu_calibration_sequence = 0U;
+    robot_state_unlock();
     memset(&snapshot, 0, sizeof(snapshot));
     terrain_height_init(&geometric_height);
     snapshot.flags = IMU_HEIGHT_EXPERIMENTAL;
@@ -80,6 +217,12 @@ void buddy4_task(INT stacd, void *exinf)
         (void)robot_shared_publish_imu(&snapshot);
         (void)tk_dly_tsk(1000); /* retry while startup motion gate remains closed */
     }
+    robot_state_lock();
+    calibration_runtime_ready = true;
+    calibration_state = robot_state_get();
+    calibration_state->imu_calibration_progress = BUDDY4_CALIBRATION_SAMPLES;
+    calibration_finish_locked(calibration_state, BUDDY4_CAL_SUCCEEDED, BUDDY4_CAL_REASON_NONE);
+    robot_state_unlock();
     snapshot.flags = IMU_CALIBRATED | IMU_HEIGHT_EXPERIMENTAL;
     next = buddy4_time_us();
     for (;;)
@@ -118,7 +261,17 @@ void buddy4_task(INT stacd, void *exinf)
             terrain_height_invalidate(&geometric_height);
             snapshot.height_valid = 0U;
         }
-        if (!buddy4_update(&imu))
+        if (calibration_cycle((uint32_t)(start / 1000U)))
+        {
+            /* A valid previous bias is retained while candidate readings are
+             * evaluated, but old orientation is never advertised as current.
+             * Three new normal samples must recover IMU_VALID after a result. */
+            history.healthy = 0U;
+            history.previous_impact = false;
+            history.gap = true;
+            snapshot.height_valid = 0U;
+        }
+        else if (!buddy4_update(&imu))
         {
             snapshot.flags |= IMU_READ_ERROR;
             snapshot.read_errors++;

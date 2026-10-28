@@ -1,0 +1,58 @@
+{
+  "executed_utc": "2026-10-28T06:22:58.544003+00:00",
+  "scope": "Measured offscreen Qt widget rectangles, scrolling and synthetic data; no monitor/robot/USB/MQTT I/O",
+  "logical_window_sizes": [
+    [
+      800,
+      600
+    ],
+    [
+      1024,
+      768
+    ],
+    [
+      1366,
+      768
+    ],
+    [
+      1920,
+      1080
+    ]
+  ],
+  "pages": [
+    "All sensors overview",
+    "Ultrasonic",
+    "IMU / terrain",
+    "Debug logs",
+    "Connection / USB",
+    "Calibration dialog"
+  ],
+  "assertions": [
+    "requested window size retained",
+    "manual controls stay visible and do not overlap",
+    "no horizontal scrolling in pages",
+    "data card labels do not overlap",
+    "long readiness text remains in its panel",
+    "stale sensor ages advance without changing source snapshot",
+    "estimated acoustic width, observed span and physical width are separate",
+    "hardware confirmation UI removed"
+  ],
+  "runs": [
+    {
+      "qt_scale_factor": "1",
+      "passed": true,
+      "output": "----------------------------------------------------------------------\nRan 26 tests in 4.067s\n\nOK\n"
+    },
+    {
+      "qt_scale_factor": "1.25",
+      "passed": true,
+      "output": "----------------------------------------------------------------------\nRan 26 tests in 4.824s\n\nOK\n"
+    },
+    {
+      "qt_scale_factor": "1.5",
+      "passed": true,
+      "output": "----------------------------------------------------------------------\nRan 26 tests in 4.127s\n\nOK\n"
+    }
+  ],
+  "all_passed": true
+}

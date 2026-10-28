@@ -3,6 +3,7 @@
 #include "robot_state.h"
 #include "buddy4_data.h"
 #include "manual_test.h"
+#include "robot_time.h"
 /* Each independent arming prerequisite occupies one bit. This diagnostic mask
  * reports facts; receiving it never grants local permission or moves motors. */
 enum
@@ -34,8 +35,8 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
     {
         flags |= BLOCK_NETWORK;
     }
-    if (!(imu->flags & IMU_VALID) || !(imu->flags & IMU_CALIBRATED) ||
-        (uint32_t)(now - (uint32_t)(imu->timestamp_us / 1000U)) > 100U)
+    if (s->imu_calibrating || !(imu->flags & IMU_VALID) || !(imu->flags & IMU_CALIBRATED) ||
+        robot_sample_age_ms(now, (uint32_t)(imu->timestamp_us / 1000U)) > 100U)
     {
         flags |= BLOCK_IMU;
     }
@@ -47,11 +48,11 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
     {
         flags |= BLOCK_ENCODER;
     }
-    if (!s->ultrasonic_enabled)
+    if (!s->ultrasonic_enabled || s->servo_pwm_status >= 2U)
     {
         flags |= BLOCK_SONAR_GATE;
     }
-    if (!s->range_valid || (uint32_t)(now - s->range_timestamp_ms) > 300U)
+    if (!s->range_valid || robot_sample_age_ms(now, s->range_timestamp_ms) > 300U)
     {
         flags |= BLOCK_RANGE;
     }
@@ -63,12 +64,12 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
     {
         flags |= BLOCK_MOVING;
     }
-    if ((uint32_t)(now - s->motion_timestamp_ms) > 100U ||
-        (uint32_t)(now - s->navigation_timestamp_ms) > 100U)
+    if (robot_sample_age_ms(now, s->motion_timestamp_ms) > 100U ||
+        robot_sample_age_ms(now, s->navigation_timestamp_ms) > 100U)
     {
         flags |= BLOCK_CONTROL;
     }
-    if ((uint32_t)(now - s->line_timestamp_ms) > 100U)
+    if (robot_sample_age_ms(now, s->line_timestamp_ms) > 100U)
     {
         flags |= BLOCK_LINE;
     }

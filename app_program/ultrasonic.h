@@ -17,9 +17,10 @@
 
 void ultrasonic_init(void);
 INT ultrasonic_read_cm(void);
-/* Task context: only robot_hardware_confirm, under the RobotState mutex. */
+/* Task context: startup/session enable via robot_hardware_confirm, under the
+ * RobotState mutex. Not a measurement of physical wiring or voltage. */
 void ultrasonic_set_enabled(bool enabled);
-/* Changes on every confirmation/revocation, including a quick revoke/re-enable. */
+/* Changes on every enable/disable, including a quick revoke/re-enable. */
 uint32_t ultrasonic_authorization_generation(void);
 /* Single perception owner; cancel without changing electrical authorization. */
 void ultrasonic_cancel(void);

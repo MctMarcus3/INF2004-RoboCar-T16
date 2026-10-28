@@ -1,0 +1,174 @@
+{
+  "executed_utc": "2026-10-28T06:30:43.424110+00:00",
+  "scope": "Synthetic offscreen Qt only; no real MQTT, USB, credentials, servo or motors",
+  "previews": [
+    {
+      "page": "overview",
+      "logical_size": [
+        1024,
+        768
+      ],
+      "file": "dashboard-overview-1024-preview.png",
+      "actual_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "page": "ultrasonic",
+      "logical_size": [
+        1024,
+        768
+      ],
+      "file": "dashboard-ultrasonic-1024-preview.png",
+      "actual_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "page": "imu",
+      "logical_size": [
+        1024,
+        768
+      ],
+      "file": "dashboard-imu-1024-preview.png",
+      "actual_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "page": "logs",
+      "logical_size": [
+        1024,
+        768
+      ],
+      "file": "dashboard-logs-1024-preview.png",
+      "actual_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "page": "connection",
+      "logical_size": [
+        1024,
+        768
+      ],
+      "file": "dashboard-connection-1024-preview.png",
+      "actual_size": [
+        1024,
+        768
+      ]
+    },
+    {
+      "page": "overview",
+      "logical_size": [
+        1366,
+        768
+      ],
+      "file": "dashboard-overview-1366-preview.png",
+      "actual_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "page": "ultrasonic",
+      "logical_size": [
+        1366,
+        768
+      ],
+      "file": "dashboard-ultrasonic-1366-preview.png",
+      "actual_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "page": "imu",
+      "logical_size": [
+        1366,
+        768
+      ],
+      "file": "dashboard-imu-1366-preview.png",
+      "actual_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "page": "logs",
+      "logical_size": [
+        1366,
+        768
+      ],
+      "file": "dashboard-logs-1366-preview.png",
+      "actual_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "page": "connection",
+      "logical_size": [
+        1366,
+        768
+      ],
+      "file": "dashboard-connection-1366-preview.png",
+      "actual_size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "page": "calibration",
+      "logical_size": [
+        760,
+        620
+      ],
+      "file": "dashboard-calibration-preview.png",
+      "actual_size": [
+        760,
+        620
+      ]
+    },
+    {
+      "page": "calibration-sonar",
+      "logical_size": [
+        760,
+        620
+      ],
+      "file": "dashboard-calibration-sonar-preview.png",
+      "actual_size": [
+        760,
+        620
+      ]
+    },
+    {
+      "page": "calibration-wheels",
+      "logical_size": [
+        760,
+        620
+      ],
+      "file": "dashboard-calibration-wheels-preview.png",
+      "actual_size": [
+        760,
+        620
+      ]
+    },
+    {
+      "page": "calibration-ir",
+      "logical_size": [
+        760,
+        620
+      ],
+      "file": "dashboard-calibration-ir-preview.png",
+      "actual_size": [
+        760,
+        620
+      ]
+    }
+  ]
+}

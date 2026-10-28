@@ -86,7 +86,7 @@ def main():
                         apparent_width_cm=0, closest_distance_cm=40, distance=40,
                         left_clearance_cm=100, right_clearance_cm=100, start_blockers=0)
                     frame = wire.encode_telemetry(data)
-                    assert len(frame) == 105
+                    assert len(frame) == wire.FULL_BYTES
                     fixture.publish(settings.telemetry_topic, frame, retain=False)
                     full_sequence[0] = (full_sequence[0] + 1) & 65535
                     next_full[0] = now + 0.1
@@ -250,8 +250,13 @@ def main():
                 plot.scale_combo.setCurrentIndex(plot.scale_combo.findData(100))
                 assert plot.view_range_cm() == 100
                 assert "uncalibrated" in plot.summary.text().lower()
+                assert plot.analysis.estimated_width_cm is not None
+                assert "uncalibrated" in window.values["estimated_object_width"].text()
+                assert "sampled echoes" in window.values["sampled_acoustic_span"].text()
+                assert "calibration required" in window.values["physical_object_width"].text()
                 assert not window.state.data["width_valid"] and not window.manual.active
                 window.setup_toggle.setChecked(False)
+                window.main_tabs.setCurrentIndex(1)
                 window.resize(1800, 1200)
                 window.workspace_split.setSizes([720, 290])
                 window.timer.stop()

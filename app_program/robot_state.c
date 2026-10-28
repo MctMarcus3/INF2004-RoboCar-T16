@@ -29,6 +29,7 @@ BOOL robot_state_init(void)
     g_state.obstacle_detected = FALSE;
     g_state.safety_stop = TRUE;
     g_state.motor_stopped = TRUE;
+    g_state.auto_scan_period_offset = 2; /* 2000 ms; explicit opt-in, off after reboot */
 
     g_state.base_speed_dcms = 150; /* 15.0 cm/s; hardware tuning required */
     g_state.kp_gain = 14000;

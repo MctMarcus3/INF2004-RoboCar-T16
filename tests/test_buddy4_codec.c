@@ -36,7 +36,12 @@ int main(void)
     assert(!buddy4_encode(NULL, 0, 1000, out, 8));
     assert(buddy4_encode(&s, 0, 101001, out, 8));
     assert(out[1] == 255 && (out[2] & IMU_STALE) && (out[3] & FAULT_IMU_FAIL));
-    assert(buddy4_encode(&s, 0, 999, out, 8) && out[1] == 255);
+    /* Bounded cross-core publication skew is not a stale/failure event. */
+    assert(buddy4_encode(&s, 0, 999, out, 8) && out[1] == 120 && !out[6] && !out[7]);
+    s.timestamp_us = 21000;
+    assert(buddy4_encode(&s, 0, 1000, out, 8) && out[1] == 120 && !out[7]);
+    s.timestamp_us = 21001;
+    assert(buddy4_encode(&s, 0, 1000, out, 8) && out[1] == 255 && out[6] == 255 && out[7] == 255);
     s.sequence = 0;
     assert(buddy4_encode(&s, 0, 1000, out, 8) && out[6] == 255 && out[7] == 255);
     puts("Buddy4 codec: exhaustive pitch bounds, all byte codes, freshness and wire vectors passed.");

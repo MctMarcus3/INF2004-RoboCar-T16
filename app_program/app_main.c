@@ -48,6 +48,7 @@ EXPORT INT usermain(void)
         tm_printf((UB *)"[BOOT] Shared/config initialization failed; motors stopped\n");
         return -1;
     }
+    robot_ultrasonic_startup();
     (void)robot_diagnostics_init(); /* Optional debug queue must never prevent autonomy. */
     robot_actions_init();
     line_sensor_init();
@@ -64,8 +65,11 @@ EXPORT INT usermain(void)
         !start_task(navigation_task, 9, 3072, FALSE) ||
         !start_task(perception_task, 10, 3072, FALSE) ||
         !start_task(telemetry_mqtt_task, 11, 4096, TRUE) ||
-        !start_task(display_task, 12, 2048, FALSE) ||
-        !start_task(buddy4_diagnostics_task, 14, 2048, FALSE))
+        !start_task(display_task, 12, 2048, FALSE)
+#if !BUDDY1
+        || !start_task(buddy4_diagnostics_task, 14, 2048, FALSE)
+#endif
+    )
     {
         for (;;)
         {
@@ -76,8 +80,8 @@ EXPORT INT usermain(void)
     robot_state_lock();
     robot_state_get()->application_ready = 1;
     robot_state_unlock();
-    tm_printf((UB *)"[BOOT] Integrated firmware DISARMED. GP20=start, GP21=stop. Confirm hardware "
-                    "over USB before sonar/arming.\n");
+    tm_printf((UB *)"[BOOT] Integrated firmware DISARMED. GP20=start, GP21=stop. Sonar uses the "
+                    "configured wiring; fresh valid sensors are required before arming.\n");
     for (;;)
     {
         (void)tk_dly_tsk(1000);

@@ -2,6 +2,7 @@
 #include "buddy4_data.h"
 #include "manual_test.h"
 #include "robot_readiness.h"
+#include "robot_time.h"
 #include <string.h>
 bool robot_command_decode(const uint8_t *p, size_t size, RobotCommand *out)
 {
@@ -11,7 +12,9 @@ bool robot_command_decode(const uint8_t *p, size_t size, RobotCommand *out)
     }
     unsigned value = p[0] | (size == 2 ? (unsigned)p[1] << 8U : 0U);
     unsigned kind = value & 3U;
-    if ((kind == 0 && (size != 1 || value > 4 || (value & 3U))) ||
+    bool scan_config = kind == 0 && size == 2 && (value & 15U) == 12U;
+    if ((kind == 0 && !(scan_config ? (value >> 12U) == 0 && (value >> 5U) <= 118U
+                                               : size == 1 && value <= 8U && !(value & 3U))) ||
         (kind == 1 && (size != 2 || (value >> 2U) > 9900U)) ||
         (kind == 2 && (size != 2 || (value >> 11U) || ((value >> 2U) & 63U) >= 39U ||
                        ((value >> 8U) & 7U) > ACT_STOP)) ||
@@ -23,7 +26,11 @@ bool robot_command_decode(const uint8_t *p, size_t size, RobotCommand *out)
     out->kind = kind;
     if (kind == 0)
     {
-        out->code = value >> 2U;
+        out->code = scan_config ? 3U : value >> 2U;
+        if (scan_config) {
+            out->auto_scan_enabled = (value >> 4U) & 1U;
+            out->auto_scan_period_offset = value >> 5U;
+        }
     }
     if (kind == 1)
     {
@@ -99,7 +106,7 @@ bool robot_telemetry_encode(const RobotState *s, uint8_t faults, uint16_t seq,
 
 static uint16_t age_ms(uint32_t now, uint32_t stamp)
 {
-    uint32_t age = now - stamp;
+    uint32_t age = robot_sample_age_ms(now, stamp);
     return stamp == 0 || age > 65534U ? UINT16_MAX : (uint16_t)age;
 }
 static unsigned profile_distance(const uint8_t packed[15], unsigned index)
@@ -126,7 +133,14 @@ bool robot_full_encode(const RobotState *s, const buddy4_snapshot_t *imu, uint8_
         imu->pitch_cd > 9000 || imu->roll_cd < -18000 || imu->roll_cd > 18000 ||
         imu->heading_cd > 35999U || imu->turn_ddps < -7200 || imu->turn_ddps > 7200 ||
         (imu->state & 3U) > 2U || imu->current_height_mm < -1000 || imu->current_height_mm > 1000 ||
-        imu->last_height_mm > 1000U || imu->maximum_height_mm > 1000U)
+        imu->last_height_mm > 1000U || imu->maximum_height_mm > 1000U ||
+        s->auto_scan_period_offset > 118U || s->scan_progress > 18U ||
+        s->servo_pwm_status > 5U || s->servo_pulse_us > 2500U ||
+        s->imu_calibration_status > 5U || s->imu_calibration_progress > 200U ||
+        s->imu_calibration_bias_x < -153 || s->imu_calibration_bias_x > 153 ||
+        s->imu_calibration_bias_y < -153 || s->imu_calibration_bias_y > 153 ||
+        s->imu_calibration_bias_z < -153 || s->imu_calibration_bias_z > 153 ||
+        s->manual_result > 11U || s->wifi_phase > WIFI_PHASE_FAILED)
     {
         return false;
     }
@@ -223,6 +237,31 @@ bool robot_full_encode(const RobotState *s, const buddy4_snapshot_t *imu, uint8_
     PUT(s->scan_status, 3);
     PUT(s->scan_valid_rays, 4);
     PUT(s->apparent_width_available, 1);
+    PUT(1, 2); /* Feature revision 1. Prefix and heartbeat wire tag remain v3. */
+    PUT(s->auto_scan_enabled, 1);
+    PUT(s->auto_scan_period_offset, 7);
+    PUT(s->auto_scan_state, 3);
+    PUT(s->scan_duration_ms, 16);
+    PUT(s->scan_elapsed_ms, 16);
+    PUT(s->scan_progress, 5);
+    PUT(s->servo_pwm_status, 3);
+    PUT(s->servo_pulse_us, 12);
+    PUT(s->imu_calibration_status, 3);
+    PUT(s->imu_calibration_progress, 8);
+    PUT(s->imu_calibration_retained, 1);
+    PUT(s->imu_calibration_sequence, 16);
+    PUT(s->imu_calibration_reason, 3);
+    PUT(s->imu_calibration_bias_x + 153, 9);
+    PUT(s->imu_calibration_bias_y + 153, 9);
+    PUT(s->imu_calibration_bias_z + 153, 9);
+    PUT(s->manual_result_valid, 1);
+    PUT(s->manual_result, 4);
+    PUT(s->manual_result_sequence, 16);
+    PUT(s->wifi_connected, 1);
+    PUT(s->mqtt_connected, 1);
+    PUT(s->wifi_phase, 3);
+    PUT(s->ip_addr, 32);
+    PUT(s->scan_pwm_fault, 1);
 #undef PUT
     return at == ROBOT_FULL_BITS;
 }

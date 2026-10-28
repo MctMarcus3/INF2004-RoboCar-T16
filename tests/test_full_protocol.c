@@ -12,6 +12,13 @@ static void scan_set(uint8_t *p, unsigned index, unsigned value)
         }
     }
 }
+static unsigned read_bits(const uint8_t *p, unsigned start, unsigned count)
+{
+    unsigned value = 0;
+    for (unsigned bit = 0; bit < count; ++bit)
+        value |= ((unsigned)(p[(start + bit) / 8U] >> ((start + bit) % 8U)) & 1U) << bit;
+    return value;
+}
 int main(void)
 {
     RobotState s = {0};
@@ -85,7 +92,78 @@ int main(void)
         0x0,  0x0,  0x0,  0x2,  0x10, 0x60, 0x10, 0xc2, 0x8,  0x19, 0x64, 0xfa, 0x58, 0x7a, 0x7d,
         0xc,  0x39, 0xf,  0x0,  0x5,  0x0,  0xa,  0x80, 0xa,  0x0,  0x0,  0xc0, 0x0e, 0x0c, 0x00};
     assert(robot_full_encode(&s, &imu, 27, 0x12345678, 0x3210, 60000, 2345, out));
-    assert(sizeof(expected) == sizeof(out) && !memcmp(out, expected, sizeof(out)));
+    assert(sizeof(expected) == 105U && !memcmp(out, expected, sizeof(expected)));
+    assert(ROBOT_FULL_BITS == 1022U && sizeof(out) == 128U && !(out[127] & 0xc0U));
+    s.scan_pwm_fault = 1;
+    assert(robot_full_encode(&s, &imu, 27, 0x12345678, 0x3210, 60000, 2345, out));
+    assert(out[127] & 0x20U);
+    s.scan_pwm_fault = 0;
+    s.auto_scan_enabled = 1;
+    s.auto_scan_period_offset = 118;
+    s.auto_scan_state = 7;
+    s.scan_duration_ms = 8123;
+    s.scan_elapsed_ms = 4321;
+    s.scan_progress = 18;
+    s.servo_pwm_status = 1;
+    s.servo_pulse_us = 1444;
+    s.imu_calibration_status = 4;
+    s.imu_calibration_progress = 199;
+    s.imu_calibration_retained = 1;
+    s.imu_calibration_sequence = 0xbeef;
+    s.imu_calibration_reason = 4;
+    s.imu_calibration_bias_x = -153;
+    s.imu_calibration_bias_y = 0;
+    s.imu_calibration_bias_z = 153;
+    s.manual_result_valid = 1;
+    s.manual_result = 11;
+    s.manual_result_sequence = 0x5678;
+    s.wifi_connected = s.mqtt_connected = 1;
+    s.wifi_phase = WIFI_PHASE_CONNECTED;
+    s.ip_addr = UINT32_C(0xc0a81249);
+    const uint8_t extension[23] = {0xb5, 0x7f, 0xf7, 0x23, 0x1c, 0x42, 0x86, 0xb4,
+                                   0x78, 0xfc, 0xdd, 0x97, 0x00, 0x32, 0xc9, 0xbc,
+                                   0x78, 0x56, 0x2f, 0x49, 0x02, 0x15, 0x18};
+    uint8_t full_expected[ROBOT_FULL_BYTES];
+    memcpy(full_expected, expected, sizeof(expected));
+    /* Link-ready removes BLOCK_NETWORK from the legacy-prefix blocker mask. */
+    full_expected[102] = 0x06;
+    memcpy(full_expected + sizeof(expected), extension, sizeof(extension));
+    assert(robot_full_encode(&s, &imu, 27, 0x12345678, 0x3210, 60000, 2345, out));
+    assert(!memcmp(out, full_expected, sizeof(out)));
+#define REJECT(field, value)                                                                       \
+    do                                                                                             \
+    {                                                                                              \
+        RobotState bad = s;                                                                        \
+        bad.field = value;                                                                         \
+        assert(!robot_full_encode(&bad, &imu, 0, 1, 1, 60000, 200, out));                          \
+    } while (0)
+    REJECT(auto_scan_period_offset, 119);
+    REJECT(scan_progress, 19);
+    REJECT(servo_pwm_status, 6);
+    REJECT(servo_pulse_us, 2501);
+    REJECT(imu_calibration_status, 6);
+    REJECT(imu_calibration_progress, 201);
+    REJECT(imu_calibration_bias_x, -154);
+    REJECT(imu_calibration_bias_y, 154);
+    REJECT(manual_result, 12);
+    REJECT(wifi_phase, 7);
+#undef REJECT
+    RobotState saved_state = s;
+    buddy4_snapshot_t saved_imu = imu;
+    const unsigned age_offsets[5] = {176, 462, 734, 750, 766};
+    for (unsigned future = 1; future <= 21U; ++future)
+    {
+        /* A second core can publish after the encoder sampled uptime. Bounded
+         * 20ms ordering skew is age0; a farther future is invalid, never fresh. */
+        s.range_timestamp_ms = s.profile_timestamp_ms = s.line_timestamp_ms =
+            s.motion_timestamp_ms = 60000U + future;
+        imu.timestamp_us = (uint64_t)(60000U + future) * 1000U;
+        assert(robot_full_encode(&s, &imu, 0, 1, 1, 60000, 200, out));
+        for (unsigned i = 0; i < 5U; ++i)
+            assert(read_bits(out, age_offsets[i], 16U) == (future <= 20U ? 0U : 65535U));
+    }
+    s = saved_state;
+    imu = saved_imu;
     imu.heading_cd = 36000;
     assert(!robot_full_encode(&s, &imu, 27, 1, 1, 60000, 200, out));
     imu.heading_cd = 35999;
@@ -100,6 +178,6 @@ int main(void)
                                           0x3,  0xa6, 0xe,  0x0,  0x0};
     robot_heartbeat_encode(0x12345678, 0x3210, 60000, true, heartbeat);
     assert(!memcmp(heartbeat, expected_heartbeat, sizeof(heartbeat)));
-    puts("Full protocol: C/Python 840-bit all-subsystem golden vector, heartbeat and invalid "
-         "ranges passed.");
+    puts("Full protocol: unchanged105-byte prefix, 1022-bit/128-byte feature golden, "
+         "cross-core20ms age-skew, heartbeat and semantic range rejection passed.");
 }

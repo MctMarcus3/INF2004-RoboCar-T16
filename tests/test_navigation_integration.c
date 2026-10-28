@@ -70,6 +70,11 @@ static void test_profile(void)
     }
     assert(!obstacle_distance_set(rays, 13, 1));
     assert(!obstacle_distance_set(rays, 0, 401));
+    /* Reserved packed values must not masquerade as observed background. */
+    memset(rays, 0xff, sizeof(rays));
+    assert(obstacle_distance_get(rays, 0) == 0);
+    assert(!obstacle_profile_analyze(rays).valid);
+    memset(rays, 0, sizeof(rays));
     for (unsigned i = 0; i < 13; ++i)
     {
         assert(obstacle_distance_set(rays, i, i >= 4 && i <= 8 ? 20 : 100));
@@ -117,6 +122,14 @@ static void test_profile(void)
     }
     p = obstacle_profile_analyze(rays);
     assert(p.boundary_open && !p.apparent_width_available && !p.width_valid);
+    /* Equal-distance objects: the nearest central ray wins, even when a side
+     * object occupies more samples. Desktop grouping must make the same choice. */
+    for (unsigned i = 0; i < 13; ++i)
+    {
+        assert(obstacle_distance_set(rays, i, i <= 2U || i == 6U ? 30U : 150U));
+    }
+    p = obstacle_profile_analyze(rays);
+    assert(p.closest_angle == 90U && !p.apparent_width_available);
     memset(rays, 0, sizeof(rays));
     p = obstacle_profile_analyze(rays);
     assert(!p.valid && !p.width_valid);

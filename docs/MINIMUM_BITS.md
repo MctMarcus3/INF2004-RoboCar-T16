@@ -1,5 +1,7 @@
 # CSC16 minimum-bit representation and measured storage
 
+Current automatic-scan, calibration, command-feedback and 128-byte protocol instructions: [Auto scan and calibration guide](AUTO_SCAN_AND_CALIBRATION.md).
+
 Change Requirement 1 applies to CSC16. It covers application state, sensing,
 faults, shared snapshots, inter-task messages and transmitted data. It does not
 make a one-bit C field occupy one byte or make an aligned structure equal the
@@ -17,7 +19,7 @@ The complete mechanically extracted inventory is
 [representation_fields.csv](../validation/representation_fields.csv), including
 private anonymous structs copied from the actual C sources. It records each
 member's C type, bit width, array size and declared range/unit. The inventory
-currently contains 351 members in 39 measured records. It includes task-lifetime
+currently contains 385 members in 40 measured records. It includes task-lifetime
 local scan, line-filter and button state, rather than auditing header types only.
 
 ## State, control, sensor and message contracts
@@ -167,7 +169,9 @@ padding. Its scalar-reference size is also 504 bytes. This is deliberately
 reported as zero byte saving rather than implying the authentication bit saves
 RAM. Validated profiles are saved only by explicit USB `ROBOSAVE`, through the
 two-slot CRC storage module. Flash storage records are versioned byte formats;
-hardware confirmation is not persisted.
+sonar acquisition enable is a boot default for the operator-confirmed wiring,
+not a persisted claim of electrical verification. Optional local USB overrides
+remain session-only.
 
 ## Reproducible measured ARM storage
 
@@ -187,7 +191,7 @@ or firmware build output is changed.
 
 | Record | Scalar reference bytes | Current ARM bytes | Bytes saved |
 |---|---:|---:|---:|
-| RobotState | 312 | 152 | 160 |
+| RobotState | 400 | 184 | 216 |
 | MotionRequest / MotionPlan | 28 / 32 | 12 / 20 | 16 / 12 |
 | NavigationCore | 60 | 24 | 36 |
 | ObstacleProfile / scan task state | 36 / 44 | 8 / 8 | 28 / 36 |
@@ -202,7 +206,8 @@ or firmware build output is changed.
 | TerrainHeight | 80 | 56 | 24 |
 | RuntimeProfile | 504 | 504 | 0 |
 | Buddy1Link / network owner state | 20 / 28 | 8 / 4 | 12 / 24 |
-| RobotCommand | 16 | 4 | 12 |
+| RobotCommand | 24 | 8 | 16 |
+| Buddy4CalibrationStatus | 32 | 8 | 24 |
 | Optional MQTT bench control state (not linked in assessment) | 20 | 12 | 8 |
 | Line history / local button state | 20 / 16 | 4 / 4 | 16 / 12 |
 | BarcodeEdge / five-bit fault record | 16 / 4 | 16 / 4 | 0 / 0 |
@@ -238,8 +243,8 @@ manifest hash/time used; rerun after relinking for an updated snapshot.
 
 ## Binary message evidence
 
-The active full-system frame is **840 meaningful bits = 105 bytes**, with no
-padding. The heartbeat is **84 meaningful bits = 11 bytes**, with four checked
+The active full-system frame is **1022 meaningful bits = 128 bytes**, with two
+checked zero padding bits. It retains the original 840-bit v3 prefix. The heartbeat is **84 meaningful bits = 11 bytes**, with four checked
 zero padding bits. Both carry version3 in two bits, a simulator/hardware bit,
 32-bit boot session and sequence/uptime fields. The full field offsets/widths
 are mechanically exported to
@@ -259,13 +264,13 @@ REQUEST_STATUS and REQUEST_SCAN each occupy one byte (opcode2 + diagnostic subco
 occupies two bytes (opcode2 + offset14). MAP occupies two bytes (opcode2 +
 symbol6 + action3 + five zero bits). The kernel command buffer has a 128-byte
 budget and maximum message size two; it copies explicit lengths including
-embedded zero bytes. The four-byte decoded RobotCommand is not the transmitted
+embedded zero bytes. The eight-byte decoded RobotCommand is not the transmitted
 format. A legacy 26-byte codec remains for archived diagnostics/tests; the full
-firmware publishes only the 105-byte frame.
+firmware publishes the current 128-byte feature frame.
 
 For the shared full-protocol golden fixture, the same ordered raw field/value
-object encoded as compact JSON is **1466 bytes**, versus **105 bytes** binary:
-**92.84% less payload**. The script reproduces this result with compact JSON
+object encoded as compact JSON is **2067 bytes**, versus **128 bytes** binary:
+**93.81% less payload**. The script reproduces this result with compact JSON
 separators. It is a controlled like-for-like representation comparison, not a
 historical traffic capture. MQTT topics, packet headers, TCP/IP and Wi-Fi framing
 are additional overhead and are excluded from both numbers.
@@ -294,7 +299,7 @@ bits. Its motion word contains opcode2, operation3, boot-session32, sequence16,
 issue-time32 and three checked padding bits. Seven operations require three bits;
 the retained direction also uses three bits and enable/received flags one each.
 Default assessment commands/bridge remain one/two bytes. Extra manual navigation
-states 9..11 fit the same four-bit field; full telemetry stays 105 bytes. The
+states 9..11 fit the same four-bit field; the original v3 prefix stays 105 bytes; the feature frame is now128 bytes. The
 measured private bench state is absent from the default linked image. Default
 ABI inventory substitutes the compile-time length width with 2; the bench build
 uses 4. Refer to the separate manifests for actual whole-image storage.
@@ -302,7 +307,7 @@ uses 4. Refer to the separate manifests for actual whole-image storage.
 
 ## Bounded diagnostic representation
 
-The additional diagnostic protocol leaves the105-byte full frame and11-byte
+The additional diagnostic protocol leaves the base105-byte prefix and11-byte
 heartbeat unchanged. A110-bit header carries a fixed schema marker8, boot32,
 independent sequence16, uptime32, kind4, severity2 and dropped16. Twelve typed
 payloads use only their bounded field widths, including sonar centimetres9,
@@ -319,7 +324,7 @@ head/tail use5 bits and occupancy6; drop counters are saturating16-bit atomics,
 each with a single producer owner. A poll-only priority-inheritance mutex protects
 packed queue bytes/indices. Framework IDs and atomic storage use the required
 addressable native containers. The three extra records are included in the
-39-record ARM/reference comparison above. Static readonly field descriptors use
+40-record ARM/reference comparison above. Static readonly field descriptors use
 width6, signed minimum16 and maximum32 because the generic table covers widths
 through32, lower bounds through-18000 and upper bounds throughUINT32_MAX.
 

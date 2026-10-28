@@ -2,8 +2,8 @@
 #include "lsm303dlhc_utk.h"
 #include <assert.h>
 #include <math.h>
-#include <stdarg.h>
 #include <setjmp.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 static uint64_t clock_us;
@@ -13,10 +13,7 @@ static unsigned init_calls;
 static unsigned closed;
 static bool fail_cal_once = true;
 static uint64_t last_good_timestamp;
-uint64_t buddy4_test_time_us(void)
-{
-    return clock_us;
-}
+uint64_t buddy4_test_time_us(void) { return clock_us; }
 int tm_printf(UB *fmt, ...)
 {
     (void)fmt;
@@ -114,6 +111,7 @@ int main(void)
     buddy4_snapshot_t s;
     uint8_t faults;
     assert(robot_shared_init());
+    assert(robot_state_init());
     assert(!buddy4_startup_ready());
     if (setjmp(stop) == 0)
     {

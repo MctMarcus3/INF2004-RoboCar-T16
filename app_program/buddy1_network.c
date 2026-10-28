@@ -10,6 +10,7 @@
 #include "lwip/sys.h"
 #include "buddy1.h"
 #include "robot_diagnostics_wire.h"
+#include "robot_time.h"
 extern uint64_t time_us_64(void);
 extern uint32_t lwip_utk_rand(void);
 extern void robot_heartbeat_encode(uint32_t, uint16_t, uint32_t, bool, uint8_t *);
@@ -30,6 +31,8 @@ static struct
     unsigned int connecting : 1;
     unsigned int connected : 1;
     unsigned int subscribed : 1;
+    unsigned int heartbeat_retrying : 1;
+    unsigned int telemetry_retrying : 1;
     unsigned int command_used : BUDDY1_COMMAND_LENGTH_BITS;
     unsigned int command_expected : BUDDY1_COMMAND_LENGTH_BITS;
 } state;
@@ -129,6 +132,8 @@ static void connection_changed(mqtt_client_t *c, void *arg, mqtt_connection_stat
     state.connecting = 0;
     state.connected = status == MQTT_CONNECT_ACCEPTED;
     state.subscribed = 0;
+    state.heartbeat_retrying = 0;
+    state.telemetry_retrying = 0;
     retry_at = sys_now() + 2000U;
     if (state.connected)
     {
@@ -195,7 +200,8 @@ static void reconfigure(uint32_t now)
     {
         mqtt_disconnect(client);
     }
-    state.resolving = state.connecting = state.connected = state.subscribed = 0;
+    state.resolving = state.connecting = state.connected = state.subscribed =
+        state.heartbeat_retrying = state.telemetry_retrying = 0;
     profile = candidate;
     memset(&candidate, 0, sizeof(candidate));
     generation = next_generation;
@@ -279,16 +285,34 @@ void buddy1_network_poll(void)
         if ((int32_t)(now - next_heartbeat) >= 0)
         {
             uint8_t heartbeat[BUDDY1_HEARTBEAT_BYTES];
-            robot_heartbeat_encode(buddy1_session_id(), heartbeat_sequence++, now, true, heartbeat);
-            (void)mqtt_publish(client, profile.heartbeat, heartbeat, sizeof(heartbeat), 0, 0, NULL,
-                               NULL);
-            next_heartbeat = now + 1000U;
+            robot_heartbeat_encode(buddy1_session_id(), heartbeat_sequence, now, true, heartbeat);
+            if (mqtt_publish(client, profile.heartbeat, heartbeat, sizeof(heartbeat), 0, 0, NULL,
+                             NULL) == ERR_OK)
+            {
+                heartbeat_sequence++;
+                state.heartbeat_retrying = 0;
+                next_heartbeat = now + 1000U;
+            }
+            else
+            {
+                /* A full lwIP output ring must not silently lose a complete
+                 * one-second liveness period. Retry at a bounded cadence and
+                 * leave room for this small packet ahead of bulk diagnostics. */
+                state.heartbeat_retrying = 1;
+                next_heartbeat = now + 50U;
+            }
         }
         uint32_t request = buddy1_status_generation();
-        if ((int32_t)(now - next_telemetry) >= 0 || request != request_generation)
+        if (!state.heartbeat_retrying &&
+            ((int32_t)(now - next_telemetry) >= 0 ||
+             (!state.telemetry_retrying && request != request_generation)))
         {
             uint8_t payload[BUDDY1_SNAPSHOT_BYTES];
-            if (buddy1_snapshot_read(payload) && now - get_bits(payload, 51U, 32U) <= 1000U)
+            state.telemetry_retrying = 0;
+            /* The owner may be preempted while reading the bridge. A producer
+             * can then publish after poll-start; validate using the later clock. */
+            if (buddy1_snapshot_read(payload) &&
+                robot_sample_age_ms(sys_now(), get_bits(payload, 51U, 32U)) <= 1000U)
             {
                 /* Sequence advances per MQTT publication, not per 20 ms sensor
                  * snapshot; otherwise the GUI would report fictional losses. */
@@ -300,10 +324,17 @@ void buddy1_network_poll(void)
                     sequence++;
                     request_generation = request;
                 }
+                else
+                {
+                    /* Small debug records can fit when the larger full frame
+                     * cannot. Do not let them starve control feedback/ACKs. */
+                    state.telemetry_retrying = 1;
+                }
             }
-            next_telemetry = now + buddy1_period_ms();
+            next_telemetry = now + (state.telemetry_retrying ? 50U : buddy1_period_ms());
         }
-        if ((int32_t)(now - next_diagnostics) >= 0)
+        if (!state.heartbeat_retrying && !state.telemetry_retrying &&
+            (int32_t)(now - next_diagnostics) >= 0)
         {
             /* Debug traffic has a separate sequence and never replaces a live
              * full snapshot/heartbeat. Bound work and bandwidth per radio release. */

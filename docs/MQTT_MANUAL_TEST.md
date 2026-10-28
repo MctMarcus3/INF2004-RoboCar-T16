@@ -1,5 +1,7 @@
 # GUI movement over MQTT: separate bench firmware
 
+Current automatic-scan, calibration, command-feedback and 128-byte protocol instructions: [Auto scan and calibration guide](AUTO_SCAN_AND_CALIBRATION.md).
+
 Added at the user's request on 27 October 2026. The GUI publishes binary commands
 to the configured command topic; the Pico receives them through its existing
 radio-owner/queue/task path. The motor task remains the sole motor driver owner.
@@ -28,9 +30,9 @@ firmware: its transport rejects these command lengths and its handler is absent.
 3. Close and reopen `telemetry_gui/run_dashboard.cmd` to load the updated GUI.
    Keep the laptop broker running. Saved network settings should reload; if
    necessary, use USB Apply and Save again. Check live Pico telemetry/heartbeat.
-4. Verify sensor wiring and safe ECHO voltage before confirming ultrasonic
-   hardware after this restart. The checkbox records a human check; it does not
-   measure voltage. This electrical question remains unresolved until checked.
+4. Sonar acquisition enables automatically for the wiring you have confirmed.
+   No USB hardware-confirmation checkbox is required after restart. This boot
+   setting does not measure ECHO voltage, prove servo movement or arm the motors.
 5. Wait for level/stationary IMU calibration and valid encoders. Forward sensing
    must be fresh with **more than 25 cm clearance**, including reverse/turn
    tests. The earlier 6 cm reading prevents enabling movement; no gate is bypassed.
@@ -68,13 +70,13 @@ Commands use QoS0 and retain=false. No textual driving messages or raw PWM are
 accepted. Speeds/directions are fixed; LEFT reverses the left wheel and advances
 the right wheel, and RIGHT does the opposite. Bench state adds three navigation
 codes9..11 (ready, armed, driving) within the existing four-bit field. Full
-telemetry remains **105 bytes**; the updated GUI interprets these reserved codes.
+the original telemetry prefix remains **105 bytes**; the current feature frame is **128 bytes**; the updated GUI interprets these reserved codes.
 
 The GUI renews HOLD/direction at its nominal 100 ms tick. ARM/movement must arrive
 before the **500 ms issue-time deadline**; the lease is not extended from a late
 packet's receipt time. Wrong boot, stale/future issue time, duplicate sequence,
 malformed fields, missing local permission, link loss, stale range/control data,
-invalid encoders, revoked hardware confirmation and Safety faults cannot grant
+invalid encoders, disabled sonar acquisition and Safety faults cannot grant
 motion. Motor output rechecks live manual permission under the state mutex.
 The 500 ms deadline is a software limit plus scheduling/actuator response; physical
 stop latency and braking distance remain unmeasured.
@@ -123,3 +125,15 @@ remain unverified. No movement commands were sent to the connected real robot.
 
 For the updated build/readiness messages, manual button unlock steps and stopped
 ultrasonic scan workflow, see [GUI controls and scan testing](GUI_CONTROL_AND_SCAN.md).
+
+
+### ARM timing repair after the uploaded hardware log
+
+The latest images use a supported1ms kernel tick and a preemptible OLED update.
+The MQTT profile no longer starts the older verbose IMU console task. The GUI
+sends only zero-speed HOLD while waiting for a successful ARM state acknowledgement;
+HOLD cannot arm an unarmed robot or bypass local permission. A matching firmware
+rejection or a one-second acknowledgement timeout is shown persistently. Disabled
+START styling is explicitly grey. See [ARM timing repair](MANUAL_ARM_TIMING_REPAIR.md)
+for evidence and the next manual-flash test. The500ms sender-based lease and all
+sensor/local-stop checks are retained.

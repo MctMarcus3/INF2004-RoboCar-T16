@@ -30,7 +30,10 @@ unsigned obstacle_distance_get(const uint8_t p[OBSTACLE_PACKED_BYTES], unsigned 
             cm |= 1U << bit;
         }
     }
-    return cm;
+    /* The packed field has 9 bits, but 401..511 are reserved, not distances.
+     * Reject malformed shared/profile input instead of projecting a phantom
+     * farther return that could falsely close an obstacle boundary. */
+    return cm <= 400U ? cm : 0U;
 }
 static int32_t projection(const uint8_t *p, unsigned index, bool forward)
 {

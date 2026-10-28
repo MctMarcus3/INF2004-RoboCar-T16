@@ -81,3 +81,15 @@ tests/test_diagnostic_scan
 tests/test_lsm303_driver
 tests/test_robot_diagnostics
 telemetry_gui/logs/
+
+tests/test_oled_preemption
+
+tests/test_control_cadence
+
+tests/test_imu_recalibration
+
+tests/test_manual_actuation
+
+tests/test_servo_output
+
+tests/test_scan_scheduler

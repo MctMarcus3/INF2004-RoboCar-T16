@@ -1,7 +1,7 @@
-"""CSC16 minimum-bit wire protocol v3. Binary MQTT, LSB-first fields.
+"""CSC16 minimum-bit wire tag3 with exact-length feature revision1.
 
-The full-system frame is 840 meaningful bits (105 bytes). Reserved padding must
-be zero. Legacy 26-byte telemetry is readable for archived diagnostics only.
+Full telemetry has1022 meaningful bits in128 bytes (two checked pad bits).
+Archived105-byte v3,102-byte v2 and26-byte frames remain readable.
 """
 SYMBOLS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-* "
 ACTIONS = ("LINE_FOLLOW", "STRAIGHT", "TURN_LEFT", "TURN_RIGHT", "UTURN_LEFT", "UTURN_RIGHT", "STOP")
@@ -34,6 +34,16 @@ FULL_FIELDS = (
 V2_FIELDS = FULL_FIELDS
 FULL_FIELDS += (("manual_test_enabled",1),("start_blockers",14),("diagnostic_scan",1),
                 ("scan_status",3),("scan_valid_rays",4),("apparent_width_available",1))
+V3_FIELDS = FULL_FIELDS
+# Exact-length feature revision; preserve the v3 prefix/header and heartbeat.
+FULL_FIELDS += (("feature_revision",2),("auto_scan_enabled",1),("auto_scan_period_offset",7),
+    ("auto_scan_state",3),("scan_duration_ms",16),("scan_elapsed_ms",16),("scan_progress",5),
+    ("servo_pwm_status",3),("servo_pulse_us",12),("imu_calibration_status",3),
+    ("imu_calibration_progress",8),("imu_calibration_retained",1),("imu_calibration_sequence",16),
+    ("imu_calibration_reason",3),("imu_calibration_bias_x",9),("imu_calibration_bias_y",9),
+    ("imu_calibration_bias_z",9),("manual_result_valid",1),("manual_result",4),
+    ("manual_result_sequence",16),("wifi_connected",1),("mqtt_connected",1),("wifi_phase",3),("ip_addr",32),
+    ("scan_pwm_fault",1))
 FULL_BITS = sum(bits for _,bits in FULL_FIELDS)
 FULL_BYTES = (FULL_BITS+7)//8
 HEARTBEAT_FIELDS = (("version",2),("simulator",1),("online",1),("session_id",32),("sequence",16),("uptime_ms",32))
@@ -87,9 +97,20 @@ def decode_telemetry(payload):
         result.update(version=1,source="legacy",session_id=0)
         return result
     legacy_v2 = len(payload) == 102
-    result = _unpack(V2_FIELDS if legacy_v2 else FULL_FIELDS,payload)
+    legacy_v3 = len(payload) == 105
+    result = _unpack(V2_FIELDS if legacy_v2 else V3_FIELDS if legacy_v3 else FULL_FIELDS,payload)
     if result["version"] != (2 if legacy_v2 else WIRE_VERSION): raise ValueError("Unsupported protocol version")
     if not legacy_v2 and result["scan_valid_rays"] > 13: raise ValueError("Invalid valid-ray count")
+    if not legacy_v2 and not legacy_v3:
+        if result["feature_revision"] != 1: raise ValueError("Unsupported feature revision")
+        for name, maximum in (("auto_scan_period_offset",118),("scan_progress",18),
+                ("servo_pwm_status",5),("servo_pulse_us",2500),("imu_calibration_status",5),
+                ("imu_calibration_progress",200),("manual_result",11),("wifi_phase",6)):
+            if result[name] > maximum: raise ValueError(f"Invalid {name}")
+        result["auto_scan_period_ms"] = 1000 + 500 * result.pop("auto_scan_period_offset")
+        for name in ("imu_calibration_bias_x", "imu_calibration_bias_y", "imu_calibration_bias_z"):
+            if result[name] > 306: raise ValueError("Invalid calibration bias")
+            result[name] -= 153
     result["source"] = "simulator" if result.pop("simulator") else "pico"
     if result["nav_state"] >= len(NAV_STATES) or result["line_state"] >= len(LINE_STATES):
         raise ValueError("Invalid navigation/line state")
@@ -129,6 +150,13 @@ def encode_telemetry(data):
     result = {name:0 for name,_ in FULL_FIELDS}
     result.update(data)
     result["version"] = WIRE_VERSION
+    result["feature_revision"] = 1
+    auto_period = data.get("auto_scan_period_ms", 2000)
+    if type(auto_period) is not int or not 1000 <= auto_period <= 60000 or auto_period % 500:
+        raise ValueError("Auto scan period must be 1000..60000 ms in 500 ms steps")
+    result["auto_scan_period_offset"] = (auto_period - 1000)//500
+    for name in ("imu_calibration_bias_x", "imu_calibration_bias_y", "imu_calibration_bias_z"):
+        result[name] = data.get(name, 0) + 153
     source = data.get("source","simulator")
     if source not in ("pico","simulator"): raise ValueError("Invalid source")
     result["simulator"] = int(source == "simulator")
@@ -160,6 +188,15 @@ def encode_telemetry(data):
 def encode_command(name, value_ms=None):
     if name == "REQUEST_STATUS": return b"\x00"
     if name == "REQUEST_SCAN": return b"\x04"
+    if name == "CALIBRATE_IMU": return b"\x08"
+    if name == "SET_AUTO_SCAN":
+        if not isinstance(value_ms, dict) or set(value_ms) != {"enabled", "period_ms"}:
+            raise ValueError("Auto scan requires enabled and period_ms")
+        period, enabled = value_ms["period_ms"], value_ms["enabled"]
+        if type(enabled) not in (bool,int) or enabled not in (0,1): raise ValueError("Invalid enable flag")
+        if type(period) is not int or not 1000 <= period <= 60000 or period % 500:
+            raise ValueError("Auto scan period must be 1000..60000 ms in 500 ms steps")
+        return (12 | int(enabled) << 4 | ((period-1000)//500) << 5).to_bytes(2, "little")
     if name == "SET_TELEMETRY_RATE":
         if not isinstance(value_ms,int) or isinstance(value_ms,bool) or not 100 <= value_ms <= 10000:
             raise ValueError("Telemetry period must be 100..10000 ms")
@@ -170,8 +207,12 @@ def encode_command(name, value_ms=None):
 def decode_command(payload):
     if payload == b"\x00": return {"command":"REQUEST_STATUS"}
     if payload == b"\x04": return {"command":"REQUEST_SCAN"}
+    if payload == b"\x08": return {"command":"CALIBRATE_IMU"}
     if len(payload) != 2: raise ValueError("Invalid command length")
     value = int.from_bytes(payload,"little")
+    if value & 15 == 12 and not value >> 12 and value >> 5 <= 118:
+        return {"command":"SET_AUTO_SCAN", "enabled":bool((value >> 4)&1),
+                "period_ms":1000+500*(value >> 5)}
     if value & 3 == 1:
         period = (value >> 2)+100
         if period > 10000: raise ValueError("Invalid telemetry period")

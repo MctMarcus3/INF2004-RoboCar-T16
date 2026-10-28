@@ -18,12 +18,12 @@
   "header_sha256": {
     "app_program/barcode.h": "7f2a4dd07f074a7a5ac4bcaa5cb59393f39cbc59edd747942802d6313f3cf260",
     "app_program/barcode_decode.h": "476ce8e70604369e5fad4a91af7c878cc265d775f956f3dd854c3bdefcb12f26",
-    "app_program/buddy1.h": "ed1bdf366fa9292289718b727d6aac19ce9873dd6221365bf2872dda4c05afc4",
+    "app_program/buddy1.h": "bce87b69027373195e66af8f4cbe2dcde80e345cbb37699b0dcd4d0b4009c8c3",
     "app_program/buddy4_codec.h": "3afbd7fc983a0e710e5a924f36de6c4c723ab0e6510077c9ce09c975fbb5f4d7",
     "app_program/buddy4_data.h": "7ce60de4466a0caa2e42bea26fa492f3d3e8a1442bcc67b0c3061fe26e058de8",
     "app_program/buddy4_kernel.h": "bc207ce94370e11f2d2a4691f9cc7f07368bbb3eda68dbe172e59dde408cef81",
-    "app_program/buddy4_runtime.h": "c0b28bc0df376297a10efd567c12128ac9b9d83671f68166d133327110530275",
-    "app_program/buddy4_utk.h": "43f2d91b5efc0ea7b59b368476be23e5bff2b42ee06a451618f5cadf7baa36f5",
+    "app_program/buddy4_runtime.h": "995c11c79ade2f2475d8a748483bc424c880313106e3a17235c0b68e80e465be",
+    "app_program/buddy4_utk.h": "a00e5fa4fd2f2f0b921deca9a95cf9eefd15fa9e981d164c7aad8f8554021ce4",
     "app_program/config_record.h": "b90ec436bbe4a83114e07ca7e3f39205cdfa819369b4d0a7c94e21d678f1ab8a",
     "app_program/config_store.h": "c8072878fa97167cefe6ed1591f0f30d31d845d7a810c07e5163613d43bb1e34",
     "app_program/encoder.h": "995c1f083fc9b8e1eae0db7c4c35078440ea1e10b3db9b4296d15715e70e2bfd",
@@ -35,7 +35,7 @@
     "app_program/line_sensor.h": "7772313ee5631a24eb0627795d55054ff4a1fe1a0e916da17fb8973de32a458c",
     "app_program/lsm303dlhc_utk.h": "29200f367d2c2319f4b4e7c26831a0f2b2eb7cc75ba86a0728aef7830915d977",
     "app_program/lwip_raw.h": "3d7ca30088504e28b00cd14617888ec373b22d13244305b0d30633fe42700c7c",
-    "app_program/manual_test.h": "a03e5597f6e121fded2ac000a3f4e4055aa423af9be6692d4e2e813c448d5c66",
+    "app_program/manual_test.h": "58db4284415c9b67dbb82ddc405475ccfd1a4444f2eb6e70168a23c8e6ee4d32",
     "app_program/motion_feedback.h": "7b5398af1d6f6eb5508142e5ef02177503b25f856ff6f4cb2829f89949b3427c",
     "app_program/motion_plan.h": "273b81abd7dd235dbf2cd3c14b03cfc56c9baf22052d3299feba505bef18e645",
     "app_program/motor.h": "29275e8eaca65e0d4404817f6f3417825eb4fbc2e41346c4d3b19c1b96465cbb",
@@ -50,41 +50,42 @@
     "app_program/robot_diagnostics.h": "f9176f37f536f99e0d4ff864efe6a5e5e6de6135f1be09b67ed38db17c54d931",
     "app_program/robot_diagnostics_wire.h": "662aaf4a5805bc4d9e1452e72a807884d14669b81319a581fabd1871be7f8d45",
     "app_program/robot_local_mission.h": "d4aab6ba3bb8eb332f1727ab258b5957f04f5164b65a72c45b08bf878b882c0f",
-    "app_program/robot_navigation.h": "24eeb7c11f7fab0e1a4c66487d4d8208018aba1f7f37983a841542fb6dfb6149",
-    "app_program/robot_protocol.h": "ecd47744adfecfdf476a00b9bcb960581423f77813199f04c03c8522c27ff9db",
-    "app_program/robot_readiness.h": "f36c0ee7ea30a789d42d6e817ff10f48fd3daa06304931c0b6aff60252eed1ff",
-    "app_program/robot_scan.h": "5787f3e379f051b71119e9e1022c9e8862ee0d1470592b1552661a17c0db0820",
+    "app_program/robot_navigation.h": "cc874a459204d9b17d560e8bc3f6a6d69bab232efbf89a934cc3bddd1e4fe58c",
+    "app_program/robot_protocol.h": "3b0a65dc30b135175780d5fafc6524ec15e550829ad6ccc439e65ab5e8020926",
+    "app_program/robot_readiness.h": "9e3447530ebb1b13419f8b5736ce9901bdd71944b52c7cac373eca208741ea7a",
+    "app_program/robot_scan.h": "2c4cecb621496d79060b46dba07577bef09d7e361e7b9d1e39f39a45c9542b87",
     "app_program/robot_shared.h": "a22114f00fd84002c8eba7b64cdc6355f7e675c6bda751b741bd286079c3629e",
-    "app_program/robot_state.h": "540ff1e7d55c85d227c021925afeba49d9a2b42ae0b65c77844684b6e66725fb",
+    "app_program/robot_state.h": "6f08a005c2a8ff5d5d4c205a4746e82e6d58998fa66e5a4d83b31f318b84dc10",
+    "app_program/robot_time.h": "a35e491d8ab0bf09219de639cd1f563fea9c8a1931e29c342fd82804240018ab",
     "app_program/robot_values.h": "7d15c6170d26d7e1f9d19a0d937cac34843c4b9c0c738b32cfee423dc82c6f8e",
     "app_program/runtime_profile.h": "068a3dd515039d9d276e8e2b8566b712fa7d5acd994a0b683f7ec8f8564443e2",
-    "app_program/servo.h": "04c1af5f75dbc458f81ae4f6e1b7cc3fa8c3fa9e963bd4ac0985589886ecad1f",
+    "app_program/servo.h": "18efb58d0bdf552efec0e5277e3053d1b86379bc2de713130b59f694e55dad08",
     "app_program/sh1106.h": "1fce39263331e79da4b8556eb68791819b02b72bead9716bc7bfefa290bec21b",
     "app_program/task_display.h": "b9c9e99212a1f853e23789a1739cbe41367a63f316d8d850966c17fe55bbf707",
     "app_program/task_motion.h": "b73d5dbe8841492edaa632dbbbb6f77b16bdba9e67472d1747d5508b7aedf36b",
     "app_program/task_perception.h": "bc184f2d6064adf2dbcd14a770b09ebb26927c18a9a97d600c236a7365421cc8",
     "app_program/task_telemetry.h": "554c67b547ec0bef7a6cb124ea271c968f52e7363d31d24f59a166e222f6e116",
     "app_program/terrain_height.h": "bd1188f5bffcc154ab1ec9f14daa8f93461b50cacea2fec8eb18f2ffb4478824",
-    "app_program/ultrasonic.h": "e6a3b0e15570bbd313f78f692b518b3428bc81868fb90debf9327f38dbf8ce99"
+    "app_program/ultrasonic.h": "ea4241d47cf2f0c702a2caeddce682926315a65af9cdf179e669a2ddd88f3729"
   },
   "private_source_sha256": {
     "app_program/barcode.c": "b3c79f424db896eb22e339d08d0ae65482fe4f55803bb68a601f141722eb6302",
     "app_program/buddy1_kernel.c": "279b9f0925186ca4cb9ffa51bd184ad0770b6ee5da6c00f0a0dff4e6833c74e8",
-    "app_program/buddy1_network.c": "20c040c1ab1405dae75e0d1e6f077b7105afe973f76aa672bf0dfc2c59d6f21a",
-    "app_program/manual_test.c": "a12ada86aef0b8fe0321b261308309db106b735d2cdc3426605891c944e6390c",
-    "app_program/robot_diagnostics.c": "b2f7b79831f1359c12d077460393951bc56745ee25f849120ceb0466a8e6ce65",
-    "app_program/robot_navigation.c": "34d0f00d1d0267c55be3778e8111a3df18964c080f144d0f40b742e218bf27eb",
+    "app_program/buddy1_network.c": "cc9dd62938eb21f9587eb2c1b03b12e46aa3a99269ab9265a476713c5051e25c",
+    "app_program/manual_test.c": "316b806cbc67cb6c4ca71314d493c23a5273ad1fe6c80057b9d1dd83e647aea6",
+    "app_program/robot_diagnostics.c": "cf3b7c0400f71403621cc9e95b2fc8e30f62c2d003182dcc2837bb25bc201bf0",
+    "app_program/robot_navigation.c": "a3e24ed0453d17d888463a9c35ec62a19dd3867bec10c5fa0bdaf968c4f89d4f",
     "app_program/robot_shared.c": "8fabdb41212a788f98ddc0e5152dd7c6a7da78b005799f2f88cd1855b9d555dc",
-    "app_program/task_perception.c": "a992360e644453fd6a347f3034ce2701bdf7e77a013bdd33f099c2b80a71d6da"
+    "app_program/task_perception.c": "e6585295bf0bd5bf4da6cff1eea3d95afb0a0cc784772004e4256a0e52b63f82"
   },
   "sizes": [
     {
       "record": "RobotState",
       "header": "robot_state.h",
-      "scalar_reference_bytes": 312,
-      "current_bytes": 152,
-      "saved_bytes": 160,
-      "saving_percent": 51.28,
+      "scalar_reference_bytes": 400,
+      "current_bytes": 184,
+      "saved_bytes": 216,
+      "saving_percent": 54.0,
       "current_alignment": 8
     },
     {
@@ -279,9 +280,18 @@
     {
       "record": "RobotCommand",
       "header": "robot_protocol.h",
-      "scalar_reference_bytes": 16,
-      "current_bytes": 4,
-      "saved_bytes": 12,
+      "scalar_reference_bytes": 24,
+      "current_bytes": 8,
+      "saved_bytes": 16,
+      "saving_percent": 66.67,
+      "current_alignment": 4
+    },
+    {
+      "record": "Buddy4CalibrationStatus",
+      "header": "buddy4_runtime.h",
+      "scalar_reference_bytes": 32,
+      "current_bytes": 8,
+      "saved_bytes": 24,
       "saving_percent": 75.0,
       "current_alignment": 4
     },
@@ -360,10 +370,10 @@
     {
       "record": "Buddy1NetworkState",
       "header": "buddy1_network.c",
-      "scalar_reference_bytes": 28,
+      "scalar_reference_bytes": 36,
       "current_bytes": 4,
-      "saved_bytes": 24,
-      "saving_percent": 85.71,
+      "saved_bytes": 32,
+      "saving_percent": 88.89,
       "current_alignment": 4
     },
     {
@@ -378,10 +388,10 @@
     {
       "record": "PerceptionScanState",
       "header": "task_perception.c",
-      "scalar_reference_bytes": 44,
+      "scalar_reference_bytes": 48,
       "current_bytes": 8,
-      "saved_bytes": 36,
-      "saving_percent": 81.82,
+      "saved_bytes": 40,
+      "saving_percent": 83.33,
       "current_alignment": 4
     },
     {
@@ -1193,6 +1203,213 @@
       "bitfield_bits": null,
       "array_elements": null,
       "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "auto_scan_enabled",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "auto_scan_period_offset",
+      "c_type": "unsigned int",
+      "bitfield_bits": 7,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "auto_scan_state",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "scan_progress",
+      "c_type": "unsigned int",
+      "bitfield_bits": 5,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "scan_pwm_fault",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "servo_pwm_status",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "servo_pulse_us",
+      "c_type": "unsigned int",
+      "bitfield_bits": 12,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "scan_duration_ms",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "scan_elapsed_ms",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "scan_started_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "auto_scan_next_ms",
+      "c_type": "uint32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range uint32 modular time or saturating diagnostic counter; see member/source"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "imu_calibrating",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "imu_calibration_status",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "imu_calibration_progress",
+      "c_type": "unsigned int",
+      "bitfield_bits": 8,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "imu_calibration_retained",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "imu_calibration_reason",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "imu_calibration_bias_x",
+      "c_type": "signed int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "imu_calibration_bias_y",
+      "c_type": "signed int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "imu_calibration_bias_z",
+      "c_type": "signed int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "imu_calibration_sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "manual_result_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "manual_result",
+      "c_type": "unsigned int",
+      "bitfield_bits": 4,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "RobotState",
+      "header": "robot_state.h",
+      "member": "manual_result_sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
     },
     {
       "record": "MotionRequest",
@@ -3085,6 +3302,96 @@
       "contract": "0..9900 ms; telemetry period = 100 + offset"
     },
     {
+      "record": "RobotCommand",
+      "header": "robot_protocol.h",
+      "member": "auto_scan_enabled",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "explicit stopped-scan opt-in, 0 or 1"
+    },
+    {
+      "record": "RobotCommand",
+      "header": "robot_protocol.h",
+      "member": "auto_scan_period_offset",
+      "c_type": "unsigned int",
+      "bitfield_bits": 7,
+      "array_elements": null,
+      "contract": "0..118; minimum interval = 1000 + 500*n ms"
+    },
+    {
+      "record": "Buddy4CalibrationStatus",
+      "header": "buddy4_runtime.h",
+      "member": "status",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "Buddy4CalibrationStatus",
+      "header": "buddy4_runtime.h",
+      "member": "reason",
+      "c_type": "unsigned int",
+      "bitfield_bits": 3,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "Buddy4CalibrationStatus",
+      "header": "buddy4_runtime.h",
+      "member": "progress",
+      "c_type": "unsigned int",
+      "bitfield_bits": 8,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "Buddy4CalibrationStatus",
+      "header": "buddy4_runtime.h",
+      "member": "retained_previous",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy4CalibrationStatus",
+      "header": "buddy4_runtime.h",
+      "member": "sequence",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "full-range wrapping publication/request sequence; consumers compare modulo width"
+    },
+    {
+      "record": "Buddy4CalibrationStatus",
+      "header": "buddy4_runtime.h",
+      "member": "bias_x_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "Buddy4CalibrationStatus",
+      "header": "buddy4_runtime.h",
+      "member": "bias_y_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "Buddy4CalibrationStatus",
+      "header": "buddy4_runtime.h",
+      "member": "bias_z_mg",
+      "c_type": "signed int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
       "record": "OfflineTest",
       "header": "offline_test.h",
       "member": "since_ms",
@@ -3321,6 +3628,24 @@
     {
       "record": "Buddy1NetworkState",
       "header": "buddy1_network.c",
+      "member": "heartbeat_retrying",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1NetworkState",
+      "header": "buddy1_network.c",
+      "member": "telemetry_retrying",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "Buddy1NetworkState",
+      "header": "buddy1_network.c",
       "member": "command_used",
       "c_type": "unsigned int",
       "bitfield_bits": 2,
@@ -3385,6 +3710,15 @@
       "record": "PerceptionScanState",
       "header": "task_perception.c",
       "member": "centering",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "PerceptionScanState",
+      "header": "task_perception.c",
+      "member": "pwm_fault",
       "c_type": "unsigned int",
       "bitfield_bits": 1,
       "array_elements": null,
@@ -4049,10 +4383,136 @@
       "field": "apparent_width_available",
       "bit_offset": 839,
       "bits": 1
+    },
+    {
+      "field": "feature_revision",
+      "bit_offset": 840,
+      "bits": 2
+    },
+    {
+      "field": "auto_scan_enabled",
+      "bit_offset": 842,
+      "bits": 1
+    },
+    {
+      "field": "auto_scan_period_offset",
+      "bit_offset": 843,
+      "bits": 7
+    },
+    {
+      "field": "auto_scan_state",
+      "bit_offset": 850,
+      "bits": 3
+    },
+    {
+      "field": "scan_duration_ms",
+      "bit_offset": 853,
+      "bits": 16
+    },
+    {
+      "field": "scan_elapsed_ms",
+      "bit_offset": 869,
+      "bits": 16
+    },
+    {
+      "field": "scan_progress",
+      "bit_offset": 885,
+      "bits": 5
+    },
+    {
+      "field": "servo_pwm_status",
+      "bit_offset": 890,
+      "bits": 3
+    },
+    {
+      "field": "servo_pulse_us",
+      "bit_offset": 893,
+      "bits": 12
+    },
+    {
+      "field": "imu_calibration_status",
+      "bit_offset": 905,
+      "bits": 3
+    },
+    {
+      "field": "imu_calibration_progress",
+      "bit_offset": 908,
+      "bits": 8
+    },
+    {
+      "field": "imu_calibration_retained",
+      "bit_offset": 916,
+      "bits": 1
+    },
+    {
+      "field": "imu_calibration_sequence",
+      "bit_offset": 917,
+      "bits": 16
+    },
+    {
+      "field": "imu_calibration_reason",
+      "bit_offset": 933,
+      "bits": 3
+    },
+    {
+      "field": "imu_calibration_bias_x",
+      "bit_offset": 936,
+      "bits": 9
+    },
+    {
+      "field": "imu_calibration_bias_y",
+      "bit_offset": 945,
+      "bits": 9
+    },
+    {
+      "field": "imu_calibration_bias_z",
+      "bit_offset": 954,
+      "bits": 9
+    },
+    {
+      "field": "manual_result_valid",
+      "bit_offset": 963,
+      "bits": 1
+    },
+    {
+      "field": "manual_result",
+      "bit_offset": 964,
+      "bits": 4
+    },
+    {
+      "field": "manual_result_sequence",
+      "bit_offset": 968,
+      "bits": 16
+    },
+    {
+      "field": "wifi_connected",
+      "bit_offset": 984,
+      "bits": 1
+    },
+    {
+      "field": "mqtt_connected",
+      "bit_offset": 985,
+      "bits": 1
+    },
+    {
+      "field": "wifi_phase",
+      "bit_offset": 986,
+      "bits": 3
+    },
+    {
+      "field": "ip_addr",
+      "bit_offset": 989,
+      "bits": 32
+    },
+    {
+      "field": "scan_pwm_fault",
+      "bit_offset": 1021,
+      "bits": 1
     }
   ],
-  "full_wire_bits": 840,
-  "full_wire_bytes": 105,
+  "full_wire_bits": 1022,
+  "full_wire_bytes": 128,
+  "full_wire_padding_bits": 2,
   "heartbeat_bits": 84,
   "heartbeat_bytes": 11,
   "heartbeat_padding_bits": 4,
@@ -4067,23 +4527,29 @@
     "rate_bytes": 2,
     "map_bits": 11,
     "map_bytes": 2,
-    "map_padding_bits": 5
+    "map_padding_bits": 5,
+    "imu_calibration_bits": 4,
+    "imu_calibration_bytes": 1,
+    "imu_calibration_padding_bits": 4,
+    "auto_scan_bits": 12,
+    "auto_scan_bytes": 2,
+    "auto_scan_padding_bits": 4
   },
   "same_field_message_comparison": {
     "fixture": "tests/full_protocol_golden.hex",
-    "binary_bytes": 105,
-    "compact_json_bytes": 1466,
-    "binary_reduction_percent": 92.84,
+    "binary_bytes": 128,
+    "compact_json_bytes": 2067,
+    "binary_reduction_percent": 93.81,
     "reference": "JSON object of identical ordered raw field/value pairs, separators=(',',':'); not a historical capture; MQTT topic/TCP/IP/link headers excluded"
   },
   "linked_firmware_snapshot": {
-    "verified_utc": "2026-10-27T17:51:07.131507+00:00",
-    "elf_sha256": "44b72299de9e257fa4f7f7795145b16d0c2739fb98e6f3e6a3429d82e8c03236",
-    "static_main_ram_bytes": 66956,
+    "verified_utc": "2026-10-28T06:24:31.302939+00:00",
+    "elf_sha256": "979a20de64b227ac2e6a62708a2d206aa4d90237f4be0aad29f2948764f69fae",
+    "static_main_ram_bytes": 67060,
     "main_ram_bytes": 262144,
-    "remaining_main_ram_for_kernel_allocations_bytes": 195188,
+    "remaining_main_ram_for_kernel_allocations_bytes": 195084,
     "separate_core1_stack_sram_bytes": 8192,
-    "flash_image_bytes": 430052,
+    "flash_image_bytes": 432900,
     "reserved_config_bytes": 8192,
     "limitation": "Static allocation/link evidence only; not hardware stack high-water or timing measurements",
     "note": "Separate current-image measurement only; no equivalent whole-firmware scalar-reference build is claimed. Rerun after final link."

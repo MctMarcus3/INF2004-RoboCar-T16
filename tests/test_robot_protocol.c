@@ -60,8 +60,35 @@ int main(void)
     for (unsigned value = 0; value < 256; ++value)
     {
         uint8_t byte = (uint8_t)value;
-        assert(robot_command_decode(&byte, 1, &command) == (value == 0 || value == 4));
+        assert(robot_command_decode(&byte, 1, &command) ==
+               (value == 0 || value == 4 || value == 8));
     }
+    for (unsigned enabled = 0; enabled <= 1U; ++enabled)
+        for (unsigned offset = 0; offset <= 118U; ++offset)
+        {
+            unsigned value = 12U | (enabled << 4U) | (offset << 5U);
+            uint8_t packet[2] = {(uint8_t)value, (uint8_t)(value >> 8U)};
+            assert(robot_command_decode(packet, 2, &command) && !command.kind &&
+                   command.code == 3U);
+            assert(command.auto_scan_enabled == enabled &&
+                   command.auto_scan_period_offset == offset);
+            RobotState before = s;
+            robot_command_apply(&command, &s); /* dispatcher owns actual settings */
+            assert(!memcmp(&before, &s, sizeof(s)));
+        }
+    unsigned accepted = 0;
+    for (unsigned value = 0; value <= 65535U; ++value)
+    {
+        uint8_t packet[2] = {(uint8_t)value, (uint8_t)(value >> 8U)};
+        bool valid = ((value & 3U) == 1U && (value >> 2U) <= 9900U) ||
+                     ((value & 3U) == 2U && !(value >> 11U) && ((value >> 2U) & 63U) < 39U &&
+                      ((value >> 8U) & 7U) < 7U) ||
+                     ((value & 15U) == 12U && !(value >> 12U) && (value >> 5U) <= 118U);
+        assert(robot_command_decode(packet, 2, &command) == valid);
+        if (valid)
+            ++accepted;
+    }
+    assert(accepted == 9901U + 273U + 238U);
     uint8_t bad[] = {0xff, 0xff};
     assert(!robot_command_decode(bad, 2, &command));
     bad[0] = 0;
@@ -70,7 +97,7 @@ int main(void)
     s.last_barcode = 63;
     s.front_distance_cm = 401;
     assert(!robot_telemetry_encode(&s, 0, 0, out));
-    printf("Vehicle protocol: golden 202-bit legacy frame, diagnostics only, 9901 rates and 273 "
-           "mappings; RobotState=%zu bytes.\n",
+    printf("Vehicle protocol: golden202-bit legacy frame, all65536 two-byte words, 9901 rates, "
+           "273 mappings, 238 auto-scan settings and calibration opcode; RobotState=%zu bytes.\n",
            sizeof(s));
 }

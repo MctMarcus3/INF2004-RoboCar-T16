@@ -18,8 +18,16 @@ void robot_motion_read(MotionRequest *out)
     *out = latest_request;
     robot_state_unlock();
 }
+void robot_ultrasonic_startup(void)
+{
+    /* The operator has confirmed this assembled robot's sonar wiring. Enable
+     * acquisition on every boot without a USB confirmation round-trip. This
+     * setting is not an electrical measurement and never arms the motors. */
+    robot_hardware_confirm(ROBOT_ULTRASONIC_ENABLED != 0);
+}
 void robot_hardware_confirm(bool confirmed)
 {
+    confirmed = confirmed && (ROBOT_ULTRASONIC_ENABLED != 0);
     robot_state_lock();
     RobotState *s = robot_state_get();
     ++s->control_epoch;
@@ -42,7 +50,7 @@ void robot_hardware_confirm(bool confirmed)
 bool robot_ultrasonic_begin(uint32_t now_us)
 {
     robot_state_lock();
-    /* Recheck the live electrical gate, serialized with revocation. The driver
+    /* Recheck live acquisition enable, serialized with revocation. The driver
      * performs only bounded MMIO and the 12 us trigger pulse here; echo waiting
      * and all acquisition delays remain outside the shared mutex. */
     bool started = robot_state_get()->ultrasonic_enabled && ultrasonic_begin(now_us);
@@ -231,11 +239,11 @@ void safety_task(INT code, void *arg)
         bool scanning = s.nav_state == NAV_SCAN || s.nav_state == NAV_OBSTACLE_STOP ||
                         (s.nav_state == NAV_BYPASS && s.motor_stopped && s.scan_phase != 0);
         if ((s.is_running || s.manual_override) &&
-            (!valid || !s.ultrasonic_enabled || !s.encoder_valid || !s.encoder_calibrated ||
-             (uint32_t)(ms - s.motion_timestamp_ms) > 100U ||
-             (uint32_t)(ms - s.navigation_timestamp_ms) > 100U ||
-             (uint32_t)(ms - s.line_timestamp_ms) > 100U ||
-             (!scanning && (!s.range_valid || (uint32_t)(ms - s.range_timestamp_ms) > 300U ||
+            (!valid || s.imu_calibrating || !s.ultrasonic_enabled || s.servo_pwm_status >= 2U || !s.encoder_valid || !s.encoder_calibrated ||
+             robot_sample_age_ms(ms, s.motion_timestamp_ms) > 100U ||
+             robot_sample_age_ms(ms, s.navigation_timestamp_ms) > 100U ||
+             robot_sample_age_ms(ms, s.line_timestamp_ms) > 100U ||
+             (!scanning && (!s.range_valid || robot_sample_age_ms(ms, s.range_timestamp_ms) > 300U ||
                             s.front_distance_cm <= 15U))))
         {
             robot_local_mission_stop();

@@ -34,6 +34,10 @@ def main():
     app = QApplication([])
     configure_font(app)
     window = Dashboard()
+    # Inspect deliberately one-shot valid-IMU fixtures before their 100 ms
+    # source-age limit. The production GUI refreshes at 100 ms; the independent
+    # age-expiry tests cover its normal timer without altering sensor limits.
+    window.timer.start(20)
     window.resize(1280, 1080)
     window.show()
     processes, sims, threads, logs = [], [], [], []
@@ -213,32 +217,45 @@ def main():
         wait_for(lambda: window.state.robot_status(time.monotonic()) == "ONLINE"
                  and window.state.received_at is not None, reason="fresh traffic recovery")
 
-        # Sensor invalidity must appear unavailable even when transport is healthy.
+        # Invalid sensor status stays explicit. Numeric IMU cells retain a
+        # bounded, marked historical value instead of flickering into prose.
         sim.telemetry_enabled = False
         pump(.25)
         invalid = dict(window.state.data)
         invalid.update(sequence=(window.state.sequence+1) & 0xffff, valid=0,
-                       imu_flags=0, range_valid=0, profile_valid=0,
+                       imu_flags=0, range_valid=0, profile_valid=0, profile_ready=0,
+                       apparent_width_available=0,
                        line_age_ms=1000, motion_age_ms=1000)
+        last_pitch = window.values["pitch_deg"].text()
+        last_range = window.values["distance"].text()
+        last_speed = window.values["left_speed"].text()
         sim.client.publish(settings.telemetry_topic, wire.encode_telemetry(invalid), retain=False)
         wait_for(lambda: window.state.sequence == invalid["sequence"], reason="invalid sensor fixture")
-        assert "invalid" in window.values["pitch_deg"].text()
-        assert "invalid" in window.values["distance"].text()
-        assert "invalid" in window.values["left_speed"].text()
-        assert "stale" in window.values["line_state"].text()
-        assert any(word in window.values["apparent_width_cm"].text() for word in ("unresolved", "expired"))
+        assert window.values["pitch_deg"].text() == last_pitch
+        assert "INVALID" in window.values["imu_readout_status"].text()
+        assert "Historical display only" in window.values["pitch_deg"].toolTip()
+        assert window.values["distance"].text() == last_range
+        assert window.values["left_speed"].text() == last_speed
+        assert "INVALID" in window.values["range_readout_status"].text()
+        assert "INVALID" in window.values["motion_readout_status"].text()
+        assert "INVALID" in window.values["line_readout_status"].text()
+        assert "Historical display only" in window.values["distance"].toolTip()
+        assert "unresolved" in window.values["estimated_object_width"].text().lower()
+        assert "scan required" in window.values["sampled_acoustic_span"].text()
         invalid.update(sequence=(invalid["sequence"]+1) & 0xffff,
                        imu_flags=3, height_valid=0, imu_age_ms=5)
         sim.client.publish(settings.telemetry_topic, wire.encode_telemetry(invalid), retain=False)
         wait_for(lambda: window.state.sequence == invalid["sequence"], reason="separate height-invalid fixture")
-        assert "height unavailable" in window.values["maximum_height_mm"].text()
+        assert window.values["maximum_height_mm"].text() == "—"
+        assert "No valid sample" in window.values["maximum_height_mm"].toolTip()
         assert "invalid" not in window.values["pitch_deg"].text()
-        passed("invalid/stale encoder, line, IMU and ultrasonic readings show unavailable")
+        passed("Invalid/stale sensors stay explicit; IMU numbers hold marked historical values without affecting validity, and invalid height clears")
         sim.telemetry_enabled = True
         wait_for(lambda: window.state.data.get("imu_flags") == 3
                  and window.state.data.get("valid") == 1, reason="sensor fixture recovery")
 
         # Capture the real native widgets, with explicit synthetic-data label.
+        window.main_tabs.setCurrentIndex(1)
         app.processEvents()
         preview = ROOT/"dashboard-integrated-preview.png"
         assert window.grab().save(str(preview), "PNG")
@@ -248,7 +265,8 @@ def main():
         broker_two.wait(timeout=5)
         wait_for(lambda: not window.state.connected, reason="broker loss")
         assert window.state.robot_status(time.monotonic()) == "UNKNOWN"
-        assert "unavailable" in window.values["left_speed"].text()
+        assert any(text in window.values["motion_readout_status"].text() for text in ("STALE LINK","NO VALID SAMPLE"))
+        assert not window.manual_start.isEnabled()
         broker(1)
         wait_for(lambda: window.state.connected and window.state.robot_status(time.monotonic()) == "ONLINE",
                  timeout=18, reason="authenticated broker restart recovery")

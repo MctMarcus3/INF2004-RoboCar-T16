@@ -12,12 +12,14 @@ void robot_diagnostics_set_session(uint32_t session)
 void robot_diagnostics_publish_failed(void)
 {
 }
+#ifndef NETWORK_DIAG_TEST
 size_t robot_diagnostics_take(uint8_t out[ROBOT_DIAGNOSTIC_BYTES], uint32_t now)
 {
     (void)out;
     (void)now;
     return 0;
 }
+#endif
 void robot_diagnostics_sonar_raw(uint32_t now, unsigned angle, unsigned phase, int cm,
                                  unsigned attempt)
 {

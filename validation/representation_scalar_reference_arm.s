@@ -16,9 +16,9 @@
 	.bss
 	.align	2
 	.type	audit_size_RobotState, %object
-	.size	audit_size_RobotState, 312
+	.size	audit_size_RobotState, 400
 audit_size_RobotState:
-	.space	312
+	.space	400
 	.global	audit_align_RobotState
 	.align	2
 	.type	audit_align_RobotState, %object
@@ -280,14 +280,26 @@ audit_align_Buddy1Link:
 	.global	audit_size_RobotCommand
 	.align	2
 	.type	audit_size_RobotCommand, %object
-	.size	audit_size_RobotCommand, 16
+	.size	audit_size_RobotCommand, 24
 audit_size_RobotCommand:
-	.space	16
+	.space	24
 	.global	audit_align_RobotCommand
 	.align	2
 	.type	audit_align_RobotCommand, %object
 	.size	audit_align_RobotCommand, 4
 audit_align_RobotCommand:
+	.space	4
+	.global	audit_size_Buddy4CalibrationStatus
+	.align	2
+	.type	audit_size_Buddy4CalibrationStatus, %object
+	.size	audit_size_Buddy4CalibrationStatus, 32
+audit_size_Buddy4CalibrationStatus:
+	.space	32
+	.global	audit_align_Buddy4CalibrationStatus
+	.align	2
+	.type	audit_align_Buddy4CalibrationStatus, %object
+	.size	audit_align_Buddy4CalibrationStatus, 4
+audit_align_Buddy4CalibrationStatus:
 	.space	4
 	.global	audit_size_OfflineTest
 	.align	2
@@ -388,9 +400,9 @@ audit_align_Buddy1ConsoleState:
 	.global	audit_size_Buddy1NetworkState
 	.align	2
 	.type	audit_size_Buddy1NetworkState, %object
-	.size	audit_size_Buddy1NetworkState, 28
+	.size	audit_size_Buddy1NetworkState, 36
 audit_size_Buddy1NetworkState:
-	.space	28
+	.space	36
 	.global	audit_align_Buddy1NetworkState
 	.align	2
 	.type	audit_align_Buddy1NetworkState, %object
@@ -412,9 +424,9 @@ audit_align_BarcodeHistory:
 	.global	audit_size_PerceptionScanState
 	.align	2
 	.type	audit_size_PerceptionScanState, %object
-	.size	audit_size_PerceptionScanState, 44
+	.size	audit_size_PerceptionScanState, 48
 audit_size_PerceptionScanState:
-	.space	44
+	.space	48
 	.global	audit_align_PerceptionScanState
 	.align	2
 	.type	audit_align_PerceptionScanState, %object

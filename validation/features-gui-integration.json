@@ -1,0 +1,43 @@
+{
+  "executed_utc": "2026-10-28T06:23:30.965925+00:00",
+  "all_passed": true,
+  "scope": "Synthetic PC fixture, actual C golden vector, isolated127.0.0.1 Mosquitto and offscreen Qt; no physical robot, LAN, USB or actuator",
+  "c_golden_sha256": "9060f95cc11fed826fc20c80e1d2eb4632d2cbf0c7e26c47efdd79023bb24e3f",
+  "telemetry_bytes": 128,
+  "meaningful_bits": 1022,
+  "synthetic_scan_duration_ms": 5200,
+  "commands": [
+    {
+      "command": "SET_AUTO_SCAN",
+      "enabled": true,
+      "period_ms": 2000
+    },
+    {
+      "command": "SET_AUTO_SCAN",
+      "enabled": false,
+      "period_ms": 2000
+    },
+    {
+      "command": "CALIBRATE_IMU"
+    },
+    {
+      "command": "CALIBRATE_IMU"
+    },
+    {
+      "command": "SET_AUTO_SCAN",
+      "enabled": true,
+      "period_ms": 2000
+    }
+  ],
+  "results": [
+    "Actual C 128-byte golden vector decodes with signed speeds and the feature revision",
+    "Connecting and receiving live features never executes a scan, calibration or motion command; all-sensor links decode",
+    "Explicit 2-second Auto scan configuration traverses binary MQTT and a new same-boot settings snapshot acknowledges it",
+    "Scan progress, synthetic measured duration longer than the interval, and manual/navigation/calibration pauses remain explicit without overlapping GUI requests",
+    "Explicit calibration command receives queued/acquiring/success states and signed bias values through real binary broker delivery",
+    "Failed calibration preserves prior bias, reports the specific cause and stays blocked during navigation/manual/scan ownership",
+    "Missing settings acknowledgement times out visibly without automatic retries or motion",
+    "Reported servo PWM/mux faults suppress projected object width; register status never claims physical motion",
+    "Archived105-byte frames remain viewable but cannot enable new feature commands; all emitted commands remain diagnostic/configuration only"
+  ]
+}

@@ -59,6 +59,12 @@ DocID018771 Rev 2, November 2013. The supplied workspace file is
 7. The geometric hump-height validity bit additionally requires IMU_VALID.
    A newly acquired sample during the three-success recovery window cannot
    advertise a valid height while orientation remains invalid.
+8. Configuration validation now rejects turn thresholds above 7200 tenths of
+   degree/s and impact/stationary thresholds above 14188 mg. Those values fit
+   the packed containers but exceed their documented semantic ranges. Rejection
+   leaves filter/history state unchanged; the normal default thresholds are
+   unchanged. A negative host regression failed before this guard and passes
+   after it, including acceptance of the documented upper bounds.
 
 After a failed read or a gap exceeding the freshness limit, existing runtime
 logic resets incomplete hump/velocity/filter state, invalidates the geometric

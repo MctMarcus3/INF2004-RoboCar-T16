@@ -5,6 +5,9 @@
 #include "robot_state.h"
 #include <stdbool.h>
 void robot_hardware_confirm(bool confirmed);
+/* Called once after shared-state initialization. The configured robot's sonar
+ * is enabled at boot; measurements and all movement remain unarmed/invalid. */
+void robot_ultrasonic_startup(void);
 bool robot_ultrasonic_begin(uint32_t now_us);
 void robot_local_mission_start(void);
 void robot_local_mission_stop(void);

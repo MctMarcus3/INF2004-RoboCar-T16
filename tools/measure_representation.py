@@ -43,6 +43,7 @@ RECORDS = {
     "RuntimeProfile": "runtime_profile.h",
     "Buddy1Link": "buddy1.h",
     "RobotCommand": "robot_protocol.h",
+    "Buddy4CalibrationStatus": "buddy4_runtime.h",
     "OfflineTest": "offline_test.h",
     "MqttReceiver": "mqtt_receive.h",
     "BarcodeMapping": "robot_actions.h",
@@ -124,7 +125,9 @@ def contract(record: str, name: str, ctype: str, bits: int | None,
         return {"kind": "three diagnostic/configuration operations; opcode 3 rejected",
                 "code": "39 Code39 symbols plus NONE, invalid codes rejected",
                 "action": "seven agreed actions, value 7 rejected",
-                "period_offset": "0..9900 ms; telemetry period = 100 + offset"}[name]
+                "period_offset": "0..9900 ms; telemetry period = 100 + offset",
+                "auto_scan_enabled": "explicit stopped-scan opt-in, 0 or 1",
+                "auto_scan_period_offset": "0..118; minimum interval = 1000 + 500*n ms"}[name]
     if name in ("wifi_phase",):
         return "seven connection phases, 0..6"
     if name == "wifi_elapsed_sec":
@@ -339,8 +342,8 @@ def wire_inventory(root: Path) -> list[dict]:
         bits = int(count)
         rows.append(dict(field=name, bit_offset=offset, bits=bits))
         offset += bits
-    if offset != 840:
-        raise ValueError(f"Full wire schema changed: expected 840 bits, got {offset}; update evidence")
+    if offset != 1022:
+        raise ValueError(f"Full wire schema changed: expected 1022 bits, got {offset}; update evidence")
     return rows
 
 
@@ -434,12 +437,14 @@ def main() -> None:
                  "atomic_container_bytes": {name: measurements["current"][("size", name)]
                                             for name in ("atomic_uchar", "atomic_ushort", "atomic_uint")},
                  "fields": fields, "full_wire_fields": wire,
-                 "full_wire_bits": 840, "full_wire_bytes": 105, "heartbeat_bits": 84,
+                 "full_wire_bits": 1022, "full_wire_bytes": 128, "full_wire_padding_bits": 2, "heartbeat_bits": 84,
                  "heartbeat_bytes": 11, "heartbeat_padding_bits": 4,
                  "commands": {"status_bits": 3, "status_bytes": 1, "status_padding_bits": 5,
                               "scan_bits": 3, "scan_bytes": 1, "scan_padding_bits": 5,
                               "rate_bits": 16, "rate_bytes": 2,
-                              "map_bits": 11, "map_bytes": 2, "map_padding_bits": 5}}
+                              "map_bits": 11, "map_bytes": 2, "map_padding_bits": 5,
+                              "imu_calibration_bits":4,"imu_calibration_bytes":1,"imu_calibration_padding_bits":4,
+                              "auto_scan_bits":12,"auto_scan_bytes":2,"auto_scan_padding_bits":4}}
     artifacts["same_field_message_comparison"] = {
         "fixture": "tests/full_protocol_golden.hex", "binary_bytes": len(golden),
         "compact_json_bytes": len(json_reference),

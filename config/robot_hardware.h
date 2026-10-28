@@ -52,8 +52,9 @@
 #ifndef ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE
 #define ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE 9397U
 #endif
-/* Full-system wiring follows the final Tribunal table. Physical pin tracing
- * and ECHO voltage protection must be confirmed before ROBOSONAR 1. */
+/* Full-system wiring follows the final Tribunal table. The operator has
+ * confirmed the assembled robot's wiring. Software does not measure ECHO
+ * voltage or verify that the physical connector matches these assignments. */
 #define ROBOT_LINE_LEFT_PIN 2
 #define ROBOT_LINE_RIGHT_PIN 6
 #define ROBOT_BARCODE_PIN 7
@@ -68,7 +69,7 @@
 #define ROBOT_LINE_BLACK_HIGH 1
 #define ROBOT_BUDDY5_ULTRASONIC_TEST 0
 #ifndef ROBOT_ULTRASONIC_ENABLED
-#define ROBOT_ULTRASONIC_ENABLED 1 /* compiled; runtime hardware gate defaults OFF */
+#define ROBOT_ULTRASONIC_ENABLED 1 /* acquisition enabled at boot; motion remains disarmed */
 #endif
 #define ROBOT_ULTRASONIC_TRIG_PIN 16
 #define ROBOT_ULTRASONIC_ECHO_PIN 17

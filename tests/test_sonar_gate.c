@@ -178,9 +178,15 @@ int main(void)
 {
     assert(robot_state_init());
     ultrasonic_init();
+    /* Startup before acquisition has no admission. The real boot helper then
+     * enables this configured robot, without fabricating valid data or arming. */
     assert(!robot_ultrasonic_begin(100000U));
     assert(atomic_load(&trigger_count) == 0U);
-    robot_hardware_confirm(true);
+    robot_ultrasonic_startup();
+    RobotState *boot = robot_state_get();
+    assert(boot->ultrasonic_enabled && !boot->is_running && !boot->manual_override);
+    assert(boot->safety_stop && boot->motor_stopped && !boot->range_valid);
+    assert(!boot->profile_valid && !boot->profile_ready && !boot->application_ready);
     assert(robot_ultrasonic_begin(100000U));
     ultrasonic_echo_edge(100100U, true);
     ultrasonic_echo_edge(101260U, false);
@@ -246,7 +252,20 @@ int main(void)
     robot_hardware_confirm(false);
     test_stale_isr(true, 1000000U);
     test_stale_isr(false, 2000000U);
-    puts("Sonar gate: disabled boot, real echo, serialized concurrent revoke, canceled echo, "
+    /* Simulate a restart after an explicit session disable. Shared state and
+     * driver are reinitialized; no USB command is needed to resume acquisition. */
+    assert(robot_state_init());
+    ultrasonic_init();
+    robot_ultrasonic_startup();
+    boot = robot_state_get();
+    assert(boot->ultrasonic_enabled && boot->safety_stop && boot->motor_stopped);
+    assert(!boot->is_running && !boot->manual_override && !boot->range_valid);
+    assert(robot_ultrasonic_begin(3000000U));
+    ultrasonic_echo_edge(3000100U, true);
+    ultrasonic_echo_edge(3001260U, false);
+    assert(ultrasonic_poll(3001300U, &distance) && distance == 20);
+    robot_hardware_confirm(false);
+    puts("Sonar gate: enabled disarmed boot/restart without USB, real echo, serialized concurrent revoke, canceled echo, "
          "1000 denied admissions, stale rising/falling ISR rejection across revoke/re-enable "
          "and clean acquisition recovery passed (MMIO simulated).");
 }

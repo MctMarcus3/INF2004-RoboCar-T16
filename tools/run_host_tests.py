@@ -12,12 +12,13 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
-NATIVE = """test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_mqtt_manual test_manual_assessment test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height
+NATIVE = """test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_mqtt_manual test_manual_assessment test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height
 test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge
 test_buddy1_network test_buddy1_network_manual test_offline_test test_wifi_retry test_encoder test_fixed_math
 test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop
 test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec
 test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report""".split()
+NATIVE += ["test_imu_recalibration", "test_manual_actuation", "test_servo_output", "test_scan_scheduler"]
 PYTHON = ["test_debug_protocol.py", "test_full_protocol.py", "test_robot_protocol.py", "test_dashboard.py",
           "test_decode_imu.py", "../tools/check_minimum_bits.py"]
 

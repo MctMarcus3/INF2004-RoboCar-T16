@@ -1,5 +1,5 @@
 record,header,scalar_reference_bytes,current_bytes,saved_bytes,saving_percent,current_alignment
-RobotState,robot_state.h,312,152,160,51.28,8
+RobotState,robot_state.h,400,184,216,54.0,8
 MotionRequest,motion_plan.h,28,12,16,57.14,4
 MotionPlan,motion_plan.h,32,20,12,37.5,4
 NavigationCore,navigation_logic.h,60,24,36,60.0,4
@@ -21,7 +21,8 @@ lsm303dlhc_t,lsm303dlhc_utk.h,8,8,0,0.0,4
 buddy4_t,buddy4_utk.h,264,168,96,36.36,8
 RuntimeProfile,runtime_profile.h,504,504,0,0.0,4
 Buddy1Link,buddy1.h,20,8,12,60.0,4
-RobotCommand,robot_protocol.h,16,4,12,75.0,4
+RobotCommand,robot_protocol.h,24,8,16,66.67,4
+Buddy4CalibrationStatus,buddy4_runtime.h,32,8,24,75.0,4
 OfflineTest,offline_test.h,8,8,0,0.0,4
 MqttReceiver,mqtt_receive.h,68,68,0,0.0,4
 BarcodeMapping,robot_actions.h,4,2,2,50.0,2
@@ -30,9 +31,9 @@ BarcodeEdge,barcode.c,16,16,0,0.0,4
 AuditFaultState,robot_shared.c,4,4,0,0.0,4
 Buddy1BridgeFlags,buddy1_kernel.c,8,4,4,50.0,4
 Buddy1ConsoleState,buddy1_kernel.c,8,4,4,50.0,4
-Buddy1NetworkState,buddy1_network.c,28,4,24,85.71,4
+Buddy1NetworkState,buddy1_network.c,36,4,32,88.89,4
 BarcodeHistory,barcode.c,4,4,0,0.0,4
-PerceptionScanState,task_perception.c,44,8,36,81.82,4
+PerceptionScanState,task_perception.c,48,8,40,83.33,4
 LineHistory,robot_navigation.c,20,4,16,80.0,4
 LocalButtonState,robot_navigation.c,16,4,12,75.0,4
 DiagnosticField,robot_diagnostics.c,12,8,4,33.33,4

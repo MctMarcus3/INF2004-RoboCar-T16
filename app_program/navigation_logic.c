@@ -1,4 +1,5 @@
 #include "navigation_logic.h"
+#include "robot_time.h"
 #include "robot_hardware.h"
 #include <string.h>
 static void emit(NavigationCore *n, unsigned mode, int value, int left, int right)
@@ -124,7 +125,7 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             break;
         case NAV_FOLLOW:
         {
-            if (!s->range_valid || (uint32_t)(now - s->range_timestamp_ms) > 300U)
+            if (!s->range_valid || robot_sample_age_ms(now, s->range_timestamp_ms) > 300U)
             {
                 enter(n, NAV_FAULT, now);
                 emit(n, MOTION_STOP, 0, 0, 0);

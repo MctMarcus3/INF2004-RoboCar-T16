@@ -21,6 +21,23 @@ enum
     MANUAL_LEFT,
     MANUAL_RIGHT
 };
+/* Stable, bounded command outcomes for diagnostic acknowledgements. Four bits
+ * represent 0..11; a rejection does not update sequence history or renew lease. */
+typedef enum
+{
+    MANUAL_RESULT_ACCEPTED,
+    MANUAL_RESULT_MALFORMED,
+    MANUAL_RESULT_WRONG_SESSION,
+    MANUAL_RESULT_STALE_COMMAND,
+    MANUAL_RESULT_NO_PERMISSION,
+    MANUAL_RESULT_REPLAY,
+    MANUAL_RESULT_SAFETY_HOLD,
+    MANUAL_RESULT_SENSOR_UNHEALTHY,
+    MANUAL_RESULT_PERMISSION_EXPIRED,
+    MANUAL_RESULT_ARM_REQUIRED,
+    MANUAL_RESULT_ROBOT_MOVING,
+    MANUAL_RESULT_ASSESSMENT
+} RobotManualResult;
 /* Every _locked function requires the RobotState mutex. No motor/SDK I/O here. */
 #if ROBOT_MQTT_MANUAL_TEST
 void robot_manual_enable_locked(RobotState *s, uint32_t now_ms);
@@ -28,6 +45,8 @@ void robot_manual_stop_locked(RobotState *s);
 bool robot_manual_permitted_locked(const RobotState *s, uint32_t now_ms);
 void robot_manual_request_locked(RobotState *s, uint32_t now_ms, MotionRequest *out);
 bool robot_manual_receive(const uint8_t *payload, size_t size, uint32_t session, uint32_t now_ms);
+RobotManualResult robot_manual_receive_result(const uint8_t *payload, size_t size, uint32_t session,
+                                              uint32_t now_ms);
 #else
 static inline void robot_manual_enable_locked(RobotState *s, uint32_t now)
 {
@@ -58,6 +77,15 @@ static inline bool robot_manual_receive(const uint8_t *p, size_t size, uint32_t 
     (void)session;
     (void)now;
     return false;
+}
+static inline RobotManualResult robot_manual_receive_result(const uint8_t *p, size_t size,
+                                                            uint32_t session, uint32_t now)
+{
+    (void)p;
+    (void)size;
+    (void)session;
+    (void)now;
+    return MANUAL_RESULT_ASSESSMENT;
 }
 #endif
 #endif

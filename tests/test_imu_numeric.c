@@ -3,13 +3,43 @@
 #include <stdlib.h>
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 static int angle_error(int a, int b)
 {
     int e = abs(a - b);
     return e > 18000 ? 36000 - e : e;
 }
+static void test_semantic_config_bounds(void)
+{
+    imu_sample_t sample = {0};
+    sample.valid = 1;
+    sample.az_mg = 1000;
+    sample.mx_mgauss = 400;
+    sample.timestamp_us = 10000;
+    for (unsigned field = 0; field < 3U; ++field)
+    {
+        imu_monitor_t monitor;
+        imu_monitor_init(&monitor);
+        imu_monitor_config_t config = imu_monitor_default_config();
+        assert(imu_monitor_update(&monitor, &config, &sample));
+        imu_monitor_t saved = monitor;
+        sample.timestamp_us += 10000;
+        /* These values fit their packed storage but exceed the documented
+         * physical-domain bounds. Reject before changing any filter/history. */
+        if (field == 0U) config.turn_threshold_ddps = 7201;
+        if (field == 1U) config.impact_threshold_mg = 14189;
+        if (field == 2U) config.stationary_threshold_mg = 14189;
+        assert(!imu_monitor_update(&monitor, &config, &sample));
+        assert(memcmp(&monitor, &saved, sizeof(monitor)) == 0);
+        if (field == 0U) config.turn_threshold_ddps = 7200;
+        if (field == 1U) config.impact_threshold_mg = 14188;
+        if (field == 2U) config.stationary_threshold_mg = 14188;
+        assert(imu_monitor_update(&monitor, &config, &sample));
+    }
+}
 int main(void)
 {
+    test_semantic_config_bounds();
     const double radians = 3.14159265358979323846 / 180.0;
     int max_pitch = 0, max_roll = 0, max_heading = 0;
     unsigned cases = 0;
