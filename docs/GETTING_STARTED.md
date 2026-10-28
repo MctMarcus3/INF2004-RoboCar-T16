@@ -1,3 +1,5 @@
+> This is the underlying kernel bring-up guide. For the current CSC16 robot, use [INTEGRATED_SYSTEM.md](INTEGRATED_SYSTEM.md). Its encoder/sonar pin assignments override the UART/GP16 LED examples here.
+
 # Getting Started - µT-Kernel 3.0 dual-core SMP on RP2040
 
 From a clean machine to a Pico W running both cores. Roughly 15 minutes.

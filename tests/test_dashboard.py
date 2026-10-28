@@ -1,45 +1,16 @@
-"""Callback tests with fake optional libraries; no broker/network activity."""
-import importlib.util
-import sys
-import types
+"""Run the desktop binary/profile/liveness suite using its own environment.
+
+The old callback test targeted the retired remote-driving curses dashboard.
+The native GUI tests use its Paho/PySide6/pyserial environment and offscreen Qt;
+no real display, network or robot is required. Real-broker integration is tested
+separately by telemetry_gui/integration_test.py.
+"""
 from pathlib import Path
+import subprocess
+import sys
 
-root = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(root))
-for name in ("curses", "paho", "paho.mqtt", "paho.mqtt.client"):
-    sys.modules[name] = types.ModuleType(name)
-sys.modules["paho"].mqtt = sys.modules["paho.mqtt"]
-sys.modules["paho.mqtt"].client = sys.modules["paho.mqtt.client"]
-spec = importlib.util.spec_from_file_location("dashboard", root / "dashboard.py")
-dashboard = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(dashboard)
-frame = bytes.fromhex("aa556edc00803efae803b509f9e359d14860ea72fb870c951d02")
-message = types.SimpleNamespace(payload=frame, retain=False)
-dashboard.on_message(None, None, message)
-assert dashboard.telemetry_data["left_speed"] == -100
-stamp = dashboard.telemetry_data["last_seen"]
-assert stamp is not None
-dashboard.on_message(None, None, message)
-assert dashboard.telemetry_data["last_seen"] == stamp  # duplicate is not fresh
-message.retain = True
-dashboard.on_message(None, None, message)
-assert not dashboard.telemetry_data["valid"]
-assert dashboard.telemetry_data["last_seen"] == stamp
-dashboard.on_disconnect(None, None, 0)  # Paho v1 callback signature
-dashboard.on_disconnect(None, None, None, 0, None)  # Paho v2
-assert not dashboard.mqtt_connected
-
-spec = importlib.util.spec_from_file_location("calibration", root / "tools/calibrate_encoders.py")
-calibration = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(calibration)
-assert calibration.calibration(0, 1234, 100) == (1234, 1)
-assert calibration.calibration(0, 0xffffffff - 9, 100) == (10, -1)
-assert calibration.calibration(0xfffffffe, 2, 100) == (4, 1)
-for start, end, distance in ((0, 0, 100), (0, 1, 0)):
-    try:
-        calibration.calibration(start, end, distance)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("Invalid calibration accepted")
-print("Dashboard/calibration: binary values, retained/duplicate freshness, callback versions and counter wrap passed.")
+gui = Path(__file__).resolve().parents[1] / "telemetry_gui"
+candidates = (gui / ".venv" / "Scripts" / "python.exe", gui / ".venv" / "bin" / "python")
+python = next((path for path in candidates if path.is_file()), Path(sys.executable))
+result = subprocess.run([str(python), "-m", "unittest", "-v", "test_telemetry", "test_manual_controls", "test_obstacle_view", "test_sensor_logging", "test_sonar_estimate", "test_dashboard_layout", "test_sensor_workflows", "test_manual_outcomes", "test_drive_pad", "test_sensor_readouts", "test_dashboard_network", "test_operator_feedback"], cwd=gui)
+raise SystemExit(result.returncode)

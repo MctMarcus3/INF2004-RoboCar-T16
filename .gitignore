@@ -8,7 +8,9 @@ Release
 *.o
 *.d
 build_make/tools/elf2uf2
+build_make/tools/elf2uf2.exe
 tools/elf2uf2/elf2uf2
+tools/elf2uf2/elf2uf2.exe
 build_make/.build_profile
 
 # Local Wi-Fi credentials. Copy config/wifi_credentials.example.h to this
@@ -48,3 +50,46 @@ tests/test_speed_loop
 tests/test_mqtt_receive
 tests/test_wifi_retry
 tests/test_offline_test
+
+# Native Windows host-test products (keep test sources and golden vectors).
+tests/*.exe
+tests/test_navigation_integration
+tests/test_barcode_capture
+tests/test_terrain_height
+tests/test_config_record
+tests/test_runtime_profile
+tests/test_full_protocol
+tests/test_buddy1_bridge
+tests/test_buddy1_network
+tests/test_sonar_gate
+tests/test_mqtt_manual
+tests/test_manual_assessment
+tests/test_buddy1_network_manual
+
+# Only the two inspected flash images are versioned for manual installation.
+!firmware/robocar_full_system.uf2
+!firmware/robocar_mqtt_bench.uf2
+deliverables/
+validation/representation_*/
+.env
+.env.*
+!.env.example
+*.secrets
+
+tests/test_diagnostic_scan
+
+tests/test_lsm303_driver
+tests/test_robot_diagnostics
+telemetry_gui/logs/
+
+tests/test_oled_preemption
+
+tests/test_control_cadence
+
+tests/test_imu_recalibration
+
+tests/test_manual_actuation
+
+tests/test_servo_output
+
+tests/test_scan_scheduler

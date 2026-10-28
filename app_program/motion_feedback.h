@@ -1,7 +1,8 @@
 #ifndef MOTION_FEEDBACK_H
 #define MOTION_FEEDBACK_H
 #include "encoder.h"
-typedef struct {
+typedef struct
+{
     EncoderReading previous;
     uint64_t sample_us;
     uint64_t diagnostic_us;
@@ -12,6 +13,9 @@ typedef struct {
     unsigned int right_bad_samples : 2;
     signed int left_dcms : 11;
     signed int right_dcms : 11;
+    int32_t left_mm, right_mm;
+    signed long long left_fraction : 33; /* remainder +/- (uint32 calibration-1) */
+    signed long long right_fraction : 33;
 } MotionFeedback;
 void motion_feedback_init(MotionFeedback *feedback, uint64_t now);
 void motion_feedback_update(MotionFeedback *feedback, uint64_t now);

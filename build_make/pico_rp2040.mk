@@ -17,6 +17,19 @@
 ################################################################################
 
 SMP ?= 0
+BUDDY1 ?= 0
+MQTT_MANUAL_TEST ?= 0
+ifneq ($(filter $(MQTT_MANUAL_TEST),0 1),$(MQTT_MANUAL_TEST))
+$(error MQTT_MANUAL_TEST must be 0 or 1)
+endif
+ifeq ($(MQTT_MANUAL_TEST),1)
+ifneq ($(BUDDY1),1)
+$(error MQTT_MANUAL_TEST=1 requires BUDDY1=1)
+endif
+endif
+ifneq ($(filter $(BUDDY1),0 1),$(BUDDY1))
+$(error Unknown BUDDY1 '$(BUDDY1)'; use 0 or 1)
+endif
 
 ifneq ($(SMP),0)
 ifneq ($(SMP),1)
@@ -152,8 +165,10 @@ ifeq ($(WIFI_JOIN),1)
 ifneq ($(WIFI),cyw43)
 $(error WIFI_JOIN=1 requires WIFI=cyw43)
 endif
+ifneq ($(BUDDY1),1)
 ifeq ($(wildcard ../config/wifi_credentials.h),)
 $(error WIFI_JOIN=1 needs config/wifi_credentials.h; copy it from config/wifi_credentials.example.h and add local credentials)
+endif
 endif
 endif
 
@@ -229,6 +244,8 @@ CFLAGS := -mcpu=cortex-m0plus -mthumb -ffreestanding\
     -MMD -MP \
     -mfloat-abi=soft \
 
+CFLAGS += -DBUDDY1=$(BUDDY1) -DROBOT_MQTT_MANUAL_TEST=$(MQTT_MANUAL_TEST) -I"../app_program"
+
 ASFLAGS := -mcpu=cortex-m0plus -mthumb -ffreestanding\
     -x assembler-with-cpp \
     -O2 -g3 \
@@ -275,7 +292,7 @@ endif
 # before any recipe executes.
 ################################################################################
 
-PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)
+PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)-buddy1$(BUDDY1)-manual$(MQTT_MANUAL_TEST)
 PROFILE_FILE := .build_profile
 
 ifneq ($(strip $(shell cat $(PROFILE_FILE) 2>/dev/null)),$(PROFILE_ID))
@@ -402,6 +419,9 @@ LWIP_SRCS := core/init.c core/def.c core/dns.c core/inet_chksum.c \
              core/ipv4/icmp.c core/ipv4/igmp.c core/ipv4/ip4_frag.c \
              core/ipv4/ip4.c core/ipv4/ip4_addr.c core/ipv4/acd.c \
              netif/ethernet.c
+ifeq ($(BUDDY1),1)
+LWIP_SRCS += apps/mqtt/mqtt.c
+endif
 LWIP_OBJS := $(addprefix ./mtkernel_3/lwip/,$(LWIP_SRCS:.c=.o))
 LWIP_PORT_OBJS := ./mtkernel_3/lib/libnet/lwip/lwip_utk.o
 ifneq ($(filter 1,$(WIFI_STATIC) $(WIFI_DHCP)),)

@@ -1,0 +1,193 @@
+# Software verification evidence, 27 October 2026
+
+The integrated firmware was built and inspected, **not flashed**. No integrated
+hardware result is claimed. Start with [the setup guide](../docs/INTEGRATED_SYSTEM.md)
+and [requirement status](../docs/REQUIREMENT_TRACEABILITY.md).
+
+`repository-layout.json` records a clean staged-tree export check: source/image
+checks and the host suite pass without an external sibling GUI folder. See
+[SETUP.md](../SETUP.md) for installing dependencies on a fresh clone.
+
+- `firmware_manifest.json`: exact UF2/ELF SHA256, matching flash bytes, RP2040
+  family/blocks, all-subsystem linked symbols, SRAM flash-save routines, reserved
+  settings sectors, source hashes and actual ELF static RAM/flash size.
+- `host-tests.json`: 34 passing native programs (33 tests plus a layout reporter)
+  and six passing Python programs, including the 51-test desktop unit suite.
+  Strict native compile/syntax checks used C11, `-Wall -Wextra -Wpedantic -Werror`.
+  GPIO/kernel/network models are explicitly identified in test output.
+- `representation.json`, `.csv`, `_fields.csv`, `_wire_fields.csv`, and the two
+  ARM `.s` probes: measured Cortex-M0+ layout for 40 records / 385 members,
+  controlled scalar reference comparisons and complete full-wire bit offsets.
+  These are per-record comparisons, not historical whole-firmware RAM savings.
+- [Desktop integration record](../telemetry_gui/integration-results.json):
+  13 passed PC-only checks with real anonymous/authenticated Mosquitto brokers,
+  binary simulator and native Qt GUI. This does not exercise Pico radio or USB.
+- `manual-firmware-manifest.json`: separate opt-in bench image, with a linked
+  manual command handler; the assessment manifest proves that handler absent.
+- [Manual GUI/broker checks](../telemetry_gui/manual-integration-results.json):
+  six additional checks with an isolated loopback broker and PC fixture.
+  No commands were sent to the real robot.
+
+Host tests include encoder wrap/remainders, PID, framed barcode capture/overflow,
+known synthetic hump geometry and freshness, scan geometry/unsafe-gap rejection,
+navigation stop/bypass/reacquisition, coherent concurrent state/IRQ rings,
+USB/profile bounds, mocked actual lwIP adapter recovery, torn configuration
+records and C/Python protocol interoperability. The sonar test simulates MMIO and
+pauses the real ISR before committing an echo across revoke/re-enable; obsolete
+results cannot refresh measurements. These models do not reproduce all physical
+interrupt ordering or scheduler timing.
+
+The current full telemetry has1022 meaningful bits /128 bytes; heartbeat has
+84 bits / 11 bytes. Diagnostic command lengths are one or two bytes. All
+65,536 two-byte command words, all allowed telemetry periods and 1,000 randomized
+full-frame round trips were checked. A same-field compact JSON reference is
+2,048 bytes. Transport/topic overhead is excluded from this comparison.
+
+Current static main RAM is67,060 bytes for assessment and67,076 for the bench
+image. The manifests record exact flash sizes and hashes. Remaining main RAM is
+not measured free heap: dynamic kernel allocations,
+task stacks and runtime peaks must still be measured. Physical ECHO voltage,
+USB save/reboot, Wi-Fi recovery time, control/scan deadlines, calibration,
+accuracy and complete autonomous operation remain unverified. Apparent acoustic
+width is explicitly uncalibrated and physical width validity remains false.
+
+Reproduce using `tools/test_full_system.ps1`, `tools/build_full_system.ps1`,
+`tools/verify_firmware.py`, `tools/measure_representation.py` and the desktop
+folder's `integration_test.py`. `tools/package_release.py` creates a public
+source/GUI/UF2 bundle without local credentials or virtual environments.
+
+
+28 October sensor/debug update:
+
+- `diagnostics-gui-integration.json`:10 additional isolated Mosquitto/Qt checks,
+  including actual C encoder output, every subsystem, filter/pause/export and
+  proof that diagnostic-only traffic cannot refresh robot liveness.
+- `diagnostic-overhead.json`: measured static RAM change from commit3540055
+  (1592 bytes), with its scope/limits;32x48-byte packet storage separately.
+- `diagnostic_wire_fields.csv`: all twelve minimum-bit record schemas and
+  header/payload offsets. Native tests exercise90000 concurrent producer attempts;
+  Python tests cover1800 diagnostic round trips plus actual C vectors and complete
+  descriptor agreement. The39-record/351-member ABI inventory includes logger
+  state. The51 GUI units include top-down geometry, log bounds, source IMU age
+  handling and fresh same-boot STOP acknowledgements.
+- GUI previews are explicitly SYNTHETIC. The new debug dashboard preview is in
+  telemetry_gui/debug-dashboard-preview.png. Physical width/IMU/motor accuracy
+  is not inferred from screenshots or passing software tests.
+
+28 October dashboard refresh and confirmed-sonar update (previous batch):
+
+- `host-tests.json`: all 34 native programs and 6 Python programs pass, including
+  **64 GUI unit cases**, 2,000 randomized edge-estimation fixtures, packed-range
+  rejection, IMU semantic configuration bounds and disarmed sonar boot/restart.
+- `gui-layout-tests.json`: all five pages checked at 800×600, 1024×768,
+  1366×768 and 1920×1080, in independent Qt processes at 100%, 125% and 150%
+  scale. Widget rectangles, label/control overlap, horizontal scrolling and
+  long readiness messages are checked. This is offscreen evidence, not a test
+  of every Windows monitor/font configuration.
+- Broker/GUI suites pass **13 general + 7 manual + 10 diagnostic checks**.
+  They use temporary loopback brokers with synthetic measurements and never
+  contact the real robot. The general integration test runs its UI timer at
+  20 ms to inspect one-shot IMU data before the 100 ms sample-age limit;
+  production uses 100 ms refresh, covered by separate age-expiry tests.
+- Both newly linked UF2 images are byte-verified against their ELF files and
+  source hashes. Assessment static main RAM is **66,956 bytes**; manual bench
+  is **66,972 bytes**. The 39-record/351-member ABI inventory and 105-byte full
+  telemetry payload are unchanged. Exact flash sizes/hashes are in manifests.
+- Sonar acquisition starts enabled after restart for operator-confirmed wiring;
+  no repeated USB confirmation is required, and motion still starts disarmed.
+- The new width value is an explicitly assumed edge-midpoint acoustic estimate,
+  separate from sampled span and unverified physical width. A stationary servo
+  still invalidates the assumed angle geometry; no software result here proves
+  that this user's servo has begun rotating.
+
+See `docs/GUI_REFRESH_20261028.md` and the labelled synthetic
+`telemetry_gui/dashboard-ultrasonic-1366-preview.png` for the current workflow.
+
+28 October auto-scan, calibration and manual feedback update (previous batch):
+
+- **38 native programs / 6 Python programs pass**, including **82 GUI cases**.
+  New real-driver/model tests cover PWM register diagnosis, scheduling, IMU
+  candidate calibration and the actual motion/PID path through mocked motors.
+- **39 isolated broker checks pass**: 13 general, 7 manual, 10 diagnostics and
+  9 new feature checks. `features-gui-integration.json` records binary automatic
+  scan settings, fresh acknowledgements, calibration results/retained failures,
+  no automatic commands on reconnect, missing-ACK handling and archived frames.
+- `gui-layout-tests.json`: 100%, 125% and 150% Qt scale, with all five pages at
+  800×600 through 1920×1080, sensor workflows and long rejection explanations.
+- `scan-timing-model.json`: successful synthetic immediate-echo model **4308 ms**,
+  partial **4432 ms**, no-echo **6540 ms**. Physical durations are unmeasured;
+  current firmware reports its actual acquisition elapsed/duration values.
+- Current protocol: **1022 meaningful bits / 128 bytes / 2 zero padding bits**;
+  old 105-byte v3 and 102-byte v2 frames remain readable. Heartbeat stays11 bytes.
+  The same-field compact JSON fixture is **2067 bytes**, a93.81% binary payload
+  reduction, excluding transport/topic overhead.
+- Cortex-M0+ ABI: **40 records / 385 members**. RobotState400→184 bytes;
+  RobotCommand24→8; calibration status32→8. These are same-source scalar record
+  comparisons, not summed whole-program RAM savings.
+- Static main RAM: **67,060 bytes assessment / 67,076 bytes bench**. The whole
+  feature update adds104 bytes versus the previous verified local images;
+  `feature-overhead.json` states that comparison's scope. Heap/stack runtime
+  high-water and physical deadlines remain unmeasured.
+- Both UF2 images match their ELF bytes and final application source hashes.
+  No physical board was programmed, powered, scanned, calibrated or driven by
+  these tools. A correct PWM register image does not establish a working servo.
+
+Start with `docs/AUTO_SCAN_AND_CALIBRATION.md`. Full field/range/ABI evidence
+remains in the representation CSV/JSON files and both firmware manifests.
+
+28 October directional controls, heartbeat reliability and stable IMU readouts
+(previous batch):
+
+- **112 GUI unit cases pass**, including real-widget hold cancellation, bounded
+  last-valid IMU display, invalid-height clearing, SUBACK failure reasons,
+  reconnect needing new full telemetry, and observed sonar boundary annotations.
+- **38 native programs / 6 Python programs pass.** The actual network-owner
+  module is tested for full-buffer heartbeat failures/retries, unchanged sequence
+  on failure, bulk-traffic priority, cross-core skew at 1/20/21 ms and stale data.
+- **39 broker/GUI checks pass** (13 general, 7 manual, 10 diagnostic, 9 features).
+  The manual test now sends actual Qt D-pad mouse press/release events through
+  isolated Mosquitto and checks each returned signed motor target. Its robot is
+  a PC fixture; actual firmware actuation remains covered by host models only.
+- Layout checks pass at 100/125/150% Qt scaling; synthetic 1024/1366 previews
+  show the persistent directional pad and separate IMU validity/age fields.
+- Both newly built UF2s match ARM ELF/source hashes. Assessment SHA256 starts
+  `45391c8b`; bench starts `53821cca`. Static RAM remains 67,060 / 67,076 bytes;
+  telemetry remains 1022 bits / 128 bytes. No protocol expansion was needed.
+- The user's screenshot reports a 4.84 s firmware scan duration, an expired
+  25.7 s profile and Auto scan OFF. This is user-provided UI evidence, not a
+  measured physical sweep or verified shaft rotation. Equal-range arcs and
+  missing background edges still cannot establish a calibrated object width.
+
+No tool flashed, drove, calibrated or actuated the real robot. The matching
+manual image and restart steps are in `docs/GUI_REFRESH_20261028.md`.
+
+28 October stable sensor cells, telemetry priority and calibration checks
+(current batch; supersedes earlier GUI/broker counts):
+
+- **127 GUI cases, 38 native programs and 6 Python programs pass.** The native
+  network regression first failed with smaller diagnostics consuming room after
+  a full-frame publish failure. It now passes in assessment and bench builds:
+  full-frame retry is bounded at 50 ms and debug drain pauses until it queues.
+  A second regression simulates 250 ms preemption while copying the bridge;
+  freshness uses a post-copy clock and accepts the genuinely new snapshot.
+- **40 isolated broker checks pass:** 13 general, 8 manual, 10 diagnostics and
+  9 feature checks. The manual suite adds a 23 cm blocker/no-ARM assertion and
+  checks completed-profile feedback after a real GUI scan request.
+- Held-value regressions reproduce a 1.3 s gap and invalid range/encoder/IR data.
+  Cells retain values, separate statuses expose the problem, raw snapshots remain
+  unchanged, and stale data cannot enable manual control or a scan request.
+- Passive calibration tests cover repeated UI/status packets, distinct forward
+  acquisitions, ten-reading statistics, rejected spread, timeouts, boot changes,
+  fresh deferred captures, IR contrast per sensor and retained previous results.
+- Layout validation passes at 100/125/150% Qt scaling. Current synthetic previews
+  include the per-sensor menu/dialog and range/telemetry information on the D-pad.
+- Rebuilt assessment UF2: **866,304 bytes**, SHA256
+  `8500c80ed4f1f6396e78dce4356b3243b36b8f652304d7dfbda3a5dfe6106240`.
+  Bench UF2: **869,376 bytes**, SHA256
+  `37009ac895d33e60275e324488a9f5afa10df36cdc92e76031355dfe5868c6ec`.
+  Static main RAM remains **67,060 / 67,076 bytes**; full telemetry remains
+  **1022 bits / 128 bytes**. The new network retry flag fits its existing bitfield.
+
+The screenshot's 23 cm and 1.3 s values are user-provided observations. The
+backpressure reproducer uses mocked lwIP transport. No RF improvement, servo
+movement, calibration accuracy or wheel response is claimed as physically tested.

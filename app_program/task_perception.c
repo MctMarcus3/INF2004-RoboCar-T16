@@ -1,40 +1,501 @@
 #include "task_perception.h"
 #include "robot_state.h"
+#include "robot_shared.h"
+#include "robot_hardware.h"
+#include "navigation_logic.h"
+#include "robot_navigation.h"
+#include "robot_scan.h"
+#include "robot_diagnostics.h"
+#include "obstacle_profile.h"
+#include "buddy4_runtime.h"
 #include "servo.h"
 #include "ultrasonic.h"
-#include "buddy4_kernel.h"
-#include "robot_shared.h"
-
-#define OBSTACLE_DISTANCE_THRESHOLD_CM 15
-
-void perception_task(INT stacd, void *exinf) {
-  (void)stacd;
-  (void)exinf;
-
-#if ROBOT_ULTRASONIC_ENABLED
-  ultrasonic_init();
-#endif
-  servo_init();
-
-  while (1) {
-    INT dist = -1;
-#if ROBOT_ULTRASONIC_ENABLED
-    dist = ultrasonic_read_cm();
-#endif
-
-    (void)robot_shared_update_fault(FAULT_NO_ECHO, ROBOT_ULTRASONIC_ENABLED && dist <= 0);
-    robot_state_lock();
-    RobotState *st = robot_state_get();
-    if (dist > 0) {
-      st->front_distance_cm = dist;
-      st->obstacle_detected = (dist < OBSTACLE_DISTANCE_THRESHOLD_CM);
-    } else {
-      st->front_distance_cm = 0;
-      st->obstacle_detected = FALSE;
+#include <stdlib.h>
+#include <string.h>
+static unsigned median3(unsigned a, unsigned b, unsigned c)
+{
+    unsigned t;
+    if (a > b)
+    {
+        t = a;
+        a = b;
+        b = t;
     }
-
+    if (b > c)
+    {
+        t = b;
+        b = c;
+        c = t;
+    }
+    return a > b ? a : b;
+}
+static void fine_set(uint8_t *p, unsigned index, unsigned cm)
+{
+    for (unsigned bit = 0; bit < 9U; ++bit)
+    {
+        unsigned at = index * 9U + bit;
+        uint8_t mask = (uint8_t)(1U << (at % 8U));
+        p[at / 8U] = (uint8_t)((p[at / 8U] & ~mask) | ((cm & (1U << bit)) ? mask : 0));
+    }
+}
+static unsigned fine_get(const uint8_t *p, unsigned index)
+{
+    unsigned value = 0;
+    for (unsigned bit = 0; bit < 9U; ++bit)
+    {
+        unsigned at = index * 9U + bit;
+        if (p[at / 8U] & (1U << (at % 8U)))
+        {
+            value |= 1U << bit;
+        }
+    }
+    return value;
+}
+static unsigned fine_angle(unsigned center, unsigned index)
+{
+    int angle = (int)center + ((int)index - 2) * 5;
+    return angle < 30 ? 30U : angle > 150 ? 150U : (unsigned)angle;
+}
+/* Bounded actuator writes/readback under RobotState ownership. Publish the
+ * requested angle and its register observation together, never a mixed pair. */
+static void servo_publish_locked(RobotState *out, unsigned requested)
+{
+    unsigned pulse = 0;
+    servo_set_angle((INT)requested + ROBOT_SERVO_OFFSET_DEG);
+    out->servo_pwm_status = servo_read_pwm_status((INT)requested + ROBOT_SERVO_OFFSET_DEG, &pulse);
+    out->servo_pulse_us = pulse;
+    out->scan_angle_deg = requested;
+}
+void perception_task(INT code, void *arg)
+{
+    (void)code;
+    (void)arg;
+    ultrasonic_init();
+    servo_init();
+    uint8_t angle = 90;
+    robot_state_lock();
+    servo_publish_locked(robot_state_get(), angle);
     robot_state_unlock();
+    uint32_t ready_ms = (uint32_t)(buddy4_time_us() / 1000U) + 200U;
+    uint16_t request_sequence = 0;
+    uint8_t rays[OBSTACLE_PACKED_BYTES] = {0}, fine[6] = {0};
+    struct
+    {
+        unsigned int stage : 2;
+        unsigned int index : 4;
+        unsigned int visited : 13;
+        unsigned int waiting : 1;
+        unsigned int centering : 1;
+        unsigned int pwm_fault : 1;
+        unsigned int count : 2;
+        unsigned int attempts : 3;
+        unsigned int failures : 2;
+        unsigned int d0 : 9;
+        unsigned int d1 : 9;
+        unsigned int d2 : 9;
+    } scan = {0};
+    uint32_t authorization = ultrasonic_authorization_generation();
+    uint8_t fine_center = 90;
+    const unsigned coarse[5] = {0, 3, 6, 9, 12};
+    for (;;)
+    {
+        uint64_t us = buddy4_time_us();
+        uint32_t now = (uint32_t)(us / 1000U);
+        unsigned pulse = 0;
+        unsigned pwm_status = servo_read_pwm_status((INT)angle + ROBOT_SERVO_OFFSET_DEG, &pulse);
+        robot_state_lock();
+        RobotState *live = robot_state_get();
+        live->servo_pwm_status = pwm_status;
+        live->servo_pulse_us = pulse;
+        if (scan.stage) {
+            if (pwm_status != 1U) scan.pwm_fault = 1;
+            live->scan_pwm_fault = scan.pwm_fault;
+            uint32_t elapsed = now - live->scan_started_ms;
+            live->scan_elapsed_ms = elapsed > 65535U ? 65535U : elapsed;
+        }
+        (void)robot_auto_scan_step_locked(live, now);
+        RobotState s = *robot_state_get();
+        robot_state_unlock();
+        uint32_t current_authorization = ultrasonic_authorization_generation();
+        if (current_authorization != authorization)
+        {
+            /* Even a revoke/re-enable between task releases invalidates every
+             * median/profile sample gathered under the earlier electrical gate. */
+            authorization = current_authorization;
+            memset(&scan, 0, sizeof(scan));
+            ultrasonic_cancel();
+            request_sequence = s.scan_request_sequence;
+            angle = 90;
 
-    tk_dly_tsk(50); /* 20 Hz cycle */
-  }
+            ready_ms = now + 200U;
+            robot_state_lock();
+            RobotState *out = robot_state_get();
+            out->range_valid = out->profile_valid = out->profile_ready = 0;
+            out->apparent_width_available = out->diagnostic_scan = 0;
+            out->scan_status = s.ultrasonic_enabled ? SCAN_IDLE : SCAN_DISABLED;
+            out->scan_valid_rays = 0;
+            out->front_distance_cm = 0;
+            out->scan_phase = 0;
+            servo_publish_locked(out, 90);
+            robot_state_unlock();
+        }
+        if (!s.ultrasonic_enabled)
+        {
+            scan.waiting = 0;
+            scan.stage = 0;
+            scan.count = 0;
+            scan.centering = 0;
+            robot_state_lock();
+            RobotState *out = robot_state_get();
+            out->range_valid = 0;
+            out->front_distance_cm = 0;
+            out->scan_phase = 0;
+            servo_publish_locked(out, 90);
+            robot_state_unlock();
+            (void)tk_dly_tsk(20);
+            continue;
+        }
+        if (scan.stage && !robot_scan_owned(&s, request_sequence))
+        {
+            scan.stage = 0;
+            scan.waiting = 0;
+            scan.count = 0;
+            scan.attempts = 0;
+            scan.centering = 0;
+            ultrasonic_cancel();
+            angle = 90;
+
+            ready_ms = now + 200U;
+            robot_state_lock();
+            RobotState *out = robot_state_get();
+            servo_publish_locked(out, 90);
+            out->scan_phase = 0;
+            out->range_valid = 0;
+            if ((int32_t)(out->auto_scan_next_ms - now) < 600)
+                out->auto_scan_next_ms = now + 600U;
+            if (out->scan_request_sequence == request_sequence)
+            {
+                out->diagnostic_scan = 0;
+                out->scan_status = SCAN_ABORTED;
+                out->scan_elapsed_ms = 0;
+                out->profile_ready = out->profile_valid = out->apparent_width_available = 0;
+            }
+            robot_state_unlock();
+        }
+        if (!scan.stage && !scan.waiting && robot_scan_owned(&s, s.scan_request_sequence) &&
+            s.scan_request_sequence != request_sequence)
+        {
+            request_sequence = s.scan_request_sequence;
+            memset(rays, 0, sizeof(rays));
+            memset(fine, 0, sizeof(fine));
+            scan.stage = 1;
+            scan.index = 0;
+            scan.visited = 0;
+            scan.centering = 0;
+            scan.count = 0;
+            scan.attempts = 0;
+            scan.pwm_fault = 0;
+            angle = 30;
+
+            ready_ms = now + 200U;
+            robot_state_lock();
+            RobotState *out = robot_state_get();
+            if (robot_scan_owned(out, request_sequence) &&
+                authorization == ultrasonic_authorization_generation())
+            {
+                out->range_valid = out->profile_ready = out->profile_valid = 0;
+                out->scan_valid_rays = out->apparent_width_available = 0;
+                out->scan_status = SCAN_ACQUIRING;
+                out->scan_started_ms = now;
+                out->scan_elapsed_ms = 0;
+                out->scan_progress = 0;
+                out->scan_phase = 1;
+                servo_publish_locked(out, 30);
+                scan.pwm_fault = out->servo_pwm_status != 1U;
+                out->scan_pwm_fault = scan.pwm_fault;
+            }
+            robot_state_unlock();
+        }
+        if ((int32_t)(now - ready_ms) < 0)
+        {
+            (void)tk_dly_tsk(2);
+            continue;
+        }
+        INT cm = -1;
+        bool complete = false;
+        if (scan.waiting)
+        {
+            complete = ultrasonic_poll((uint32_t)us, &cm);
+        }
+        else if (robot_ultrasonic_begin((uint32_t)us))
+        {
+            scan.waiting = 1;
+        }
+        else if ((uint32_t)(now - ready_ms) > 200U)
+        {
+            complete = true;
+        }
+        if (!complete)
+        {
+            (void)tk_dly_tsk(2);
+            continue;
+        }
+        scan.waiting = 0;
+        robot_diagnostics_sonar_raw(now, angle, scan.stage, cm,
+                                    scan.stage ? scan.attempts + 1U : 1U);
+        if (!scan.stage)
+        {
+            if (cm > 0)
+            {
+                scan.failures = 0;
+                if (scan.count < 3U)
+                {
+                    ++scan.count;
+                }
+                scan.d0 = scan.d1;
+                scan.d1 = scan.d2;
+                scan.d2 = (unsigned)cm;
+            }
+            else
+            {
+                scan.count = 0;
+                if (scan.failures < 3U)
+                {
+                    ++scan.failures;
+                }
+            }
+            unsigned median = scan.count == 3U ? median3(scan.d0, scan.d1, scan.d2) : 0U;
+            robot_state_lock();
+            RobotState *out = robot_state_get();
+            bool current =
+                out->ultrasonic_enabled && authorization == ultrasonic_authorization_generation();
+            if (!current)
+            {
+                median = 0;
+            }
+            out->range_valid = median != 0;
+            out->front_distance_cm = median;
+            out->obstacle_detected = median != 0 && median <= 25U;
+            out->range_timestamp_ms = now;
+            servo_publish_locked(out, 90);
+            if (current && (median || !scan.centering ||
+                robot_sample_age_ms(now, out->profile_timestamp_ms) >= 1000U))
+            {
+                out->scan_phase = 0;
+                scan.centering = 0;
+            }
+            robot_state_unlock();
+            (void)robot_shared_update_fault(FAULT_NO_ECHO, scan.failures >= 3U);
+            ready_ms = now + 60U;
+            continue;
+        }
+        ++scan.attempts;
+        if (cm > 0)
+        {
+            if (scan.count == 0U)
+            {
+                scan.d0 = (unsigned)cm;
+            }
+            else if (scan.count == 1U)
+            {
+                scan.d1 = (unsigned)cm;
+            }
+            else
+            {
+                scan.d2 = (unsigned)cm;
+            }
+            if (scan.count < 3U)
+            {
+                ++scan.count;
+            }
+        }
+        if (scan.count < 3U && scan.attempts < 5U)
+        {
+            ready_ms = now + 60U;
+            continue;
+        }
+        unsigned filtered = scan.count == 3U ? median3(scan.d0, scan.d1, scan.d2) : 0U;
+        robot_diagnostics_sonar_ray(now, angle, scan.stage, filtered, scan.count, scan.attempts);
+        robot_state_lock();
+        if (robot_scan_owned(robot_state_get(), request_sequence) &&
+            robot_state_get()->scan_progress < 18U) ++robot_state_get()->scan_progress;
+        robot_state_unlock();
+        unsigned ray = scan.stage == 1 ? coarse[scan.index] : scan.index;
+        if (scan.stage == 2)
+        {
+            fine_set(fine, scan.index, filtered);
+        }
+        else
+        {
+            obstacle_distance_set(rays, ray, filtered);
+            scan.visited |= 1U << ray;
+            unsigned count = 0;
+            for (unsigned i = 0; i < 13U; ++i)
+            {
+                if (obstacle_distance_get(rays, i))
+                {
+                    ++count;
+                }
+            }
+            robot_state_lock();
+            RobotState *out = robot_state_get();
+            if (robot_scan_owned(out, request_sequence) &&
+                authorization == ultrasonic_authorization_generation())
+            {
+                out->scan_valid_rays = count;
+            }
+            robot_state_unlock();
+        }
+        scan.count = 0;
+        scan.attempts = 0;
+        bool found = false;
+        while (!found && scan.stage)
+        {
+            ++scan.index;
+            if (scan.stage == 1 && scan.index >= 5U)
+            {
+                scan.stage = 3;
+                scan.index = 0;
+            }
+            else if (scan.stage == 3 && scan.index >= 13U)
+            {
+                ObstacleProfile before = obstacle_profile_analyze(rays);
+                fine_center = before.valid ? before.closest_angle : 90U;
+                scan.stage = 2;
+                scan.index = 0;
+            }
+            else if (scan.stage == 2 && scan.index >= 5U)
+            {
+                /* Decision immediately follows targeted 5-degree fine scan;
+                 * there is no additional acquisition between fine and report. */
+                ObstacleProfile profile = obstacle_profile_analyze(rays);
+                bool all_valid = true;
+                unsigned valid_rays = 0;
+                for (unsigned i = 0; i < 13U; ++i)
+                {
+                    if (!obstacle_distance_get(rays, i))
+                    {
+                        all_valid = false;
+                    }
+                    else
+                    {
+                        ++valid_rays;
+                    }
+                }
+                for (unsigned i = 0; i < 5U; ++i)
+                {
+                    unsigned distance = fine_get(fine, i), a = fine_angle(fine_center, i);
+                    if (!distance)
+                    {
+                        all_valid = false;
+                    }
+                    if (distance && (!profile.closest_cm || distance < profile.closest_cm))
+                    {
+                        profile.closest_cm = distance;
+                        profile.closest_angle = a;
+                    }
+                }
+                robot_state_lock();
+                RobotState *out = robot_state_get();
+                bool current = robot_scan_owned(out, request_sequence) &&
+                               authorization == ultrasonic_authorization_generation();
+                if (!current)
+                {
+                    servo_publish_locked(out, 90);
+                    out->scan_phase = 0;
+                    out->range_valid = 0;
+                    out->scan_elapsed_ms = 0;
+                    if ((int32_t)(out->auto_scan_next_ms - now) < 600)
+                        out->auto_scan_next_ms = now + 600U;
+                    if (out->scan_request_sequence == request_sequence)
+                    {
+                        out->scan_status = SCAN_ABORTED;
+                        out->diagnostic_scan = 0;
+                        out->profile_ready = out->profile_valid = out->apparent_width_available = 0;
+                    }
+                    robot_state_unlock();
+                    scan.stage = 0;
+                    scan.count = 0;
+                    angle = 90;
+
+                    ready_ms = now + 200U;
+                    break;
+                }
+                memcpy(out->scan_distances, rays, sizeof(rays));
+                out->closest_distance_cm = profile.closest_cm;
+                out->closest_angle_deg = profile.closest_angle;
+                out->apparent_width_cm = profile.apparent_width_cm;
+                out->left_clearance_cm = profile.left_clearance_cm;
+                out->right_clearance_cm = profile.right_clearance_cm;
+                out->profile_valid =
+                    current && profile.valid && all_valid && !profile.boundary_open &&
+                    out->servo_pwm_status == 1U && !scan.pwm_fault;
+                out->width_valid = 0;
+                out->apparent_width_available = profile.apparent_width_available &&
+                                                 out->servo_pwm_status == 1U && !scan.pwm_fault;
+                out->scan_pwm_fault = scan.pwm_fault;
+                out->scan_valid_rays = valid_rays;
+                out->scan_status = !valid_rays          ? SCAN_NO_RETURNS
+                                   : out->profile_valid ? SCAN_COMPLETE
+                                                        : SCAN_PARTIAL;
+                out->diagnostic_scan = 0;
+                out->profile_timestamp_ms = now;
+                uint32_t duration = now - out->scan_started_ms;
+                out->scan_duration_ms = duration > 65535U ? 65535U : duration;
+                out->scan_elapsed_ms = 0;
+                if (current)
+                {
+                    ++out->profile_sequence;
+                }
+                out->profile_ready = current;
+                out->scan_phase = current ? 2U : 0U;
+                servo_publish_locked(out, 90);
+                out->range_valid = 0;
+                robot_state_unlock();
+                scan.stage = 0;
+                scan.centering = 1;
+                scan.count = 0;
+                angle = 90;
+
+                ready_ms = now + 200U;
+                break;
+            }
+            if (scan.stage == 1)
+            {
+                ray = coarse[scan.index];
+                found = true;
+            }
+            else if (scan.stage == 3)
+            {
+                ray = scan.index;
+                if (!(scan.visited & (1U << ray)))
+                {
+                    found = true;
+                }
+            }
+            else if (scan.stage == 2)
+            {
+                found = true;
+            }
+        }
+        if (scan.stage)
+        {
+            unsigned next = scan.stage == 2 ? fine_angle(fine_center, scan.index) : 30U + ray * 10U;
+            unsigned delta = next > angle ? next - angle : angle - next;
+            angle = next;
+
+            ready_ms = now + 60U + 2U * delta;
+            robot_state_lock();
+            RobotState *out = robot_state_get();
+            if (out->ultrasonic_enabled && authorization == ultrasonic_authorization_generation())
+            {
+                out->scan_phase = scan.stage;
+                servo_publish_locked(out, angle);
+                if (out->servo_pwm_status != 1U) scan.pwm_fault = 1;
+                out->scan_pwm_fault = scan.pwm_fault;
+            }
+            robot_state_unlock();
+        }
+        (void)tk_dly_tsk(2);
+    }
 }

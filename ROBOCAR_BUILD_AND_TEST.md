@@ -1,3 +1,5 @@
+> **Historical guide (2026-10-23):** superseded for the current robot by [INTEGRATED_SYSTEM.md](docs/INTEGRATED_SYSTEM.md). Older mode, TRIG GP18, remote-control and protocol instructions below must not be used for the full-system image. The current map uses TRIG GP16, local start/stop and diagnostic-only MQTT.
+
 # RoboCar changes, modes, build and test guide
 
 This guide describes the application configuration checked on 2026-10-23.

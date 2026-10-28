@@ -1,0 +1,18 @@
+{
+  "baseline": {
+    "uf2_sha256": "35dbc531b3180fccbb46fe780cdeba5ee5e3c8deefb22e92ad37329230b87794",
+    "static_main_ram_bytes": 66956,
+    "flash_image_bytes": 428340,
+    "verified_utc": "2026-10-27T19:55:10.265298+00:00"
+  },
+  "scope": "Whole auto-scan/calibration/manual-ack and PWM-diagnostics update versus previous verified local image; not a pure packing saving.",
+  "current": {
+    "uf2_sha256": "eed11be9274bcab823fd41e4cf5cb760123b41efd81127fa67305e8310d527dd",
+    "static_main_ram_bytes": 67060,
+    "flash_image_bytes": 432796,
+    "verified_utc": "2026-10-28T04:14:01.814307+00:00"
+  },
+  "static_main_ram_delta_bytes": 104,
+  "flash_image_delta_bytes": 4456,
+  "limitation": "Linked static sections only; not measured dynamic stack/heap high water or a scalar-equivalent whole firmware comparison."
+}

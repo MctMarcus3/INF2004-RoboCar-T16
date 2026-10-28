@@ -1,108 +1,149 @@
+#include "task_telemetry.h"
 #include "robot_hardware.h"
-#include "task_telemetry.h"
-#if !ROBOT_OFFLINE_TEST
-#include <stdint.h>
-#include <string.h>
-#include "buddy4_kernel.h"
-#include <tm/tmonitor.h>
-#include "mqtt_client.h"
+#if BUDDY1
+#include "buddy1.h"
 #include "robot_state.h"
-#include "robot_protocol.h"
-#include "task_telemetry.h"
-#if __has_include("mqtt_broker.h")
-#include "mqtt_broker.h"
-#else
-#include "robot_mqtt.h" /* Existing local Wi-Fi settings may define broker IP. */
-#endif
-#ifndef MQTT_BROKER_IP
-#error "Set MQTT_BROKER_IP in local Wi-Fi settings or config/mqtt_broker.h"
-#endif
-#include "buddy4_runtime.h"
-#include "buddy4_codec.h"
 #include "robot_shared.h"
-extern int cyw43_tcpip_link_status(void *self, int itf);
-extern uint8_t cyw43_state[];
-static ID command_buffer;
-/* Binary payloads retain embedded zero bytes. Network callback never waits on
- * application locks; task owns validation/application and mapping writes. */
-static void on_mqtt_command(const char *topic, const void *payload, UW size) {
-    RobotCommand decoded;
-    if ((strcmp(topic,"robocar/cmd") == 0 || strcmp(topic,"robocar/config") == 0) &&
-        robot_command_decode(payload,size,&decoded) && command_buffer > 0)
-        (void)tk_snd_mbf(command_buffer,payload,size,TMO_POL);
-}
-static uint32_t ip_from_text(const char *text) {
-    uint32_t address = 0;
-    for (unsigned i=0; i<4; ++i) {
-        unsigned octet = 0, digits = 0;
-        while (*text >= '0' && *text <= '9') {
-            octet = octet*10U + (unsigned)(*text++ - '0');
-            if (++digits > 3 || octet > 255) return 0;
-        }
-        if (!digits || (i < 3 ? *text++ != '.' : *text != 0)) return 0;
-        address = (address<<8U) | octet;
-    }
-    return address;
-}
-void telemetry_mqtt_task(INT stacd, void *exinf) {
-    (void)stacd; (void)exinf;
-    T_CMBF mbf = {0};
-    mbf.bufsz = 128; mbf.maxmsz = 2;
-    command_buffer = tk_cre_mbf(&mbf);
-    if (command_buffer <= 0) { tm_printf((UB *)"[MQTT] Command queue failed\n"); return; }
-    tk_dly_tsk(1000);
-    mqtt_init(MQTT_BROKER_IP,MQTT_BROKER_PORT,"RoboCarPicoW");
-    mqtt_set_callback(on_mqtt_command);
-    UW boot_ms = (UW)(buddy4_time_us()/1000U);
-    uint16_t sequence = 0;
-    struct { unsigned char subscribed : 1; } history = {0};
-    while (1) {
-        uint8_t command[2]; INT size;
-        while ((size=tk_rcv_mbf(command_buffer,command,TMO_POL)) > 0) {
-            RobotCommand decoded;
-            if (robot_command_decode(command,(size_t)size,&decoded)) {
-                robot_state_lock(); robot_command_apply(&decoded,robot_state_get()); robot_state_unlock();
+#include "robot_protocol.h"
+#include "buddy4_runtime.h"
+#include "manual_test.h"
+#include "robot_scan.h"
+#include "robot_diagnostics.h"
+_Static_assert(ROBOT_FULL_BYTES == BUDDY1_SNAPSHOT_BYTES, "Wire snapshot size mismatch");
+
+void telemetry_mqtt_task(INT stacd, void *exinf)
+{
+    (void)stacd;
+    (void)exinf;
+    for (;;)
+    {
+        /* Provisioning and explicit flash save execute in this task on core0,
+         * outside all SDK callbacks. USB/network owners never wait on flash. */
+        buddy1_console_poll();
+        robot_diagnostics_set_session(buddy1_session_id());
+        for (unsigned budget = 0; budget < 16U; ++budget)
+        {
+            uint8_t payload[BUDDY1_MAX_COMMAND_BYTES];
+            int size = buddy1_command_receive(payload);
+            if (size <= 0)
+            {
+                break;
             }
-        }
-        RobotState local;
-        robot_state_lock(); local = *robot_state_get(); robot_state_unlock();
-        local.wifi_elapsed_sec = ((UW)(buddy4_time_us()/1000U)-boot_ms)/1000U;
-        int link = cyw43_tcpip_link_status(cyw43_state,0);
-        local.wifi_connected = link == 3;
-        local.ip_addr = 0;
-        if (link == 3) {
-            local.wifi_phase = WIFI_PHASE_CONNECTED;
-            char ip[16]; wifi_get_ip_str(ip); local.ip_addr = ip_from_text(ip);
-        } else if (link == 2) local.wifi_phase = WIFI_PHASE_WAIT_DHCP;
-        else if (link == 1) local.wifi_phase = WIFI_PHASE_JOINING;
-        else if (link == -2) local.wifi_phase = WIFI_PHASE_NO_SSID;
-        else if (link == -3) local.wifi_phase = WIFI_PHASE_BAD_AUTH;
-        else local.wifi_phase = link < 0 ? WIFI_PHASE_FAILED : WIFI_PHASE_SCANNING;
-        (void)robot_shared_update_fault(FAULT_WIFI_LOSS,!local.wifi_connected);
-        if (local.wifi_connected) {
-            MqttStatus status = mqtt_get_status();
-            local.mqtt_connected = status == MQTT_ST_CONNECTED;
-            if (!local.mqtt_connected) { history.subscribed = false; mqtt_connect(); }
-            else {
-                if (!history.subscribed) history.subscribed = mqtt_subscribe("robocar/cmd") >= E_OK;
-                buddy4_snapshot_t imu;
-                uint8_t faults = 0, imu_payload[BUDDY4_WIRE_SIZE];
-                uint64_t now = buddy4_time_us();
-                if (robot_shared_read_imu(now,&imu,&faults) &&
-                    buddy4_encode(&imu,faults,now,imu_payload,sizeof(imu_payload)))
-                    (void)mqtt_publish_binary("robocar/imu",imu_payload,sizeof(imu_payload));
-                uint8_t vehicle[ROBOT_TELEMETRY_BYTES];
-                if (robot_telemetry_encode(&local,faults,sequence++,vehicle))
-                    (void)mqtt_publish_binary("robocar/telemetry",vehicle,sizeof(vehicle));
+#if ROBOT_MQTT_MANUAL_TEST
+            if (size == MANUAL_COMMAND_BYTES)
+            {
+                uint32_t stamp = (uint32_t)(buddy4_time_us() / 1000U);
+                bool accepted = robot_manual_receive_result(payload, (size_t)size,
+                    buddy1_session_id(), stamp) == MANUAL_RESULT_ACCEPTED;
+                uint16_t command_sequence = 0;
+                for (unsigned bit = 0; bit < 16U; ++bit)
+                {
+                    command_sequence |=
+                        ((uint16_t)(payload[(37U + bit) / 8U] >> ((37U + bit) % 8U)) & 1U) << bit;
+                }
+                robot_diagnostics_command(stamp, 3U, (payload[0] >> 2U) & 7U, accepted ? 0U : 1U,
+                                          command_sequence);
+                buddy1_request_status(); /* Prompt durable result/armed-state acknowledgement. */
+                continue;
             }
-        } else { local.mqtt_connected = 0; history.subscribed = false; }
+#endif
+            RobotCommand command;
+            if (!robot_command_decode(payload, (size_t)size, &command))
+            {
+                robot_diagnostics_command((uint32_t)(buddy4_time_us() / 1000U), payload[0] & 3U,
+                                          63U, 2U, 0);
+                continue;
+            }
+            unsigned outcome = 0;
+            if (command.kind == 0)
+            {
+                if (command.code == 1)
+                {
+                    robot_state_lock();
+                    outcome = robot_scan_request_locked(robot_state_get()) ? 0U : 3U;
+                    robot_state_unlock();
+                }
+                else if (command.code == 2) {
+                    robot_state_lock();
+                    outcome = buddy4_calibration_request_locked(robot_state_get(),
+                        (uint32_t)(buddy4_time_us()/1000U)) ? 0U : 3U;
+                    robot_state_unlock();
+                }
+                else if (command.code == 3) {
+                    robot_state_lock();
+                    robot_auto_scan_configure_locked(robot_state_get(), command.auto_scan_enabled,
+                        command.auto_scan_period_offset, (uint32_t)(buddy4_time_us()/1000U));
+                    robot_state_unlock();
+                }
+                buddy1_request_status();
+            }
+            else if (command.kind == 1)
+            {
+                buddy1_set_period_ms((uint16_t)(command.period_offset + 100U));
+                buddy1_request_status();
+            }
+            else
+            {
+                robot_state_lock();
+                robot_command_apply(&command, robot_state_get());
+                robot_state_unlock();
+                buddy1_request_status();
+            }
+            robot_diagnostics_command((uint32_t)(buddy4_time_us() / 1000U), command.kind,
+                                      command.kind == 0   ? command.code
+                                      : command.kind == 2 ? command.code
+                                                          : 0,
+                                      outcome, 0);
+        }
+        Buddy1Link link;
+        uint64_t now = buddy4_time_us();
+        if (buddy1_link_read(&link))
+        {
+            robot_state_lock();
+            RobotState *s = robot_state_get();
+            s->wifi_connected = link.wifi_connected;
+            s->mqtt_connected = link.mqtt_connected;
+            s->wifi_phase = (WifiPhase)link.wifi_phase;
+            s->ip_addr = link.ip_addr;
+            s->wifi_elapsed_sec = ((uint32_t)(now / 1000U)) / 1000U;
+            robot_state_unlock();
+            (void)robot_shared_update_fault(FAULT_WIFI_LOSS, !link.wifi_connected);
+        }
+        RobotState vehicle;
         robot_state_lock();
-        RobotState *shared = robot_state_get();
-        shared->wifi_connected = local.wifi_connected; shared->mqtt_connected = local.mqtt_connected;
-        shared->wifi_phase = local.wifi_phase; shared->wifi_elapsed_sec = local.wifi_elapsed_sec;
-        shared->ip_addr = local.ip_addr;
+        vehicle = *robot_state_get();
         robot_state_unlock();
-        tk_dly_tsk(300);
+        buddy4_snapshot_t imu = {0};
+        uint8_t faults = FAULT_IMU_FAIL;
+        if (!robot_shared_read_imu(now, &imu, &faults))
+        {
+            imu.flags = IMU_HEIGHT_EXPERIMENTAL;
+        }
+        /* Timestamp after both copies: another core can publish between the
+         * earlier clock read and acquisition of the snapshot mutex. */
+        now = buddy4_time_us();
+        uint32_t session = buddy1_session_id();
+        if (session)
+        {
+            robot_diagnostics_snapshot((uint32_t)(now / 1000U), &vehicle, &imu, faults);
+            uint8_t payload[ROBOT_FULL_BYTES];
+            if (robot_full_encode(&vehicle, &imu, faults, session, 0, (uint32_t)(now / 1000U),
+                                  buddy1_period_ms(), payload))
+            {
+                buddy1_snapshot_publish(payload);
+            }
+        }
+        (void)tk_dly_tsk(20);
     }
 }
-#endif /* !ROBOT_OFFLINE_TEST */
+#else
+void telemetry_mqtt_task(INT stacd, void *exinf)
+{
+    (void)stacd;
+    (void)exinf;
+    for (;;)
+    {
+        (void)tk_dly_tsk(1000);
+    }
+}
+#endif

@@ -3,8 +3,9 @@
 
 #include "buddy4_kernel.h"
 
-#define LINE_PIN_LEFT   2
-#define LINE_PIN_RIGHT  16
+#include "robot_hardware.h"
+#define LINE_PIN_LEFT ROBOT_LINE_LEFT_PIN
+#define LINE_PIN_RIGHT ROBOT_LINE_RIGHT_PIN
 
 void line_sensor_init(void);
 /* Returns 1 if black line detected, 0 if white floor */

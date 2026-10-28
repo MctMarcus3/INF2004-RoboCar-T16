@@ -1,7 +1,11 @@
 # µT-Kernel 3.0 - RP2040 dual-core SMP Port
 
-> For the robot application, start with [RoboCar changes, modes, build and test guide](ROBOCAR_BUILD_AND_TEST.md).
-> It covers offline wheel testing, offline line following and online dashboard operation.
+> **Fresh clone:** start with [SETUP.md](SETUP.md). The windowed GUI is included
+> in [telemetry_gui](telemetry_gui), and verified flash images are in
+> [firmware](firmware). No external sibling GUI folder is needed.
+
+> **Current CSC16 robot firmware:** use [the integrated flash/configuration guide](docs/INTEGRATED_SYSTEM.md), [requirement status](docs/REQUIREMENT_TRACEABILITY.md) and [binary protocol](docs/MQTT_PROTOCOL.md). The 2026-10-27 full application starts all five buddies, disarmed, using runtime network profiles.
+> The kernel benchmarks and buddy bench modes below are historical evidence for their stated configurations; they do not verify this full robot build.
 >
 > This copy includes the INF2004 Buddy 4 LSM303DLHC application. See
 > [`BUDDY4_INTEGRATION.md`](BUDDY4_INTEGRATION.md) for the GP4/GP5 wiring,
@@ -403,3 +407,7 @@ SDK under Infineon's own terms. It is not redistributed here.
 | T-License 2.1 and 2.2 | TRON Forum, distributed with the upstream µT-Kernel 3.0 release |
 | Apache-2.0 | The canonical text from apache.org |
 | BSD-3-Clause (Raspberry Pi) | `LICENSE.TXT` from the Pico SDK repository |
+
+
+For the28 October top-down obstacle view, sensor log filters/exports, IMU fixes
+and always-visible manual MQTT panel, see [the updated sensor/debug guide](docs/SENSOR_DEBUG_AND_VISUALIZATION.md).

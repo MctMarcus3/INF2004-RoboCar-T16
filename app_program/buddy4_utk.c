@@ -2,8 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void convert_sample(const lsm303dlhc_sample_t *sensor_sample,
-                           imu_sample_t *monitor_sample)
+static void convert_sample(const lsm303dlhc_sample_t *sensor_sample, imu_sample_t *monitor_sample)
 {
     /* Sensor is mounted 90 degrees relative to the vehicle. */
     monitor_sample->ax_mg = sensor_sample->ay_mg;
@@ -27,8 +26,7 @@ static void update_report(buddy4_t *buddy, uint64_t timestamp_us)
     buddy->report.current_height_mm = buddy->monitor.current_hump_height_um / 1000;
     buddy->report.last_height_mm = buddy->monitor.last_completed_hump_height_mm;
     buddy->report.maximum_height_mm = buddy->monitor.maximum_hump_height_mm;
-    buddy->report.completed_hump_count =
-        buddy->monitor.completed_hump_count;
+    buddy->report.completed_hump_count = buddy->monitor.completed_hump_count;
     buddy->report.hump_state = buddy->monitor.hump_state;
     buddy->report.motion_event = buddy->monitor.motion_event;
     buddy->report.collision_detected = buddy->monitor.collision_detected;
@@ -58,16 +56,13 @@ bool buddy4_init(buddy4_t *buddy)
     return true;
 }
 
-bool buddy4_calibrate_stationary(buddy4_t *buddy,
-                                 uint32_t sample_count,
-                                 uint32_t sample_period_ms)
+bool buddy4_calibrate_stationary(buddy4_t *buddy, uint32_t sample_count, uint32_t sample_period_ms)
 {
     imu_accel_calibration_t calibration;
-    lsm303dlhc_sample_t sensor_sample;
-    imu_sample_t monitor_sample;
     uint32_t index;
 
-    if ((buddy == NULL) || (!buddy->initialized) || (sample_count < 100U) || (sample_count > UINT16_MAX))
+    if ((buddy == NULL) || (!buddy->initialized) || (sample_count < 100U) ||
+        (sample_count > UINT16_MAX))
     {
         return false;
     }
@@ -75,38 +70,86 @@ bool buddy4_calibrate_stationary(buddy4_t *buddy,
     imu_accel_calibration_begin(&calibration);
     for (index = 0U; index < sample_count; index++)
     {
-        if (!lsm303dlhc_read(&buddy->sensor, &sensor_sample))
-        {
-            return false;
-        }
-
-        convert_sample(&sensor_sample, &monitor_sample);
-        /* Known level pose: preserve gravity on Z. Reject obvious motion,
-         * inversion or tilted startup instead of calibrating it away.
-         * Candidate bounds, not a proof that the car is stationary. */
-        if (!monitor_sample.valid || abs(monitor_sample.ax_mg) > 153 ||
-            abs(monitor_sample.ay_mg) > 153 || abs(monitor_sample.az_mg - 1000) > 153)
-            return false;
-        if (!imu_accel_calibration_add(&calibration, &monitor_sample))
+        if (!buddy4_calibration_collect(buddy, &calibration, NULL))
         {
             return false;
         }
         (void)tk_dly_tsk((TMO)sample_period_ms);
     }
 
+    return buddy4_calibration_commit(buddy, &calibration);
+}
+
+bool buddy4_calibration_collect(buddy4_t *buddy, imu_accel_calibration_t *candidate,
+                                uint8_t *reason)
+{
+    lsm303dlhc_sample_t sensor_sample;
+    imu_sample_t monitor_sample;
+    if (reason)
+    {
+        *reason = 2U;
+    }
+    if (!buddy || !buddy->initialized || !candidate ||
+        !lsm303dlhc_read(&buddy->sensor, &sensor_sample))
+    {
+        return false;
+    }
+    convert_sample(&sensor_sample, &monitor_sample);
+    /* Known-level, stationary one-pose calibration. Candidate bounds do not
+     * independently prove a stationary chassis; runtime also checks odometry. */
+    if (reason)
+    {
+        *reason = 3U;
+    }
+    if (!monitor_sample.valid || abs(monitor_sample.ax_mg) > 153 ||
+        abs(monitor_sample.ay_mg) > 153 || abs(monitor_sample.az_mg - 1000) > 153 ||
+        !imu_accel_calibration_add(candidate, &monitor_sample))
+    {
+        return false;
+    }
+    if (reason)
+    {
+        *reason = 0U;
+    }
+    return true;
+}
+
+bool buddy4_calibration_commit(buddy4_t *buddy, const imu_accel_calibration_t *candidate)
+{
+    if (!buddy || !buddy->initialized || !candidate || candidate->sample_count < 100U)
+    {
+        return false;
+    }
     {
         /* Stationary spread <=20 mg (~0.196 m/s^2), per axis. */
-        uint64_t n = calibration.sample_count;
-        const int32_t sums[3] = {calibration.sum_ax, calibration.sum_ay, calibration.sum_az};
-        const uint64_t squares[3] = {calibration.square_ax, calibration.square_ay, calibration.square_az};
-        for (unsigned axis = 0; axis < 3; ++axis) {
+        uint64_t n = candidate->sample_count;
+        const int32_t sums[3] = {candidate->sum_ax, candidate->sum_ay, candidate->sum_az};
+        const uint64_t squares[3] = {candidate->square_ax, candidate->square_ay,
+                                     candidate->square_az};
+        if (llabs(sums[0]) > (int64_t)153 * (int64_t)n ||
+            llabs(sums[1]) > (int64_t)153 * (int64_t)n || sums[2] < (int64_t)847 * (int64_t)n ||
+            sums[2] > (int64_t)1153 * (int64_t)n)
+        {
+            return false;
+        }
+        for (unsigned axis = 0; axis < 3; ++axis)
+        {
             uint64_t mean_square = (uint64_t)((int64_t)sums[axis] * sums[axis]);
-            if (squares[axis]*n - mean_square > UINT64_C(400)*n*n) return false;
+            if (squares[axis] * n < mean_square ||
+                squares[axis] * n - mean_square > UINT64_C(400) * n * n)
+            {
+                return false;
+            }
         }
     }
-    buddy->calibrated =
-        imu_accel_calibration_finish(&buddy->monitor, &calibration);
-    return buddy->calibrated;
+    imu_monitor_t proposed = buddy->monitor;
+    if (!imu_accel_calibration_finish(&proposed, candidate))
+    {
+        return false;
+    }
+    buddy->monitor = proposed;
+    buddy->calibrated = true;
+    return true;
 }
 
 bool buddy4_update(buddy4_t *buddy)
@@ -125,9 +168,7 @@ bool buddy4_update(buddy4_t *buddy)
     }
 
     convert_sample(&sensor_sample, &monitor_sample);
-    if (!imu_monitor_update(&buddy->monitor,
-                            &buddy->config,
-                            &monitor_sample))
+    if (!imu_monitor_update(&buddy->monitor, &buddy->config, &monitor_sample))
     {
         return false;
     }

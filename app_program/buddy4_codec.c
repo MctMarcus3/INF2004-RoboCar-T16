@@ -1,4 +1,5 @@
 #include "buddy4_codec.h"
+#include "robot_time.h"
 uint8_t buddy4_pack_pitch_hump(int16_t pitch, uint8_t hump, bool valid)
 {
     unsigned code;
@@ -26,8 +27,9 @@ bool buddy4_encode(const buddy4_snapshot_t *input, uint8_t faults,
         (faults & (uint8_t)~FAULT_ALL) != 0U) return false;
     s = *input;
     buddy4_apply_freshness(&s, now);
-    if (s.sequence != 0U && now >= s.timestamp_us) {
-        uint64_t ms = (now - s.timestamp_us) / 1000U;
+    uint64_t elapsed = robot_sample_age_us(now, s.timestamp_us);
+    if (s.sequence != 0U && elapsed != UINT64_MAX) {
+        uint64_t ms = elapsed / 1000U;
         age = ms > 65534U ? 65534U : (uint16_t)ms;
     }
     if ((s.flags & IMU_VALID) == 0U) faults |= FAULT_IMU_FAIL;

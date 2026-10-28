@@ -1,0 +1,46 @@
+{
+  "executed_utc": "2026-10-28T06:23:31.819139+00:00",
+  "scope": "Synthetic PC fixture + actual C-encoder vectors + isolated127.0.0.1 Mosquitto + offscreen Qt; no physical robot, LAN broker, USB or actuator",
+  "all_passed": true,
+  "telemetry_bytes": 128,
+  "wire_version": 3,
+  "c_vector_count": 9,
+  "c_vector_kinds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    8,
+    10,
+    11,
+    12
+  ],
+  "c_vector_executable_sha256": "373b410d114fb5084b79d53a7e7d5649968cabf103aca821e78fb434c4fb39f7",
+  "exports": [
+    {
+      "format": "jsonl",
+      "records": 27,
+      "bytes": 10955
+    },
+    {
+      "format": "csv",
+      "records": 27,
+      "bytes": 8148
+    }
+  ],
+  "synthetic_acoustic_span_cm": 66.85,
+  "preview": "telemetry_gui/debug-dashboard-preview.png",
+  "results": [
+    "Actual C-produced diagnostic vectors cross Mosquitto and preserve signed PWM, IMU units and error counters",
+    "Every subsystem reaches GUI logs; missing raw echoes, filtered sonar and invalid IMU samples retain explicit validity",
+    "Subsystem and severity controls filter real received diagnostics",
+    "Pause freezes only the view; diagnostic collection continues and resume displays new samples",
+    "Background JSONL and CSV exports contain parseable selected records within the file-size bound",
+    "Wrong-boot and stale diagnostic frames are rejected without replacing live full telemetry",
+    "An actual broker-retained diagnostic is rejected after resubscription",
+    "Native GUI renders a synthetic finite-face span near67cm with zoom, manual strip and sensor logs; physical-width validity remains false",
+    "Continuing fresh diagnostics cannot refresh full-frame sequence, measurement age or heartbeat; robot goes offline and manual controls stay disabled",
+    "GUI log storage remains bounded at2000 records with per-record size limits and oldest-record eviction"
+  ]
+}

@@ -1,61 +1,169 @@
 #include "ultrasonic.h"
-#include "buddy4_kernel.h"
-
-#define SIO_BASE 0xD0000000
-#define SIO_GPIO_IN (*(volatile UW *)(SIO_BASE + 0x04))
-#define SIO_GPIO_OUT_SET (*(volatile UW *)(SIO_BASE + 0x14))
-#define SIO_GPIO_OUT_CLR (*(volatile UW *)(SIO_BASE + 0x18))
-#define SIO_GPIO_OE_SET (*(volatile UW *)(SIO_BASE + 0x24))
-#define SIO_GPIO_OE_CLR (*(volatile UW *)(SIO_BASE + 0x28))
-
-#define US_PADS_BANK0_BASE 0x4001C000
-#define US_PAD_GPIO(x) (*(volatile UW *)(US_PADS_BANK0_BASE + 0x04 + ((x) * 4)))
-
-#define US_IO_BANK0_BASE 0x40014000
-#define US_GPIO_CTRL(x) (*(volatile UW *)(US_IO_BANK0_BASE + 0x04 + ((x) * 8)))
-
-#define RP_TIMER_RAWL 0x40054028
-
-static inline UW get_timer_us(void) { return in_w(RP_TIMER_RAWL); }
-
-void ultrasonic_init(void) {
-  /* TRIG: GPIO Mode 5 (SIO), output */
-  US_GPIO_CTRL(ULTRASONIC_TRIG_PIN) = 5;
-  US_PAD_GPIO(ULTRASONIC_TRIG_PIN) = 0x00;
-  SIO_GPIO_OE_SET = (1 << ULTRASONIC_TRIG_PIN);
-  SIO_GPIO_OUT_CLR = (1 << ULTRASONIC_TRIG_PIN);
-
-  /* ECHO: GPIO Mode 5 (SIO), input */
-  US_GPIO_CTRL(ULTRASONIC_ECHO_PIN) = 5;
-  US_PAD_GPIO(ULTRASONIC_ECHO_PIN) = 0x40; /* Input enabled */
-  SIO_GPIO_OE_CLR = (1 << ULTRASONIC_ECHO_PIN);
+#include <stdatomic.h>
+#define SIO_INPUT UINT32_C(0xd0000004)
+static atomic_uchar phase, authorized;
+static atomic_uint rise_us, pulse_us, ping_started_us;
+/* Full-width tokens prevent ABA while a bounded ISR is in flight. Task-side
+ * authorization writers are serialized by RobotState; acquisition/cancel has
+ * one perception owner. The shared GPIO IRQ has one non-reentrant core owner.
+ * Only plain atomic loads/stores are needed on ARMv6-M. */
+static atomic_uint authorization_generation, request_authorization, request_generation;
+static atomic_uint rise_generation, result_generation;
+static uint32_t previous_ping_us;
+static uint32_t next_generation(atomic_uint *generation)
+{
+    uint32_t next = atomic_load(generation) + 1U;
+    if (!next)
+    {
+        next = 1U;
+    }
+    atomic_store(generation, next);
+    return next;
 }
-
-INT ultrasonic_read_cm(void) {
-  /* 10 µs Trigger Pulse */
-  SIO_GPIO_OUT_SET = (1 << ULTRASONIC_TRIG_PIN);
-  UW t0 = get_timer_us();
-  while ((get_timer_us() - t0) < 12)
-    ;
-  SIO_GPIO_OUT_CLR = (1 << ULTRASONIC_TRIG_PIN);
-
-  /* Wait for ECHO line to go HIGH (timeout 25 ms) */
-  UW t_start = get_timer_us();
-  while (!(SIO_GPIO_IN & (1 << ULTRASONIC_ECHO_PIN))) {
-    if ((get_timer_us() - t_start) > 25000)
-      return -1;
-  }
-
-  /* Measure HIGH pulse duration (timeout 30 ms) */
-  UW echo_start = get_timer_us();
-  while (SIO_GPIO_IN & (1 << ULTRASONIC_ECHO_PIN)) {
-    if ((get_timer_us() - echo_start) > 30000)
-      return -1;
-  }
-  UW echo_end = get_timer_us();
-
-  UW pulse_us = echo_end - echo_start;
-  INT dist_cm = (INT)(pulse_us / 58);
-
-  return (dist_cm > 400 || dist_cm <= 0) ? -1 : dist_cm;
+void ultrasonic_set_enabled(bool enabled)
+{
+    atomic_store(&authorized, 0);
+    (void)next_generation(&authorization_generation);
+    atomic_store(&phase, 0);
+    atomic_store(&authorized, (unsigned char)enabled);
+}
+uint32_t ultrasonic_authorization_generation(void)
+{
+    return atomic_load(&authorization_generation);
+}
+void ultrasonic_cancel(void)
+{
+    (void)next_generation(&request_generation);
+    atomic_store(&phase, 0);
+}
+void ultrasonic_init(void)
+{
+    out_w(UINT32_C(0x40014000) + 8U * ULTRASONIC_TRIG_PIN + 4U, 5U);
+    out_w(UINT32_C(0x4001c000) + 4U + 4U * ULTRASONIC_TRIG_PIN, 0U);
+    out_w(UINT32_C(0xd0000024), 1U << ULTRASONIC_TRIG_PIN);
+    out_w(UINT32_C(0xd0000018), 1U << ULTRASONIC_TRIG_PIN);
+    out_w(UINT32_C(0x40014000) + 8U * ULTRASONIC_ECHO_PIN + 4U, 5U);
+    out_w(UINT32_C(0x4001c000) + 4U + 4U * ULTRASONIC_ECHO_PIN, 0x42U);
+    out_w(UINT32_C(0xd0000028), 1U << ULTRASONIC_ECHO_PIN);
+    atomic_store(&phase, 0);
+}
+void ultrasonic_echo_edge(uint32_t now, bool high)
+{
+    uint32_t generation = atomic_load(&request_generation);
+    uint32_t authorization = atomic_load(&request_authorization);
+    unsigned state = atomic_load(&phase);
+    if (!generation || !atomic_load(&authorized) ||
+        authorization != atomic_load(&authorization_generation) ||
+        (uint32_t)(now - atomic_load(&ping_started_us)) > 30000U)
+    {
+        return;
+    }
+    if (high && state == 1U)
+    {
+#ifdef ULTRASONIC_HOST_TEST
+        extern void ultrasonic_test_edge_checkpoint(unsigned point);
+        ultrasonic_test_edge_checkpoint(1U);
+#endif
+        atomic_store(&rise_us, now);
+        atomic_store(&rise_generation, generation);
+        atomic_store(&phase, 2);
+    }
+    else if (!high && state == 2U && atomic_load(&rise_generation) == generation)
+    {
+#ifdef ULTRASONIC_HOST_TEST
+        extern void ultrasonic_test_edge_checkpoint(unsigned point);
+        ultrasonic_test_edge_checkpoint(2U);
+#endif
+        atomic_store(&pulse_us, now - atomic_load(&rise_us));
+        atomic_store(&result_generation, generation);
+        atomic_store(&phase, 3);
+    }
+}
+bool ultrasonic_begin(uint32_t now)
+{
+    unsigned state = atomic_load(&phase);
+    uint32_t generation = atomic_load(&request_generation);
+    /* An old ISR can finish after cancel/revoke. Its tagged state must never
+     * block the next authorized acquisition or become a valid new result. */
+    if (state && (atomic_load(&request_authorization) != atomic_load(&authorization_generation) ||
+                  (state == 2U && atomic_load(&rise_generation) != generation) ||
+                  (state == 3U && atomic_load(&result_generation) != generation)))
+    {
+        atomic_store(&phase, 0);
+        state = 0;
+    }
+    if (!atomic_load(&authorized) || state ||
+        (previous_ping_us && (uint32_t)(now - previous_ping_us) < 60000U))
+    {
+        return false;
+    }
+    /* A stuck-high ECHO is invalid, never interpreted as a clear path. */
+    if (in_w(SIO_INPUT) & (1U << ULTRASONIC_ECHO_PIN))
+    {
+        return false;
+    }
+    previous_ping_us = now;
+    (void)next_generation(&request_generation);
+    atomic_store(&request_authorization, atomic_load(&authorization_generation));
+    atomic_store(&ping_started_us, now);
+    atomic_store(&phase, 1);
+    out_w(UINT32_C(0xd0000014), 1U << ULTRASONIC_TRIG_PIN);
+    uint32_t start = in_w(UINT32_C(0x40054028));
+    while ((uint32_t)(in_w(UINT32_C(0x40054028)) - start) < 12U)
+    {
+    }
+    out_w(UINT32_C(0xd0000018), 1U << ULTRASONIC_TRIG_PIN);
+    return true;
+}
+bool ultrasonic_poll(uint32_t now, INT *cm)
+{
+    uint32_t generation = atomic_load(&request_generation);
+    uint32_t authorization = atomic_load(&request_authorization);
+    unsigned state = atomic_load(&phase);
+    if (!state || !cm)
+    {
+        return false;
+    }
+    if (!atomic_load(&authorized) || authorization != atomic_load(&authorization_generation) ||
+        (state == 2U && atomic_load(&rise_generation) != generation) ||
+        (state == 3U && atomic_load(&result_generation) != generation))
+    {
+        atomic_store(&phase, 0);
+        *cm = -1;
+        return true;
+    }
+    if (state == 3U)
+    {
+        uint32_t width = atomic_load(&pulse_us);
+        atomic_store(&phase, 0);
+        unsigned distance = (width + 29U) / 58U;
+        bool current = atomic_load(&authorized) &&
+                       authorization == atomic_load(&authorization_generation) &&
+                       generation == atomic_load(&request_generation);
+        *cm = current && width >= 58U && distance <= 400U ? (INT)distance : -1;
+        return true;
+    }
+    if ((uint32_t)(now - atomic_load(&ping_started_us)) >= 30000U)
+    {
+        atomic_store(&phase, 0);
+        *cm = -1;
+        return true;
+    }
+    return false;
+}
+INT ultrasonic_read_cm(void)
+{
+    /* Compatibility API for the preserved isolated test. Integrated perception
+     * uses begin/poll and yields while waiting for echo edges. */
+    uint32_t now = in_w(UINT32_C(0x40054028));
+    if (!ultrasonic_begin(now))
+    {
+        return -1;
+    }
+    INT cm;
+    while (!ultrasonic_poll(in_w(UINT32_C(0x40054028)), &cm))
+    {
+        (void)tk_dly_tsk(1);
+    }
+    return cm;
 }

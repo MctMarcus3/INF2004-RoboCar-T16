@@ -7,6 +7,9 @@
 /* Keep Pico SDK types out of translation units that include µT-Kernel. */
 
 #include "tusb.h"
+#if BUDDY1
+extern void buddy1_usb_byte(unsigned char byte);
+#endif
 
 uint32_t tusb_time_millis_api(void)
 {
@@ -65,7 +68,15 @@ void tm_tusb_write_flush(void)
 
 void tm_tusb_discard_input(void)
 {
-    while (tud_cdc_available()) (void)tud_cdc_read_char();
+    /* Bound each service pass so a hostile host cannot monopolize TinyUSB. */
+    for(unsigned budget=0;budget<128U && tud_cdc_available();++budget) {
+        int value=tud_cdc_read_char();
+#if BUDDY1
+        if(value>=0) buddy1_usb_byte((unsigned char)value);
+#else
+        (void)value;
+#endif
+    }
 }
 
 /*

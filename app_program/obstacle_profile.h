@@ -1,0 +1,22 @@
+#ifndef ROBOCAR_OBSTACLE_PROFILE_H
+#define ROBOCAR_OBSTACLE_PROFILE_H
+#include <stdbool.h>
+#include <stdint.h>
+#define OBSTACLE_SCAN_COUNT 13U
+#define OBSTACLE_PACKED_BYTES 15U
+typedef struct
+{
+    unsigned int closest_cm : 9;
+    unsigned int closest_angle : 8;
+    unsigned int apparent_width_cm : 10;
+    unsigned int left_clearance_cm : 9;
+    unsigned int right_clearance_cm : 9;
+    unsigned int valid : 1;
+    unsigned int width_valid : 1;
+    unsigned int boundary_open : 1;
+    unsigned int apparent_width_available : 1;
+} ObstacleProfile;
+bool obstacle_distance_set(uint8_t packed[OBSTACLE_PACKED_BYTES], unsigned index, unsigned cm);
+unsigned obstacle_distance_get(const uint8_t packed[OBSTACLE_PACKED_BYTES], unsigned index);
+ObstacleProfile obstacle_profile_analyze(const uint8_t packed[OBSTACLE_PACKED_BYTES]);
+#endif

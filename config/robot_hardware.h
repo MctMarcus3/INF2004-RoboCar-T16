@@ -1,9 +1,9 @@
 #ifndef ROBOT_HARDWARE_H
 #define ROBOT_HARDWARE_H
-/* Offline line-follow test: IMU/encoder readiness, 5 s delay, 10 s run, stop.
- * Set to 0 and rebuild with the Wi-Fi profile to restore dashboard control. */
+/* Legacy bench modes are off for integrated autonomous navigation.
+ * The full-system GUI supplies diagnostics/configuration, never motion control. */
 #ifndef ROBOT_OFFLINE_TEST
-#define ROBOT_OFFLINE_TEST 1
+#define ROBOT_OFFLINE_TEST 0
 #endif
 #if ROBOT_OFFLINE_TEST != 0 && ROBOT_OFFLINE_TEST != 1
 #error "ROBOT_OFFLINE_TEST must be 0 or 1"
@@ -52,13 +52,28 @@
 #ifndef ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE
 #define ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE 9397U
 #endif
-/* Gavin's right IR sensor remains on GP16.
- * Marcus's original ultrasonic TRIG=16 conflicts with that input.
- * Leave disabled until TRIG is physically rewired to GP18 (ECHO stays GP17),
- * then set ROBOT_ULTRASONIC_ENABLED to 1 and rebuild. */
-#ifndef ROBOT_ULTRASONIC_ENABLED
-#define ROBOT_ULTRASONIC_ENABLED 0
+/* Full-system wiring follows the final Tribunal table. The operator has
+ * confirmed the assembled robot's wiring. Software does not measure ECHO
+ * voltage or verify that the physical connector matches these assignments. */
+#define ROBOT_LINE_LEFT_PIN 2
+#define ROBOT_LINE_RIGHT_PIN 6
+#define ROBOT_BARCODE_PIN 7
+#define ROBOT_LOCAL_START_PIN 20
+#define ROBOT_LOCAL_STOP_PIN 21
+#define ROBOT_TRACK_WIDTH_MM 145U /* MEASURE on chassis before turn calibration */
+#define ROBOT_BODY_WIDTH_MM 160U /* provisional envelope, verify with chassis */
+#if ROBOT_TRACK_WIDTH_MM < 50U || ROBOT_TRACK_WIDTH_MM > 400U || ROBOT_BODY_WIDTH_MM < 50U || ROBOT_BODY_WIDTH_MM > 500U
+#error "Robot geometry is outside the documented motion/planner ranges"
 #endif
-#define ROBOT_ULTRASONIC_TRIG_PIN 18
+#define ROBOT_SERVO_OFFSET_DEG (-10) /* Buddy 5 measured alignment */
+#define ROBOT_LINE_BLACK_HIGH 1
+#define ROBOT_BUDDY5_ULTRASONIC_TEST 0
+#ifndef ROBOT_ULTRASONIC_ENABLED
+#define ROBOT_ULTRASONIC_ENABLED 1 /* acquisition enabled at boot; motion remains disarmed */
+#endif
+#define ROBOT_ULTRASONIC_TRIG_PIN 16
 #define ROBOT_ULTRASONIC_ECHO_PIN 17
+#if ROBOT_ULTRASONIC_TRIG_PIN == ROBOT_LINE_LEFT_PIN || ROBOT_ULTRASONIC_TRIG_PIN == ROBOT_LINE_RIGHT_PIN || ROBOT_ULTRASONIC_TRIG_PIN == 18
+#error "Ultrasonic TRIG conflicts with line sensing or Robo Pico NeoPixel"
+#endif
 #endif
