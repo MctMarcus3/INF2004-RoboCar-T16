@@ -37,7 +37,25 @@ static BOOL start_task(void (*entry)(INT, void *), INT priority, SZ stack, BOOL 
 }
 EXPORT INT usermain(void)
 {
-#if ROBOT_BUDDY5_ULTRASONIC_TEST
+#if ROBOT_BUDDY4_IMU_TEST
+    motor_init();
+    motor_stop();
+    if (!robot_state_init() || !robot_shared_init()) return -1;
+    /* IMU+encoder diagnostic only. Reuse the existing IRQ-based encoder reader,
+     * but do not start the motor/motion/navigation tasks or authorize drive. */
+    if (!encoder_init()) {
+        motor_stop();
+        tm_printf((UB *)"[B4 TEST] Encoder capture unavailable; motors stopped.\n");
+        return -1;
+    }
+    tm_printf((UB *)"[B4 TEST] Encoder capture active; push by hand, motors disabled.\n");
+    if (!start_task(buddy4_task, BUDDY4_TASK_PRIORITY, 4096, FALSE) ||
+        !start_task(buddy4_diagnostics_task, 14, 2048, FALSE)) return -1;
+    for (;;) {
+        motor_stop();
+        (void)tk_dly_tsk(1000);
+    }
+#elif ROBOT_BUDDY5_ULTRASONIC_TEST
     extern INT buddy5_bench_main(void);
     return buddy5_bench_main();
 #else

@@ -81,3 +81,10 @@ tests/test_diagnostic_scan
 tests/test_lsm303_driver
 tests/test_robot_diagnostics
 telemetry_gui/logs/
+
+# Buddy 4 host-test executables
+/tests/test_hump_height
+/tests/test_buddy4_requirements
+/tests/test_buddy4_odometry
+/tests/test_buddy4_integration
+/tests/test_buddy4_diagnostics

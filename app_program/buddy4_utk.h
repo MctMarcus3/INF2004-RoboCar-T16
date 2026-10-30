@@ -3,6 +3,8 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "hump_result.h"
+#include "buddy4_odometry.h"
 
 #include "imu_monitor.h"
 #include "lsm303dlhc_utk.h"
@@ -22,6 +24,11 @@ typedef struct
     signed int current_height_mm : 11;
     unsigned int last_height_mm : 10;
     unsigned int maximum_height_mm : 10;
+    unsigned int height_valid : 1;
+    unsigned int last_height_valid : 1;
+    unsigned int maximum_height_valid : 1;
+    unsigned int current_peak_height_mm : 10;
+    hump_result_t hump_result;
     uint32_t completed_hump_count;
     imu_hump_state_t hump_state : 2;
     imu_motion_event_t motion_event : 3;
@@ -36,6 +43,14 @@ typedef struct
     imu_monitor_t monitor;
     imu_monitor_config_t config;
     buddy4_report_t report;
+    buddy4_odometry_tracker_t odometry_tracker;
+#if defined(ROBOT_BUDDY4_IMU_TEST) && ROBOT_BUDDY4_IMU_TEST
+    /* Private, owner-task-only sample pairing for IMU-only candidate diagnosis. */
+    imu_odometry_t candidate_sample_odometry;
+#if !defined(BUDDY4_HOST_TEST)
+    buddy4_odometry_tracker_t test_encoder_tracker;
+#endif
+#endif
     bool initialized : 1;
     bool calibrated : 1;
 } buddy4_t;

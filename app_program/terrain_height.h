@@ -4,6 +4,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* Legacy standalone helper: integrated Buddy 4 uses hump_height via imu_monitor.
+ * Retained for existing isolated tests; never run alongside the active estimator. */
+
 /* Pitch and signed encoder path length give dz = ds * sin(pitch).
  * This removes double-integration drift, but is still an experimental body-
  * pitch/wheel-slip dependent geometric estimate, not a calibrated sensor. */

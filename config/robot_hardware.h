@@ -66,7 +66,15 @@
 #endif
 #define ROBOT_SERVO_OFFSET_DEG (-10) /* Buddy 5 measured alignment */
 #define ROBOT_LINE_BLACK_HIGH 1
+#ifndef ROBOT_BUDDY5_ULTRASONIC_TEST
 #define ROBOT_BUDDY5_ULTRASONIC_TEST 0
+#endif
+#ifndef ROBOT_BUDDY4_IMU_TEST
+#define ROBOT_BUDDY4_IMU_TEST 0
+#endif
+#if ROBOT_BUDDY4_IMU_TEST && ROBOT_BUDDY5_ULTRASONIC_TEST
+#error "Select only one isolated subsystem test"
+#endif
 #ifndef ROBOT_ULTRASONIC_ENABLED
 #define ROBOT_ULTRASONIC_ENABLED 1 /* compiled; runtime hardware gate defaults OFF */
 #endif

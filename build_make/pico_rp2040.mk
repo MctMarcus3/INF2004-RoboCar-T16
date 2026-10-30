@@ -17,6 +17,10 @@
 ################################################################################
 
 SMP ?= 0
+BUDDY4_IMU_TEST ?= 0
+ifneq ($(filter $(BUDDY4_IMU_TEST),0 1),$(BUDDY4_IMU_TEST))
+$(error BUDDY4_IMU_TEST must be 0 or 1)
+endif
 BUDDY1 ?= 0
 MQTT_MANUAL_TEST ?= 0
 ifneq ($(filter $(MQTT_MANUAL_TEST),0 1),$(MQTT_MANUAL_TEST))
@@ -49,6 +53,14 @@ CONSOLE ?= uart
 # the qualified release; WIFI=cyw43 adds the core-0-owned polling service and
 # its Pico SDK 2.2.0 driver subset.
 WIFI ?= none
+ifeq ($(BUDDY4_IMU_TEST),1)
+ifneq ($(WIFI),none)
+$(error BUDDY4_IMU_TEST=1 requires WIFI=none)
+endif
+ifneq ($(BUDDY1),0)
+$(error BUDDY4_IMU_TEST=1 requires BUDDY1=0)
+endif
+endif
 ifneq ($(filter $(WIFI),none cyw43),$(WIFI))
 $(error Unknown WIFI '$(WIFI)'; use none or cyw43)
 endif
@@ -207,6 +219,9 @@ endif
 # only the banner in the log revealed it.
 #
 EXE_FILE := mtk3pico_smp$(SMP)_$(CONSOLE)$(WIFI_SUFFIX)
+ifeq ($(BUDDY4_IMU_TEST),1)
+EXE_FILE := $(EXE_FILE)_imu_test
+endif
 
 GCC := arm-none-eabi-gcc
 AS := arm-none-eabi-gcc
@@ -244,6 +259,12 @@ CFLAGS := -mcpu=cortex-m0plus -mthumb -ffreestanding\
     -MMD -MP \
     -mfloat-abi=soft \
 
+CFLAGS += -DROBOT_BUDDY4_IMU_TEST=$(BUDDY4_IMU_TEST)
+ifeq ($(BUDDY4_IMU_TEST),1)
+# Reuse offline network guards only in the isolated IMU image.
+# Never enable the wheel-speed bench or start its motor task.
+CFLAGS += -DROBOT_OFFLINE_TEST=1 -DROBOT_WHEEL_SPEED_TEST=0
+endif
 CFLAGS += -DBUDDY1=$(BUDDY1) -DROBOT_MQTT_MANUAL_TEST=$(MQTT_MANUAL_TEST) -I"../app_program"
 
 ASFLAGS := -mcpu=cortex-m0plus -mthumb -ffreestanding\
@@ -292,7 +313,10 @@ endif
 # before any recipe executes.
 ################################################################################
 
-PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)-buddy1$(BUDDY1)-manual$(MQTT_MANUAL_TEST)
+PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)-buddy1$(BUDDY1)-manual$(MQTT_MANUAL_TEST)-imutest$(BUDDY4_IMU_TEST)
+ifeq ($(BUDDY4_IMU_TEST),1)
+PROFILE_ID := $(PROFILE_ID)-imuoffline1
+endif
 PROFILE_FILE := .build_profile
 
 ifneq ($(strip $(shell cat $(PROFILE_FILE) 2>/dev/null)),$(PROFILE_ID))

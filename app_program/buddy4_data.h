@@ -2,6 +2,7 @@
 #define BUDDY4_DATA_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "hump_result.h"
 /* Local status byte: software validity, not a measured accuracy guarantee. */
 #define IMU_VALID UINT8_C(0x01)
 #define IMU_CALIBRATED UINT8_C(0x02)
@@ -44,6 +45,10 @@ typedef struct
     unsigned int state : 7;
     unsigned int height_valid : 1;  /* separate from orientation validity */
     unsigned int height_source : 1; /* 0 acceleration, 1 pitch + encoders */
+    unsigned int last_height_valid : 1;
+    unsigned int maximum_height_valid : 1;
+    unsigned int current_peak_height_mm : 10;
+    hump_result_t hump_result;
     uint8_t flags;
 } buddy4_snapshot_t;
 /* Copy and evaluate freshness; invalid snapshots never encode as level/idle. */
