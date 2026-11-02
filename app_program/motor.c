@@ -63,22 +63,22 @@ void motor_set_speed(INT left_speed, INT right_speed) {
     UW duty_left = (UW)((left_speed >= 0 ? left_speed : -left_speed) * PWM_TOP_VAL / 100);
     UW duty_right = (UW)((right_speed >= 0 ? right_speed : -right_speed) * PWM_TOP_VAL / 100);
 
-    /* Left Motor (M1: GP8=A, GP9=B) */
+    /* Physical left motor (M2: GP10=A, GP11=B, PWM slice 5) */
     if (left_speed > 0) {
-        out_w(PWM_CH4_CC, (0 << 16) | (duty_left & 0xFFFF)); // Forward: M1A=PWM, M1B=0
+        out_w(PWM_CH5_CC, duty_left & 0xFFFF);
     } else if (left_speed < 0) {
-        out_w(PWM_CH4_CC, ((duty_left & 0xFFFF) << 16) | 0); // Reverse: M1A=0, M1B=PWM
+        out_w(PWM_CH5_CC, (duty_left & 0xFFFF) << 16);
     } else {
-        out_w(PWM_CH4_CC, 0); // Brake: M1A=0, M1B=0
+        out_w(PWM_CH5_CC, 0);
     }
 
-    /* Right Motor (M2: GP10=A, GP11=B) */
+    /* Physical right motor (M1: GP8=A, GP9=B, PWM slice 4) */
     if (right_speed > 0) {
-        out_w(PWM_CH5_CC, (0 << 16) | (duty_right & 0xFFFF)); // Forward: M2A=PWM, M2B=0
+        out_w(PWM_CH4_CC, duty_right & 0xFFFF);
     } else if (right_speed < 0) {
-        out_w(PWM_CH5_CC, ((duty_right & 0xFFFF) << 16) | 0); // Reverse: M2A=0, M2B=PWM
+        out_w(PWM_CH4_CC, (duty_right & 0xFFFF) << 16);
     } else {
-        out_w(PWM_CH5_CC, 0); // Brake: M2A=0, M2B=0
+        out_w(PWM_CH4_CC, 0);
     }
 }
 

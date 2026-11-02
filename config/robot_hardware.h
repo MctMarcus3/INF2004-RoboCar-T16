@@ -22,10 +22,10 @@
 #define ROBOT_OFFLINE_START_DELAY_MS 5000U
 #define ROBOT_OFFLINE_RUN_MS 10000U
 #define ROBOT_ENCODERS_ENABLED 1
-#define ROBOT_ENCODER_LEFT_A_PIN 26
-#define ROBOT_ENCODER_LEFT_B_PIN 27
-#define ROBOT_ENCODER_RIGHT_A_PIN 0
-#define ROBOT_ENCODER_RIGHT_B_PIN 1
+#define ROBOT_ENCODER_LEFT_A_PIN 0
+#define ROBOT_ENCODER_LEFT_B_PIN 1
+#define ROBOT_ENCODER_RIGHT_A_PIN 26
+#define ROBOT_ENCODER_RIGHT_B_PIN 27
 /* Change a polarity to -1 if rolling FORWARD produces decreasing counts. */
 #define ROBOT_ENCODER_LEFT_POLARITY 1
 #define ROBOT_ENCODER_RIGHT_POLARITY 1
@@ -47,10 +47,10 @@
 /* Calibrate over 100 cm; enter the absolute count CHANGE for each wheel.
  * Zero means uncalibrated: cm/s regulation remains disabled, motors stop. */
 #ifndef ROBOT_ENCODER_LEFT_COUNTS_PER_METRE
-#define ROBOT_ENCODER_LEFT_COUNTS_PER_METRE 10300U
+#define ROBOT_ENCODER_LEFT_COUNTS_PER_METRE 9397U
 #endif
 #ifndef ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE
-#define ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE 9397U
+#define ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE 10300U
 #endif
 /* Full-system wiring follows the final Tribunal table. The operator has
  * confirmed the assembled robot's wiring. Software does not measure ECHO
