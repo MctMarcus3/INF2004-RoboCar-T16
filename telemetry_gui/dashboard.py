@@ -208,6 +208,10 @@ class Dashboard(QMainWindow):
             ("scan_progress", "Scan progress"), ("scan_elapsed_ms", "Current scan elapsed"),
             ("scan_30_cm", "30° return"), ("scan_60_cm", "60° return"),
             ("scan_90_cm", "90° return"), ("scan_120_cm", "120° return"), ("scan_150_cm", "150° return"),
+            ("fine_window", "Fine region · 5° steps"),
+            ("fine_sample_0", "Fine reading F1"), ("fine_sample_1", "Fine reading F2"),
+            ("fine_sample_2", "Fine reading F3"), ("fine_sample_3", "Fine reading F4"),
+            ("fine_sample_4", "Fine reading F5"), ("fine_location", "Fine localisation"),
             ("scan_duration_ms", "Last completed scan duration"), ("auto_scan_period_ms", "Auto scan minimum interval"),
             ("auto_scan_state", "Auto scan state"), ("servo_pwm_status", "Servo signal registers"),
             ("servo_pulse_us", "Servo pulse compare register"),
@@ -220,6 +224,11 @@ class Dashboard(QMainWindow):
         info_scroll, info_layout = self._scroll_page("ultrasonicInfo")
         # Include the vertical scrollbar and inner page margins in the minimum.
         info_scroll.setMinimumWidth(296)
+        info_layout.addWidget(self._data_card("Stage 3 · obstacle profiling", (
+            ("profiling_status", "Profiling status"), ("profile_location", "Nearest detected surface"),
+            ("profile_position", "Surface position · cm"), ("profile_center", "Estimated front-face centre"),
+            ("profile_width", "Estimated width · acoustic"), ("profile_width_bracket", "Angular sampling bracket"),
+            ("profile_span", "Observed surface span"), ("profile_quality", "Confidence / limits"))))
         info_layout.addWidget(self.auto_scan)
         info_layout.addWidget(sonar_info)
         self.scan_explanation = QLabel()
@@ -992,7 +1001,26 @@ class Dashboard(QMainWindow):
         if name == "manual_result_sequence" and not data.get("manual_result_valid"):
             return "— no manual result"
         if name == "scan_progress":
-            return f"{value} / {5 if coarse_scan(data) else 18} filtered positions"
+            return f"{value} / {10 if data.get('scan_targeted') else 5 if coarse_scan(data) else 18} filtered positions"
+        if name == "fine_window" or name.startswith("fine_sample_") or name == "fine_location":
+            start = data.get("fine_start_deg", 0)
+            values = data.get("fine_distances_cm", [0]*5)
+            if not start:
+                return ("Skipped · no usable coarse region / PWM fault" if data.get("profile_ready") and data.get("scan_targeted")
+                        else "— waiting for coarse scan" if data.get("feature_revision",0) >= 2 else "— older firmware")
+            if name == "fine_window": return f"{start}°–{start+20}° · median of 3 per angle"
+            if name.startswith("fine_sample_"):
+                i = int(name.rsplit("_",1)[1])
+                historical = not fresh or (not data.get("profile_ready") and data.get("scan_status") != 2) or (data.get("profile_ready") and data.get("profile_age_ms",65535) > 15000)
+                return f"{start+5*i}°: " + (f"{values[i]} cm" if values[i] else "— no median yet / invalid") + (" · historical" if historical else "")
+            coarse_values = data.get("scan_distances_cm", [0]*13)
+            coarse_candidates = [(cm,abs(30+i*10-90),30+i*10) for i,cm in enumerate(coarse_values) if cm]
+            center = min(coarse_candidates)[2] if coarse_candidates else start+10
+            valid = [(cm, abs(start+i*5-center), i) for i,cm in enumerate(values) if cm]
+            if not valid: return "No fine returns · coarse location retained"
+            cm, _, i = min(valid)
+            suffix = " · historical" if not fresh or data.get("profile_age_ms",65535) > 15000 else ""
+            return f"{start+5*i}° · {cm} cm slant · angular estimate" + suffix
         if name in ("scan_30_cm", "scan_60_cm", "scan_90_cm", "scan_120_cm", "scan_150_cm"):
             if not data.get("profile_ready"):
                 return "— no completed scan"
@@ -1052,6 +1080,9 @@ class Dashboard(QMainWindow):
             if name != "apparent_width_cm" and not value:
                 return "— no valid returns"
         if name == "scan_status":
+            if data.get("scan_targeted"):
+                if value in (1,2): return "STAGE 2 · FINE" if data.get("fine_start_deg") else "STAGE 1 · COARSE"
+                return "COARSE + FINE · " + self.enum_label(value, SCAN_STATUS)
             if coarse_scan(data):
                 return "COARSE SCANNING" if value in (1, 2) else f"COARSE COMPLETE · {data.get('scan_valid_rays', 0)}/5 valid"
             return self.enum_label(value, SCAN_STATUS)
@@ -1174,6 +1205,9 @@ class Dashboard(QMainWindow):
             if key in data: data[key] = min(65535, data[key] + max(0, int((age or 0)*1000)))
         normalized = dict(data)
         normalized.update({f"scan_{angle}_cm": 1 for angle in (30, 60, 90, 120, 150)})
+        normalized.update(fine_window=1, fine_location=1, **{f"fine_sample_{i}":1 for i in range(5)})
+        normalized.update(**{name:1 for name in ("profiling_status","profile_location","profile_position",
+            "profile_center","profile_width","profile_width_bracket","profile_span","profile_quality")})
         normalized.update(imu_health=1, imu_calibration=1, imu_heading_source=1,
                           broker_state=1, robot_heartbeat=1, fault_labels=1,
                           telemetry_age_ms=65535 if age is None else min(65535, max(0, int(age * 1000))))
@@ -1187,7 +1221,7 @@ class Dashboard(QMainWindow):
         data["network_age_ms"] = normalized["network_age_ms"]
         normalized["state"] = self.enum_label(data.get("nav_state"), NAV_STATES) if "nav_state" in data else data.get("state")
         if coarse_scan(data) and data.get("profile_ready") and not data.get("running"):
-            normalized["act"] = "COARSE SCAN COMPLETE · STOPPED"
+            normalized["act"] = "STAGE 3 · PROFILE READY · STOPPED" if data.get("scan_targeted") else "COARSE SCAN COMPLETE · STOPPED"
         normalized["barcode"] = data.get("code", data.get("barcode"))
         normalized["line_left"], normalized["line_right"] = data.get("l"), data.get("r")
         for name, labels in self.value_mirrors.items():
@@ -1266,6 +1300,39 @@ class Dashboard(QMainWindow):
             self.calibration_dialog.refresh()
         analysis = self.scan_plot.analysis
         has_estimate = analysis.width_available and analysis.estimated_width_cm is not None
+        profile_done = bool(data.get("profile_ready"))
+        location_valid = profile_done and fresh and analysis.current and bool(data.get("closest_distance_cm"))
+        def show_profile(name,text,tip=""):
+            for label in self.value_mirrors.get(name,()):
+                label.setText(text)
+                label.setToolTip(tip or analysis.reason+" "+analysis.suggestion)
+        show_profile("profiling_status", "Waiting · finish coarse and fine scan" if not profile_done else
+                     "REJECTED · servo signal fault" if any(c in analysis.reason_codes for c in ("servo_signal_fault","scan_pwm_fault")) else
+                     "Historical / expired" if not analysis.current else
+                     "NO TARGET · no valid range" if not data.get("closest_distance_cm") else
+                     "READY · location + width estimate" if has_estimate else "READY · width unresolved")
+        if location_valid:
+            import math
+            cm,angle = data["closest_distance_cm"],data["closest_angle_deg"]
+            right,forward = cm*math.cos(math.radians(angle)),cm*math.sin(math.radians(angle))
+            show_profile("profile_location",f"{angle}° · {cm} cm slant", "Nearest sampled acoustic surface; not the centre of the whole object.")
+            show_profile("profile_position",f"x {right:+.1f}, y {forward:.1f}","Robot origin (0,0); x positive to the right, y forward. Commanded servo angles, not measured shaft feedback.")
+        else:
+            show_profile("profile_location","— no current profile location")
+            show_profile("profile_position","— no current profile position")
+        if profile_done and has_estimate:
+            import math
+            centre=sum(b.midpoint_right_cm for b in analysis.boundaries)/2
+            show_profile("profile_center",f"x {centre:+.1f}, y {analysis.foreground.depth_cm:.1f} cm", "Conditional centre of the front-face model; object depth and full shape are unknown.")
+            show_profile("profile_width",f"≈ {analysis.estimated_width_cm:.0f} cm · uncalibrated")
+            low,high=analysis.sampling_span_interval_cm
+            show_profile("profile_width_bracket",f"{low:.1f}–{high:.1f} cm", "Angle-sampling bracket under the flat-face assumption, not an accuracy guarantee; beam error excluded.")
+        else:
+            show_profile("profile_center","— both edges required")
+            show_profile("profile_width","Unresolved · see reason below")
+            show_profile("profile_width_bracket","— edges not bracketed")
+        show_profile("profile_span",f"{analysis.observed_span_cm:.1f} cm · sampled" if profile_done and analysis.current and analysis.observed_span_cm is not None else "— no current sampled span")
+        show_profile("profile_quality",analysis.confidence if profile_done else "Waiting for Stage 3")
         estimated = (f"≈ {analysis.estimated_width_cm:.0f} cm · uncalibrated" if has_estimate else "Unresolved")
         observed = (f"{analysis.observed_span_cm:.0f} cm · sampled echoes"
                     if analysis.current and analysis.observed_span_cm is not None else "— scan required / expired")

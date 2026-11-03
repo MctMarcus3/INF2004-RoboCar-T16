@@ -1,6 +1,8 @@
+> **Stage 3:** after fine acquisition, the Ultrasonic tab now shows surface location, conditional acoustic width, edge brackets and limitations. [Manual test guide](../docs/STAGE3_OBSTACLE_PROFILING.md).
+
 # CSC16 native telemetry dashboard
 
-Current automatic-scan, calibration, command-feedback and 128-byte protocol instructions: [Auto scan and calibration guide](../docs/AUTO_SCAN_AND_CALIBRATION.md).
+Current two-stage scan: [Coarse and fine scan](../docs/TWO_STAGE_SCAN.md). Automatic-scan, calibration and command-feedback instructions: [Auto scan and calibration guide](../docs/AUTO_SCAN_AND_CALIBRATION.md).
 
 This is Buddy 1's windowed viewer for the integrated C/µT-Kernel firmware. It
 uses the same compact binary codec as the firmware repository. The broker runs
@@ -226,8 +228,8 @@ broker stays online, reboot sessions and bounded queues.
 It renders actual native Qt widgets to **dashboard-integrated-preview.png**.
 **integration-results.json** records observed checks and wire sizes. The older
 dashboard-preview.png is an archived image of the former JSON GUI. The current
-feature protocol uses 128 telemetry bytes, 11 heartbeat bytes and 1–2 byte diagnostics.
-Archived 105-byte v3 snapshots remain viewable, with new feature controls disabled.
+feature protocol uses 135 telemetry bytes, 11 heartbeat bytes and 1–2 byte diagnostics.
+Archived 128-byte revision-1 and 105-byte v3 snapshots remain viewable, with new feature controls disabled.
 
 These PC tests do not verify Pico USB provisioning, device-flash recovery, actual
 Wi-Fi/assessment-network access, motor timing, navigation, hump accuracy or

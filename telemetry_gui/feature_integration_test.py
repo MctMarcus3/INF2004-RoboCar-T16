@@ -30,13 +30,13 @@ def main():
     golden_path = ROOT / "tests/full_protocol_golden.hex"
     golden = bytes.fromhex(golden_path.read_text(encoding="utf-8").strip())
     c_fixture = wire.decode_telemetry(golden)
-    assert len(golden) == wire.FULL_BYTES == 128 and c_fixture["feature_revision"] == 1
+    assert len(golden) == wire.FULL_BYTES == 135 and c_fixture["feature_revision"] == 2
     assert c_fixture["left_speed"] == -12.3 and c_fixture["right_speed"] == 99.9
     results = []
     def passed(message):
         results.append(message)
         print("PASS:",message,flush=True)
-    passed("Actual C 128-byte golden vector decodes with signed speeds and the feature revision")
+    passed("Actual C 135-byte golden vector decodes with signed speeds and the feature revision")
     with socket.socket() as probe:
         probe.bind(("127.0.0.1",0))
         port = probe.getsockname()[1]
@@ -70,7 +70,7 @@ def main():
             nav_state=0,running=0,manual=0,action="STOP",motor_stopped=1,motion_busy=0,safety_stop=1,
             diagnostic_scan=0,profile_ready=1,profile_valid=0,scan_status=4,scan_valid_rays=13,
             scan_phase=0,scan_distances_cm=ranges,apparent_width_available=1,
-            feature_revision=1,auto_scan_enabled=0,auto_scan_period_ms=2000,auto_scan_state=0,
+            feature_revision=2,auto_scan_enabled=0,auto_scan_period_ms=2000,auto_scan_state=0,
             scan_duration_ms=0,scan_elapsed_ms=0,scan_progress=18,servo_pwm_status=1,servo_pulse_us=1444,
             imu_calibration_status=0,imu_calibration_progress=0,imu_calibration_sequence=0,
             imu_calibration_retained=1,imu_calibration_reason=0,
@@ -117,7 +117,7 @@ def main():
             fixture.connect(settings.host,settings.port,15)
             fixture.loop_start()
             window.start_connection(settings)
-            until(lambda:window.state.data.get("feature_revision")==1 and window.state.robot_status(time.monotonic())=="ONLINE",
+            until(lambda:window.state.data.get("feature_revision")==2 and window.state.robot_status(time.monotonic())=="ONLINE",
                   "new full feature stream")
             pump_for(.2)
             assert not commands
@@ -196,6 +196,35 @@ def main():
             assert not window.scan_plot.analysis.width_available
             assert window.values["estimated_object_width"].text()=="Unresolved"
             passed("Reported servo PWM/mux faults suppress projected object width; register status never claims physical motion")
+
+            data.update(servo_pwm_status=1,scan_targeted=1,scan_progress=10,
+                profile_ready=1,scan_status=3,scan_phase=0,scan_valid_rays=5,
+                fine_start_deg=80,fine_distances_cm=[25,23,22,24,26],
+                closest_angle_deg=90,closest_distance_cm=22,
+                scan_distances_cm=[120,0,0,80,0,0,23,0,0,90,0,0,130])
+            until(lambda:len(window.scan_plot.fine_points)==5 and "90°" in window.values["fine_location"].text(),"revision2 fine medians")
+            assert window.values["fine_sample_2"].text().startswith("90°: 22 cm")
+            assert "10 / 10" in window.values["scan_progress"].text()
+            assert window.scan_plot.analysis.width_available
+            assert "location + width" in window.values["profiling_status"].text()
+            assert "22 cm" in window.values["profile_location"].text()
+            passed("135-byte coarse/fine medians traverse MQTT into Stage 3 location, conditional width, edge brackets and separate F1-F5 points")
+            data.update(scan_pwm_fault=1)
+            until(lambda:"scan_pwm_fault" in window.scan_plot.analysis.reason_codes,"latched recenter fault")
+            assert "Unresolved" in window.values["profile_width"].text()
+            assert "REJECTED" in window.values["profiling_status"].text()
+            passed("A latched completed-scan/recenter PWM fault suppresses Stage 3 geometry even while current registers report OK")
+            data["scan_pwm_fault"]=0
+            data.update(fine_distances_cm=[0,23,22,24,26],apparent_width_available=0,apparent_width_cm=0)
+            until(lambda:window.state.data.get("scan_pwm_fault")==0 and
+                  window.state.data.get("fine_distances_cm",[-1])[0]==0 and
+                  "Unresolved" in window.values["profile_width"].text(),"missing edge suppresses Stage 3 width")
+            assert "22 cm" in window.values["profile_location"].text()
+            passed("Missing boundary echo suppresses Stage 3 width over real MQTT while the valid nearest-surface location remains visible")
+            data.update(profile_ready=0,scan_status=2,scan_phase=2,scan_progress=7)
+            until(lambda:"STAGE 2" in window.values["scan_status"].text(),"fine progress over MQTT")
+            assert "7 / 10" in window.values["scan_progress"].text()
+            passed("Fine-stage progress is shown as 7/10 while acquisition is active, before a completed profile exists")
 
             # Archived v3 prefix is exactly the unchanged first105bytes. Its
             # absent feature fields must disable new commands in the GUI.

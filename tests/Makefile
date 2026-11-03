@@ -171,6 +171,12 @@ test_control_cadence: test_control_cadence.c ../config/config.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -I../config $< -o $@
 
 TARGETS += test_servo_output test_scan_scheduler
+TARGETS += test_obstacle_profiling
+all: test_obstacle_profiling
+
+test_obstacle_profiling: test_obstacle_profiling.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
+
 all: test_servo_output test_scan_scheduler
 test_servo_output: test_servo_output.c ../app_program/servo.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -include stubs/servo_mmio.h $^ -o $@

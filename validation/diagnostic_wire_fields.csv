@@ -124,12 +124,12 @@ kind,subsystem,event,scope,field,offset_bits,bits,minimum,maximum
 8,ultrasonic,profile_decision,payload,valid_rays,113,4,0,13
 8,ultrasonic,profile_decision,payload,closest_cm,117,9,0,400
 8,ultrasonic,profile_decision,payload,closest_angle_deg,126,8,0,180
-8,ultrasonic,profile_decision,payload,acoustic_span_cm,134,10,0,800
+8,ultrasonic,profile_decision,payload,acoustic_width_cm,134,10,0,800
 8,ultrasonic,profile_decision,payload,left_clearance_cm,144,9,0,400
 8,ultrasonic,profile_decision,payload,right_clearance_cm,153,9,0,400
 8,ultrasonic,profile_decision,payload,profile_valid,162,1,0,1
 8,ultrasonic,profile_decision,payload,physical_width_valid,163,1,0,1
-8,ultrasonic,profile_decision,payload,acoustic_span_available,164,1,0,1
+8,ultrasonic,profile_decision,payload,acoustic_width_available,164,1,0,1
 8,ultrasonic,profile_decision,payload,age_ms,165,16,0,65535
 8,ultrasonic,profile_decision,payload,profile_sequence,181,16,0,65535
 9,commands,command_outcome,header,magic,0,8,0,255

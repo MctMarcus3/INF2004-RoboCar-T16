@@ -1,8 +1,8 @@
 {
-  "executed_utc": "2026-11-03T11:08:24.210948+00:00",
+  "executed_utc": "2026-11-03T13:41:43.489418+00:00",
   "scope": "Synthetic PC fixture + actual C-encoder vectors + isolated127.0.0.1 Mosquitto + offscreen Qt; no physical robot, LAN broker, USB or actuator",
   "all_passed": true,
-  "telemetry_bytes": 128,
+  "telemetry_bytes": 135,
   "wire_version": 3,
   "c_vector_count": 9,
   "c_vector_kinds": [
@@ -16,17 +16,17 @@
     11,
     12
   ],
-  "c_vector_executable_sha256": "15d952a9da6d4144288d5b6cd0548bd13a425f9bca3f4b556832685c489bb6ed",
+  "c_vector_executable_sha256": "4dd9a71354dabe82508820ff5c85468419ad29e11aec6f6979d80465a1b55ba8",
   "exports": [
     {
       "format": "jsonl",
       "records": 27,
-      "bytes": 10955
+      "bytes": 10974
     },
     {
       "format": "csv",
       "records": 27,
-      "bytes": 8148
+      "bytes": 8167
     }
   ],
   "synthetic_acoustic_span_cm": 66.85,

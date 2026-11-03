@@ -9,16 +9,18 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root))
 sys.path.insert(0, str(root / "telemetry_gui"))
 import robot_protocol as wire
-from sonar_profile import analyze_profile, coarse_scan
+from sonar_profile import analyze_profile, analyze_targeted_profile, coarse_scan
 binary = root / "tests" / ("test_diagnostic_scan.exe" if sys.platform == "win32" else "test_diagnostic_scan")
 run = subprocess.run([str(binary)], check=True, capture_output=True, text=True)
 cases = []
+median_cases = []
 for line in run.stdout.splitlines():
-    if not line.startswith("COARSE_PACKET "): continue
+    if not line.startswith(("COARSE_PACKET ", "MEDIAN_PACKET ")): continue
     packet = bytes.fromhex(line.split()[1])
-    assert len(packet) == 128 and wire.FULL_BITS == 1022
+    assert len(packet) == 135 and wire.FULL_BITS == 1075
     data = wire.decode_telemetry(packet)
-    assert coarse_scan(data) and data["scan_progress"] == 5 and data["profile_ready"]
+    assert coarse_scan(data) and data["scan_progress"] in (5,10) and data["profile_ready"]
+    assert data["scan_targeted"]
     assert not data["profile_valid"] and not data["width_valid"]
     assert not data["running"] and not data.get("manual", 0) and data["safety_stop"]
     assert not data["auto_scan_enabled"]
@@ -28,6 +30,24 @@ for line in run.stdout.splitlines():
     assert len(analysis.points) == data["scan_valid_rays"]
     assert len(analysis.invalid_indices) == 5-data["scan_valid_rays"]
     assert not analysis.width_available and analysis.estimated_width_cm is None
-    cases.append((data["scan_valid_rays"],data["scan_status"]))
+    if data.get("fine_start_deg"):
+        stage3 = analyze_targeted_profile(data)
+        assert stage3.width_available == bool(data["apparent_width_available"])
+        if stage3.width_available:
+            assert abs(stage3.estimated_width_cm-data["apparent_width_cm"]) <= 1
+    if line.startswith("MEDIAN_PACKET "):
+        expected = [22,33,44,55,66]
+        if data["sequence"] == 16:
+            expected[2] = 0
+        assert [ranges[i] for i in (0,3,6,9,12)] == expected
+        assert data["scan_valid_rays"] == sum(value > 0 for value in expected)
+        assert data["scan_status"] == (4 if data["sequence"] == 16 else 3)
+        assert data["fine_start_deg"] == 30 and data["fine_distances_cm"] == [29,30,31,32,33]
+        assert data["closest_angle_deg"] == 30 and data["closest_distance_cm"] == 29
+        median_cases.append(data["sequence"])
+    else:
+        cases.append((data["scan_valid_rays"],data["scan_status"]))
 assert cases == [(5,3),(4,4),(0,5)]
-print("Acquisition/C/Python coarse profiles: valid, partial and no-echo frames preserve five sampled positions, stopped hold and unknown width in unchanged 1022 bits / 128 bytes.")
+assert median_cases == [14,15,16]
+print("Acquisition/C/Python targeted profiles: coarse and five fine medians, stopped hold and unknown width in 1075 bits / 135 bytes.")
+print("Per-angle medians survive binary encoding/desktop decoding: outliers, invalid-echo retries and insufficient-sample rejection.")

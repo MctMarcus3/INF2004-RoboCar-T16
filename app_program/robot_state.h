@@ -91,7 +91,8 @@ typedef struct
     unsigned int scan_angle_deg : 8;           /* 0..180 */
     unsigned int closest_distance_cm : 9;      /* 0 invalid, 1..400 */
     unsigned int closest_angle_deg : 8;
-    unsigned int apparent_width_cm : 10; /* 0..800; NOT validated physical width */
+    unsigned int apparent_width_cm : 10; /* 0..800; targeted: edge-midpoint estimate;
+                                         detailed: sampled span; never calibrated physical width */
     unsigned int left_clearance_cm : 9;
     unsigned int right_clearance_cm : 9;
     unsigned int motion_busy : 1;
@@ -131,6 +132,11 @@ typedef struct
     unsigned int manual_result_valid : 1;
     unsigned int manual_result : 4; /* accepted or eleven explicit rejection reasons */
     uint16_t manual_result_sequence;
+    /* Revision 2: 0 absent, 1..101 -> first fine angle 30..130 degrees.
+     * Five medians at 5-degree spacing; never measured shaft positions. */
+    unsigned int scan_targeted : 1; /* mission coarse + local fine, no bypass */
+    unsigned int fine_start_offset : 7;
+    uint8_t fine_distances[6]; /* 5 x 9-bit cm (0 unknown, 1..400), 3 zero pad bits */
 } RobotState;
 
 BOOL robot_state_init(void);

@@ -10,7 +10,7 @@ states = []
 for line in run.stdout.splitlines():
     if not line.startswith("LINE_PACKET "): continue
     packet = bytes.fromhex(line.split()[1])
-    assert len(packet) == protocol.FULL_BYTES == 128
+    assert len(packet) == protocol.FULL_BYTES == 135
     data = protocol.decode_telemetry(packet)
     states.append(data["nav_state"])
     assert data["manual_test_enabled"] == 0 and data["range_valid"] == 0
@@ -22,4 +22,4 @@ for state in (9, 10, 11):
     data = protocol.decode_telemetry(protocol.encode_telemetry(dict(
         session_id=1234, nav_state=state, manual_test_enabled=1, running=0)))
     assert data["manual"] == 1 and data["act"] == "MANUAL TEST"
-print("Three real C line-test state frames decoded in Python; unchanged 1022-bit/128-byte layout.")
+print("Three real C line-test state frames decoded in Python; revision2 1075-bit/135-byte layout.")

@@ -1,3 +1,5 @@
+> **Current revision 2:** full telemetry is 1075 meaningful bits / 135 bytes, including the separate five-point fine window. Heartbeat and commands are unchanged. The matching GUI also reads older snapshots. See [two-stage scan](TWO_STAGE_SCAN.md) and [current representation](MINIMUM_BITS.md).
+
 # Runtime MQTT and binary interface
 
 Current automatic-scan, calibration, command-feedback and 128-byte protocol instructions: [Auto scan and calibration guide](AUTO_SCAN_AND_CALIBRATION.md).

@@ -1,8 +1,8 @@
 {
-  "executed_utc": "2026-11-03T11:08:38.482197+00:00",
+  "executed_utc": "2026-11-03T13:41:57.175548+00:00",
   "scope": "PC-only binary simulator; no physical Pico/sensor/USB validation",
   "wire_version": 3,
-  "telemetry_bytes": 128,
+  "telemetry_bytes": 135,
   "heartbeat_bytes": 11,
   "results": [
     "Windows-protected passwords restore in a new GUI instance without entering public JSON",

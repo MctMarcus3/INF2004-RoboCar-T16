@@ -109,7 +109,7 @@ static uint16_t age_ms(uint32_t now, uint32_t stamp)
     uint32_t age = robot_sample_age_ms(now, stamp);
     return stamp == 0 || age > 65534U ? UINT16_MAX : (uint16_t)age;
 }
-static unsigned profile_distance(const uint8_t packed[15], unsigned index)
+static unsigned profile_distance(const uint8_t *packed, unsigned index)
 {
     unsigned value = 0, start = index * 9U;
     for (unsigned bit = 0; bit < 9U; ++bit)
@@ -140,7 +140,8 @@ bool robot_full_encode(const RobotState *s, const buddy4_snapshot_t *imu, uint8_
         s->imu_calibration_bias_x < -153 || s->imu_calibration_bias_x > 153 ||
         s->imu_calibration_bias_y < -153 || s->imu_calibration_bias_y > 153 ||
         s->imu_calibration_bias_z < -153 || s->imu_calibration_bias_z > 153 ||
-        s->manual_result > 11U || s->wifi_phase > WIFI_PHASE_FAILED)
+        s->manual_result > 11U || s->wifi_phase > WIFI_PHASE_FAILED ||
+        s->fine_start_offset > 101U || (s->fine_distances[5] & 0xe0U))
     {
         return false;
     }
@@ -151,6 +152,9 @@ bool robot_full_encode(const RobotState *s, const buddy4_snapshot_t *imu, uint8_
             return false;
         }
     }
+    for (unsigned i = 0; i < 5U; ++i)
+        if (profile_distance(s->fine_distances, i) > 400U ||
+            (!s->fine_start_offset && profile_distance(s->fine_distances, i))) return false;
     memset(out, 0, ROBOT_FULL_BYTES);
     unsigned at = 0;
 #define PUT(value, bits) put(out, &at, (uint32_t)(value), bits)
@@ -237,7 +241,7 @@ bool robot_full_encode(const RobotState *s, const buddy4_snapshot_t *imu, uint8_
     PUT(s->scan_status, 3);
     PUT(s->scan_valid_rays, 4);
     PUT(s->apparent_width_available, 1);
-    PUT(1, 2); /* Feature revision 1. Prefix and heartbeat wire tag remain v3. */
+    PUT(2, 2); /* Feature revision 2. Prefix and heartbeat wire tag remain v3. */
     PUT(s->auto_scan_enabled, 1);
     PUT(s->auto_scan_period_offset, 7);
     PUT(s->auto_scan_state, 3);
@@ -262,6 +266,9 @@ bool robot_full_encode(const RobotState *s, const buddy4_snapshot_t *imu, uint8_
     PUT(s->wifi_phase, 3);
     PUT(s->ip_addr, 32);
     PUT(s->scan_pwm_fault, 1);
+    PUT(s->scan_targeted, 1);
+    PUT(s->fine_start_offset, 7);
+    for (unsigned i = 0; i < 5U; ++i) PUT(profile_distance(s->fine_distances, i), 9);
 #undef PUT
     return at == ROBOT_FULL_BITS;
 }

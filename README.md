@@ -1,5 +1,10 @@
 # µT-Kernel 3.0 - RP2040 dual-core SMP Port
 
+> **Current Stage 3 obstacle test:** flash `firmware/robocar_full_system.uf2`
+> and reopen the matching dashboard. Coarse and fine medians now feed obstacle
+> location and conditional acoustic-width profiling, then the robot stays stopped.
+> [Startup, limitations and tests](docs/STAGE3_OBSTACLE_PROFILING.md).
+
 > **Fresh clone:** start with [SETUP.md](SETUP.md). The windowed GUI is included
 > in [telemetry_gui](telemetry_gui), and verified flash images are in
 > [firmware](firmware). No external sibling GUI folder is needed.

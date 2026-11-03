@@ -1,8 +1,8 @@
 {
-  "verified_utc": "2026-11-03T11:17:50.465063+00:00",
+  "verified_utc": "2026-11-03T13:48:41.917689+00:00",
   "target": "RP2040 / Pico W",
-  "uf2_sha256": "ed166a0b31c2c69eb78a22a198a84e45b2d620804517e5d59590b547ff25c412",
-  "elf_sha256": "12d1084c283bb3bafce604d5f71cc3dd7c818bc91e9c27c6e38460719f923c15",
+  "uf2_sha256": "9b6aff1fab98adb57886c8308c3a0fa1289062e1860f3b6605e07f1c2940840e",
+  "elf_sha256": "9a1179907e9923cddac2dac517a8b68b4a9efb1628d29dc43db5e7a0cd279166",
   "uf2_matches_elf": true,
   "build_configuration": {
     "SMP": 1,
@@ -21,13 +21,13 @@
     "LINE_FOLLOW_TEST": 0,
     "CNF_TIMER_PERIOD": 1
   },
-  "uf2_bytes": 870400,
-  "uf2_blocks": 1700,
-  "flash_image_bytes": 434996,
+  "uf2_bytes": 875520,
+  "uf2_blocks": 1710,
+  "flash_image_bytes": 437724,
   "reserved_config_bytes": 8192,
-  "static_main_ram_bytes": 67076,
+  "static_main_ram_bytes": 67092,
   "main_ram_bytes": 262144,
-  "remaining_main_ram_for_kernel_allocations_bytes": 195068,
+  "remaining_main_ram_for_kernel_allocations_bytes": 195052,
   "separate_core1_stack_sram_bytes": 8192,
   "ram_sections": [
     {
@@ -47,7 +47,7 @@
     {
       "name": ".bss",
       "address": 536875872,
-      "size": 62116,
+      "size": 62132,
       "flags": 3,
       "kind": 8
     }
@@ -73,7 +73,8 @@
     "buddy1_network_poll",
     "config_store_save",
     "buddy4_calibration_request_locked",
-    "servo_read_pwm_status"
+    "servo_read_pwm_status",
+    "obstacle_targeted_profile"
   ],
   "mqtt_manual_test_linked": true,
   "line_follow_test_linked": false,
@@ -81,10 +82,10 @@
   "motion_scope": "MQTT bench controls, local enable required",
   "protocol": {
     "wire_tag": 3,
-    "full_meaningful_bits": 1022,
-    "full_bytes": 128,
+    "full_meaningful_bits": 1075,
+    "full_bytes": 135,
     "heartbeat_bytes": 11,
-    "feature_revision": 1
+    "feature_revision": 2
   },
   "source_hash_encoding": "crlf_to_lf",
   "application_and_integration_source_sha256": {
@@ -93,7 +94,7 @@
     "app_program/barcode.h": "7f2a4dd07f074a7a5ac4bcaa5cb59393f39cbc59edd747942802d6313f3cf260",
     "app_program/barcode_decode.c": "80450e3b63d02e869c25d11759f347f97b40e8c8b92f71261cb34cd54574efba",
     "app_program/barcode_decode.h": "476ce8e70604369e5fad4a91af7c878cc265d775f956f3dd854c3bdefcb12f26",
-    "app_program/buddy1.h": "bce87b69027373195e66af8f4cbe2dcde80e345cbb37699b0dcd4d0b4009c8c3",
+    "app_program/buddy1.h": "755723e800e17d741272cdd3b936f9e5e8a7a3a86c517ca69a86812fc67cf5d9",
     "app_program/buddy1_kernel.c": "279b9f0925186ca4cb9ffa51bd184ad0770b6ee5da6c00f0a0dff4e6833c74e8",
     "app_program/buddy1_network.c": "76ee7bb50f230cbda11d30c2e8f83aa6d7c2b058f9657a5eaae66fff3e9d0233",
     "app_program/buddy4_codec.c": "02592b9ff4e8cc3cc005d800574f10235783c824df9a4f5d503ea9786975841a",
@@ -141,10 +142,10 @@
     "app_program/mqtt_publish_packet.h": "2456a013cc75bfe91c7a23d52abd5987b3f2beea899508cc97cc31e0b094a1bd",
     "app_program/mqtt_receive.c": "766f4dd7c896804dbafd5715ad91c142a415cb3b8685a6848f09cb9621deb151",
     "app_program/mqtt_receive.h": "468f4c74a8d818982ba53cfdf79325499da2618f96664952d2babdf5ee81fe91",
-    "app_program/navigation_logic.c": "f63d81a6c1e72b0f8acef42f50d613446814c2102d44edf2589532dd98abd373",
+    "app_program/navigation_logic.c": "18304d767db2d2c1972c2b35d018cd2ddb7bc7eddd0eb8f1b9dd10b70c1904b3",
     "app_program/navigation_logic.h": "52769777a959bf73aac6746ae624e4d8e2d9dd6bdf795f13b717fcd10ec784f9",
-    "app_program/obstacle_profile.c": "726a47673fd7b5120c4d08b2e61c339bfef73f13943f9c7e9411807cf8385bd2",
-    "app_program/obstacle_profile.h": "425ce83a8261cc9e16007af7b35aef4380d895bc21fe292fd1d3267c4c7cfcdd",
+    "app_program/obstacle_profile.c": "8499c076d9a6d8df67016188372d24e041c68ffd3eb3d7998a1a6364f8cd3638",
+    "app_program/obstacle_profile.h": "92103d089cbc03d427ffdf651025acf384c381afd213f1efae86839aa4bbf22a",
     "app_program/offline_test.c": "d82a241dee44ed1a286e43603871d5e29968f63467e573f0981ff3cebad33747",
     "app_program/offline_test.h": "04edf28d00cd369580a6dea54848c3ca3e7bdd46f95a0d7925c1ef4154a7a373",
     "app_program/PID.c": "63b3a76273835980dd1c0cb6f7e38bca0fcae8adfcf0e636e50bfd3f709ae1f5",
@@ -157,18 +158,18 @@
     "app_program/robot_local_mission.h": "d4aab6ba3bb8eb332f1727ab258b5957f04f5164b65a72c45b08bf878b882c0f",
     "app_program/robot_navigation.c": "9bb543a2cf483bfc3a86e5d9e0d08895df94ce7dc3db5c1fed635d5098655119",
     "app_program/robot_navigation.h": "cc874a459204d9b17d560e8bc3f6a6d69bab232efbf89a934cc3bddd1e4fe58c",
-    "app_program/robot_protocol.c": "66d6dd8a6b37bef5911325e9666bacde2be0852fad0165a09a6ad17f7a240d87",
-    "app_program/robot_protocol.h": "3b0a65dc30b135175780d5fafc6524ec15e550829ad6ccc439e65ab5e8020926",
+    "app_program/robot_protocol.c": "d95c7c75b2486f14104cfb3db0158a056cca7f296fe241a4a6170848986754ce",
+    "app_program/robot_protocol.h": "4a52fc1be6ce22da92ba395f0bc432b81285bae8221dc8428324bbf753e59a24",
     "app_program/robot_readiness.h": "5c37616c7621285442b3730280747a03a99b5ec42cef52773d3f17d4eff735c6",
-    "app_program/robot_scan.h": "2c4cecb621496d79060b46dba07577bef09d7e361e7b9d1e39f39a45c9542b87",
+    "app_program/robot_scan.h": "203f85826dcdf24f9f289df204126afd43e6693e1846fcc6f9441dd164867802",
     "app_program/robot_shared.c": "8fabdb41212a788f98ddc0e5152dd7c6a7da78b005799f2f88cd1855b9d555dc",
     "app_program/robot_shared.h": "a22114f00fd84002c8eba7b64cdc6355f7e675c6bda751b741bd286079c3629e",
     "app_program/robot_state.c": "3ddf6bb48cf5b3bd9186ae8b457588c4e930605e85fa91aee107cb259caae058",
-    "app_program/robot_state.h": "cdb1e2670c6d6d562861a06b9a4e27d8db425ffaba9a4d0a30e493680d547e3a",
+    "app_program/robot_state.h": "2808f293a4e61c67d00c85f5afdb1b6d395d9e1664f7d0173dd3992745887f2b",
     "app_program/robot_time.h": "a35e491d8ab0bf09219de639cd1f563fea9c8a1931e29c342fd82804240018ab",
     "app_program/robot_values.c": "c05633576375130c37ca28feddfe3edbc7e11136ebf1d3cd06811fedef9f0adc",
     "app_program/robot_values.h": "7d15c6170d26d7e1f9d19a0d937cac34843c4b9c0c738b32cfee423dc82c6f8e",
-    "app_program/robot_wire_fields.def": "24233597a0dde4f88e0ae46b70d8bca910fe39d124bf39ea755e51d13f39345c",
+    "app_program/robot_wire_fields.def": "ba40d8d5d5031e0693a16c26d0693c1c7b6bec191b141778304dc135e33b012e",
     "app_program/runtime_profile.c": "e561a942656d38fb46608d82eac662112186006afca4b819923be4e35c7ac873",
     "app_program/runtime_profile.h": "068a3dd515039d9d276e8e2b8566b712fa7d5acd994a0b683f7ec8f8564443e2",
     "app_program/servo.c": "f9415b35d1e4f9abf77becf98b09a69ab0980a60211f2dabfac584dc548b0204",
@@ -179,7 +180,7 @@
     "app_program/task_display.h": "b9c9e99212a1f853e23789a1739cbe41367a63f316d8d850966c17fe55bbf707",
     "app_program/task_motion.c": "451b4de56cdb1c2155b6db9d4acd20e93daed221c275e2e9603a2a5fcd7b05fc",
     "app_program/task_motion.h": "b73d5dbe8841492edaa632dbbbb6f77b16bdba9e67472d1747d5508b7aedf36b",
-    "app_program/task_perception.c": "5f914303c12deef5c1b7c3007781e669684fc14ccaee3c596b3f4c4f8c475cc1",
+    "app_program/task_perception.c": "7e671d0b705460ee4f62d65c61968a48ed99cea920e3d14aed30e368ebcee069",
     "app_program/task_perception.h": "bc184f2d6064adf2dbcd14a770b09ebb26927c18a9a97d600c236a7365421cc8",
     "app_program/task_telemetry.c": "ad514829430697fe137c8dc75e0f476c9309c4224a386554165b065290eb9207",
     "app_program/task_telemetry.h": "554c67b547ec0bef7a6cb124ea271c968f52e7363d31d24f59a166e222f6e116",
@@ -195,11 +196,11 @@
     "lib/libtm/sysdepend/pico_rp2040/usb/usb_tinyusb_glue.c": "3ae5441c5168922dd94d7815d23cebc35c7562a2f3f4445a447b25ae2a0a9308",
     "lib/libwifi/sysdepend/pico_rp2040/cyw43_utk.c": "6cfea382945a7b6b6397a7781c9925963eede43fbc378eb4350d5f4f9202d18d"
   },
-  "python_protocol_sha256": "6ec16b1732c03262b49c0d6646fa5b3400f175585e128b1b6bd45ebcf49b614e",
-  "debug_protocol_sha256": "db26e42452ee475f847a0dcc3a3bcc24c2eb2216e39e7320d4083a52be7c05ce",
-  "source_commit": "1f017ea55ca8518d9bc090c90b3a4ce7099c9a47",
+  "python_protocol_sha256": "b8e39c3bd7eaf66c53ce8d4f7220d8d523bf10f81203c554ead9a019f33094e1",
+  "debug_protocol_sha256": "2e97dbb9750cb8efa842baf3c0b6e6ff03d408b8e6e1befe48d7ee64e558c509",
+  "source_commit": "db3c42f0f387e6668c1063a7fed4d0baf5df3aa1",
   "source_branch": "fix/verified-motor-firmware",
-  "includes_local_source_changes": false,
+  "includes_local_source_changes": true,
   "uf2_aliases": [
     "robocar_mqtt_bench_v2.uf2"
   ],

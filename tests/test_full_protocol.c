@@ -93,7 +93,7 @@ int main(void)
         0xc,  0x39, 0xf,  0x0,  0x5,  0x0,  0xa,  0x80, 0xa,  0x0,  0x0,  0xc0, 0x0e, 0x0c, 0x00};
     assert(robot_full_encode(&s, &imu, 27, 0x12345678, 0x3210, 60000, 2345, out));
     assert(sizeof(expected) == 105U && !memcmp(out, expected, sizeof(expected)));
-    assert(ROBOT_FULL_BITS == 1022U && sizeof(out) == 128U && !(out[127] & 0xc0U));
+    assert(ROBOT_FULL_BITS == 1075U && sizeof(out) == 135U && !(out[134] & 0xf8U));
     s.scan_pwm_fault = 1;
     assert(robot_full_encode(&s, &imu, 27, 0x12345678, 0x3210, 60000, 2345, out));
     assert(out[127] & 0x20U);
@@ -120,10 +120,10 @@ int main(void)
     s.wifi_connected = s.mqtt_connected = 1;
     s.wifi_phase = WIFI_PHASE_CONNECTED;
     s.ip_addr = UINT32_C(0xc0a81249);
-    const uint8_t extension[23] = {0xb5, 0x7f, 0xf7, 0x23, 0x1c, 0x42, 0x86, 0xb4,
+    const uint8_t extension[23] = {0xb6, 0x7f, 0xf7, 0x23, 0x1c, 0x42, 0x86, 0xb4,
                                    0x78, 0xfc, 0xdd, 0x97, 0x00, 0x32, 0xc9, 0xbc,
                                    0x78, 0x56, 0x2f, 0x49, 0x02, 0x15, 0x18};
-    uint8_t full_expected[ROBOT_FULL_BYTES];
+    uint8_t full_expected[ROBOT_FULL_BYTES] = {0};
     memcpy(full_expected, expected, sizeof(expected));
     /* Link-ready removes BLOCK_NETWORK from the legacy-prefix blocker mask. */
     full_expected[102] = 0x06;
@@ -147,7 +147,21 @@ int main(void)
     REJECT(imu_calibration_bias_y, 154);
     REJECT(manual_result, 12);
     REJECT(wifi_phase, 7);
+    REJECT(fine_start_offset, 102);
 #undef REJECT
+    RobotState fine_state = s;
+    s.fine_start_offset = 101; /* 130, 135, 140, 145, 150 degrees */
+    s.scan_targeted = 1;
+    for (unsigned i = 0; i < 5; ++i) scan_set(s.fine_distances, i, 400U-i);
+    assert(robot_full_encode(&s, &imu, 0, 1, 1, 60000, 200, out));
+    assert(read_bits(out, 1022, 1) == 1 && read_bits(out, 1023, 7) == 101);
+    for (unsigned i = 0; i < 5; ++i) assert(read_bits(out, 1030+9*i, 9) == 400U-i);
+    s.fine_start_offset = 0;
+    assert(!robot_full_encode(&s, &imu, 0, 1, 1, 60000, 200, out));
+    s.fine_start_offset = 101;
+    s.fine_distances[5] |= 0x20U;
+    assert(!robot_full_encode(&s, &imu, 0, 1, 1, 60000, 200, out));
+    s = fine_state;
     RobotState saved_state = s;
     buddy4_snapshot_t saved_imu = imu;
     const unsigned age_offsets[5] = {176, 462, 734, 750, 766};
@@ -178,6 +192,6 @@ int main(void)
                                           0x3,  0xa6, 0xe,  0x0,  0x0};
     robot_heartbeat_encode(0x12345678, 0x3210, 60000, true, heartbeat);
     assert(!memcmp(heartbeat, expected_heartbeat, sizeof(heartbeat)));
-    puts("Full protocol: unchanged105-byte prefix, 1022-bit/128-byte feature golden, "
+    puts("Full protocol: unchanged105-byte prefix, 1075-bit/135-byte feature golden, "
          "cross-core20ms age-skew, heartbeat and semantic range rejection passed.");
 }

@@ -1,4 +1,7 @@
-# Obstacle stop → five-point coarse scan → remain stopped
+# Obstacle stop → five-point coarse scan → targeted fine scan → remain stopped
+
+**The current workflow adds Stage 2.** See [the complete two-stage startup and
+test guide](TWO_STAGE_SCAN.md). The earlier coarse-only release is superseded.
 
 Use **`firmware/robocar_full_system.uf2`** and the matching dashboard from this
 checkout. This is the user's selected stop-and-inspect workflow, not automatic
@@ -15,9 +18,34 @@ obstacle bypass.
    in that order. Each position uses three valid echo samples and their median,
    with up to five attempts; a missing return stays unknown. Servo settle delays
    and the driver's minimum ping interval are retained.
-5. The sensor is commanded back to **90°** and normal forward acquisition resumes.
-   The robot **disarms and stays stopped**. There is no fine sweep, line search,
+5. A usable coarse region starts five fine medians at **5° spacing**, normally
+   ±10° around the nearest valid coarse angle. End windows shift within 30°–150°.
+   The sensor then returns to **90°** and normal forward acquisition resumes.
+   The robot **disarms and stays stopped**. There is no line search,
    automatic detour or automatic restart after this coarse result.
+
+### Three readings at each angle
+
+This is already implemented in the current full-system firmware; no reflash is
+needed to enable it. At each commanded angle the servo stays in position while
+the sensor gathers **three valid echoes**, then stores the middle distance after
+sorting them. For example **22, 80, 23 cm → 23 cm**, not the average. Samples are
+cleared before the next angle so readings from different positions never mix.
+The five coarse positions need **15 valid echoes**; five fine medians need
+another **15 valid echoes**. Fine readings also have a five-attempt limit.
+
+Invalid echoes are not treated as zero-distance measurements. The firmware can
+retry up to **five total attempts at each angle** to obtain its three valid
+echoes. With fewer than three, that position is published as unknown and the
+result is partial (or no returns when every position is unknown). Existing
+ping-spacing, servo-settling, local cancellation and stopped-wheel checks apply.
+
+Regression tests execute the actual acquisition task with synthetic echoes at
+all five angles. They cover all six orders of three distinct readings, a large
+outlier, two invalid echoes followed by a valid median, and two valid echoes
+that must remain unknown. Published medians are also checked through the C
+binary encoder and the desktop decoder. This verifies software behaviour;
+it does not measure physical distance accuracy or servo angles.
 
 Only an autonomous **obstacle stop** starts this sweep. GP21, disarmed boot,
 invalid/stale range and other safety stops do not start one. **GP21 cancels an
@@ -33,7 +61,7 @@ The GUI's **Scan while stopped** remains a separate detailed diagnostic
 
 ## Dashboard and data
 
-- Scan progress is **0–5 filtered positions**, and valid returns are **0–5 / 5**.
+- Mission progress is **0–10 filtered positions**, with separate coarse and fine medians.
 - The ultrasonic tab lists the five commanded-angle returns individually.
 - The existing 13-slot packed array stores coarse samples at indices
   **0, 3, 6, 9, 12**; the eight unvisited slots stay zero/unknown. They are not
@@ -43,9 +71,9 @@ The GUI's **Scan while stopped** remains a separate detailed diagnostic
   make the sparse profile valid for collision-free path planning.
 - Width, object boundaries and side clearances remain unestablished. The GUI
   displays raw coarse points without claiming a precise outline or width.
-- No new wire fields, shared state members or queue entries were added. Full
-  telemetry remains **1022 meaningful bits / 128 bytes**. Existing locks protect
-  packed data and actuator ownership.
+- Revision 2 adds a targeted-scan flag, fine-window offset and five packed fine
+  medians: telemetry is **1075 meaningful bits / 135 bytes**. The GUI still reads
+  archived revision-1 frames. Existing locks protect packed data and ownership.
 
 To continue after inspection, clear the obstacle, wait for fresh forward range
 above 25 cm and the other start checks, then press GP20 again. Each later
@@ -62,9 +90,11 @@ before **30 → 60 → 90 → 120 → 150 → 90 (center)**. Let the sweep finis
 aborts it if needed. Confirm zero wheel targets and a stopped/disarmed robot
 afterwards. Missing side echoes are valid test outcomes, not measured clear space.
 
-The user has reported line following and stopping around 23–24 cm. The new
-automatic angle sequence and physical scan duration have not yet been verified
-on the robot. Host tests model the real acquisition task and navigation logic:
+The user has reported line following and stopping around 20–23 cm, and physical
+servo movement restored after correcting a loose connector. Uploaded logs show
+five positions acquired in roughly 1.34 seconds during the earlier stationary-
+servo incident; those logs do not validate physical sweep angles or settling.
+Host tests model the real acquisition task and navigation logic:
 exact angle order, stationary ownership, STOP acknowledgement, valid/partial/
 no-return scans, PWM-fault handling, cancellation before a next-angle write and
 a two-second no-restart hold. Their simulated 1.31–1.93 s scan durations exclude

@@ -54,7 +54,7 @@ def inspect(elf_path, uf2_path):
     elf, sections, symbols, segments = read_elf(elf_path)
     required = ("motor_init", "motor_set_speed", "motor_stop", "robot_diagnostics_snapshot", "robot_diagnostics_take", "usermain", "safety_task", "robocar_motion_task", "line_barcode_task",
                 "buddy4_task", "navigation_task", "perception_task", "telemetry_mqtt_task",
-                "buddy1_network_poll", "config_store_save", "buddy4_calibration_request_locked", "servo_read_pwm_status")
+                "buddy1_network_poll", "config_store_save", "buddy4_calibration_request_locked", "servo_read_pwm_status", "obstacle_targeted_profile")
     for name in required:
         if name not in symbols or not symbols[name]["size"]:
             raise ValueError(f"Missing integrated firmware function: {name}")
@@ -135,7 +135,7 @@ if __name__ == "__main__":
     tick_ms = int(re.search(r"#define\s+CNF_TIMER_PERIOD\s+(\d+)", tick_source).group(1))
     result["build_configuration"]["CNF_TIMER_PERIOD"] = tick_ms
     result["build_configuration"]["EXE_FILE"] = args.elf.stem
-    result["motion_scope"] = "MQTT bench controls, local enable required" if args.manual_test else "Autonomous line following; obstacle coarse scan then disarm; diagnostic MQTT only"
+    result["motion_scope"] = "MQTT bench controls, local enable required" if args.manual_test else "Autonomous line following; obstacle coarse/fine/profiling then disarm; diagnostic MQTT only"
     if args.line_follow_test:
         result["motion_scope"] = "Local GP20 line test: one run/boot, <=5s, <=5cm/s targets, <=25% PWM; NO obstacle protection"
     root = Path(__file__).resolve().parents[1]
@@ -143,7 +143,7 @@ if __name__ == "__main__":
     result["protocol"] = {name: int(re.search(r"#define\s+"+macro+r"\s+(\d+)", protocol_source).group(1))
         for name, macro in (("wire_tag","ROBOT_WIRE_VERSION"),("full_meaningful_bits","ROBOT_FULL_BITS"),
                             ("full_bytes","ROBOT_FULL_BYTES"),("heartbeat_bytes","ROBOT_HEARTBEAT_BYTES"))}
-    result["protocol"]["feature_revision"] = 1
+    result["protocol"]["feature_revision"] = 2
     sources = sorted(path for path in (root / "app_program").iterdir()
                      if path.suffix in (".c", ".h", ".def"))
     sources += [root / name for name in (

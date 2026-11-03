@@ -1,10 +1,10 @@
 {
-  "executed_utc": "2026-11-03T11:08:23.229081+00:00",
+  "executed_utc": "2026-11-03T13:48:43.231659+00:00",
   "all_passed": true,
   "scope": "Synthetic PC fixture, actual C golden vector, isolated127.0.0.1 Mosquitto and offscreen Qt; no physical robot, LAN, USB or actuator",
-  "c_golden_sha256": "9060f95cc11fed826fc20c80e1d2eb4632d2cbf0c7e26c47efdd79023bb24e3f",
-  "telemetry_bytes": 128,
-  "meaningful_bits": 1022,
+  "c_golden_sha256": "611650d983492cffccd3f9c17559aeee94b4ad159cbf8afb1bd127c38902d22d",
+  "telemetry_bytes": 135,
+  "meaningful_bits": 1075,
   "synthetic_scan_duration_ms": 5200,
   "commands": [
     {
@@ -30,7 +30,7 @@
     }
   ],
   "results": [
-    "Actual C 128-byte golden vector decodes with signed speeds and the feature revision",
+    "Actual C 135-byte golden vector decodes with signed speeds and the feature revision",
     "Connecting and receiving live features never executes a scan, calibration or motion command; all-sensor links decode",
     "Explicit 2-second Auto scan configuration traverses binary MQTT and a new same-boot settings snapshot acknowledges it",
     "Scan progress, synthetic measured duration longer than the interval, and manual/navigation/calibration pauses remain explicit without overlapping GUI requests",
@@ -38,6 +38,10 @@
     "Failed calibration preserves prior bias, reports the specific cause and stays blocked during navigation/manual/scan ownership",
     "Missing settings acknowledgement times out visibly without automatic retries or motion",
     "Reported servo PWM/mux faults suppress projected object width; register status never claims physical motion",
+    "135-byte coarse/fine medians traverse MQTT into Stage 3 location, conditional width, edge brackets and separate F1-F5 points",
+    "A latched completed-scan/recenter PWM fault suppresses Stage 3 geometry even while current registers report OK",
+    "Missing boundary echo suppresses Stage 3 width over real MQTT while the valid nearest-surface location remains visible",
+    "Fine-stage progress is shown as 7/10 while acquisition is active, before a completed profile exists",
     "Archived105-byte frames remain viewable but cannot enable new feature commands; all emitted commands remain diagnostic/configuration only"
   ]
 }

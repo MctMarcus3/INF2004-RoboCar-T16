@@ -46,10 +46,10 @@ SCHEMAS = {
      ("valid_samples",2,0,3),("attempts",3,1,5))),
  8: ("ultrasonic", "profile_decision", (
      ("scan_status",3,0,7),("valid_rays",4,0,13),("closest_cm",9,0,400),
-     ("closest_angle_deg",8,0,180),("acoustic_span_cm",10,0,800),
+     ("closest_angle_deg",8,0,180),("acoustic_width_cm",10,0,800),
      ("left_clearance_cm",9,0,400),("right_clearance_cm",9,0,400),
      ("profile_valid",1,0,1),("physical_width_valid",1,0,1),
-     ("acoustic_span_available",1,0,1),("age_ms",16,0,65535),("profile_sequence",16,0,65535))),
+     ("acoustic_width_available",1,0,1),("age_ms",16,0,65535),("profile_sequence",16,0,65535))),
  9: ("commands", "command_outcome", (
      ("opcode",2,0,3),("operation",6,0,63),("outcome",2,0,3),("command_sequence",16,0,65535))),
  10: ("system", "diagnostic_queue", (("queued",6,0,32),("dropped",16,0,65535))),
@@ -127,7 +127,7 @@ def decode_diagnostic(payload):
         if not fields[field]: fields["rejection"]="no valid echo / timeout"
     if kind==8:
         fields["width_reason"]=("calibrated physical width" if fields["physical_width_valid"] else
-            "bounded acoustic span; physical width uncalibrated" if fields["acoustic_span_available"] else
+            "acoustic width estimate/span available; physical width uncalibrated" if fields["acoustic_width_available"] else
             "no valid returns" if not fields["valid_rays"] else
             "single valid angular return" if fields["valid_rays"]==1 else
             "object edges unresolved; inspect raw rays, background and physical servo motion")

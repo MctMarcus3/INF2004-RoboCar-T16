@@ -16,9 +16,9 @@
 	.bss
 	.align	2
 	.type	audit_size_RobotState, %object
-	.size	audit_size_RobotState, 184
+	.size	audit_size_RobotState, 192
 audit_size_RobotState:
-	.space	184
+	.space	192
 	.global	audit_align_RobotState
 	.align	2
 	.type	audit_align_RobotState, %object

@@ -13,7 +13,7 @@ def main():
     for scale in ("1", "1.25", "1.5"):
         environment = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_SCALE_FACTOR=scale,
                            PYTHONIOENCODING="utf-8")
-        result = subprocess.run([sys.executable, "-m", "unittest", "-q", "test_dashboard_layout", "test_sensor_workflows"],
+        result = subprocess.run([sys.executable, "-m", "unittest", "-q", "test_dashboard_layout", "test_sensor_workflows", "test_targeted_scan", "test_obstacle_profiling"],
             cwd=directory, env=environment, capture_output=True, text=True, encoding="utf-8")
         results.append(dict(qt_scale_factor=scale, passed=result.returncode == 0,
                             output=result.stdout + result.stderr))

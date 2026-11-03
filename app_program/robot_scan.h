@@ -34,6 +34,9 @@ static inline bool robot_scan_request_locked(RobotState *s)
     s->profile_ready = s->profile_valid = s->apparent_width_available = 0;
     s->scan_valid_rays = 0;
     s->scan_progress = 0;
+    s->scan_targeted = 0;
+    s->fine_start_offset = 0;
+    for (unsigned i = 0; i < sizeof(s->fine_distances); ++i) s->fine_distances[i] = 0;
     return true;
 }
 enum { AUTO_SCAN_OFF, AUTO_SCAN_WAITING, AUTO_SCAN_SCANNING, AUTO_SCAN_MANUAL,

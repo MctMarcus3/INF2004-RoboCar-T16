@@ -11,7 +11,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
                               QSizePolicy, QVBoxLayout, QWidget)
 
-from sonar_profile import ANGLES, MAX_PROFILE_AGE_MS, analyze_profile, coarse_scan
+from sonar_profile import ANGLES, MAX_PROFILE_AGE_MS, analyze_profile, analyze_targeted_profile, coarse_scan, fine_points, scan_point_label
 
 SCAN_RESULTS = ("IDLE", "QUEUED", "SCANNING", "COMPLETE", "PARTIAL", "NO RETURNS", "DISABLED", "ABORTED")
 GROUP_COLORS = ("#087f8c", "#cf7b12", "#7b61a8", "#328052", "#b6506b")
@@ -173,6 +173,7 @@ class _ReturnCanvas(QWidget):
             if not analysis.current:
                 color = QColor("#a7b2be")
             previous = None
+            previous_angle = None
             for point in group.points:
                 if abs(point.right_cm) > lateral_extent or point.forward_cm > extent:
                     clipped += 1
@@ -187,15 +188,34 @@ class _ReturnCanvas(QWidget):
                 if previous is not None:
                     # Dashed historical/equal-range segments only connect
                     # consecutive observed slots; they are never a box outline.
-                    uncertain = not analysis.current or analysis.nearly_equal_ranges
+                    uncertain = not analysis.current or analysis.nearly_equal_ranges or point.angle_deg-previous_angle > 5
                     painter.setPen(QPen(color, 2.5 if selected else 1.5,
                                         Qt.PenStyle.DashLine if uncertain else Qt.PenStyle.SolidLine))
                     painter.drawLine(previous, xy)
                 painter.setPen(QPen(QColor("#ffffff"), 1))
-                painter.setBrush(color)
-                painter.drawEllipse(xy, 5 if selected else 4, 5 if selected else 4)
+                painter.setBrush(QColor("#7652b5") if point.index >= 13 and analysis.current else color)
+                if point.index >= 13:
+                    painter.drawRect(QRectF(xy.x()-4,xy.y()-4,8,8))
+                else:
+                    painter.drawEllipse(xy, 5 if selected else 4, 5 if selected else 4)
                 self._hits.append((xy, point, group_index))
                 previous = xy
+                previous_angle = point.angle_deg
+
+        # Purple squares are separately acquired fine medians, never a fitted
+        # box or an interpolated outline. The aperture shows the targeted region.
+        fine_current = owner.fresh and owner.data.get("servo_pwm_status",0) <= 1 and not owner.data.get("scan_pwm_fault") and (
+            analysis.current or (owner.data.get("scan_status") == 2 and owner.data.get("scan_phase") == 2))
+        fine_color = QColor("#7652b5" if fine_current else "#a7b2be")
+        for point in (() if any(p.index>=13 for p in analysis.points) else owner.fine_points):
+            xy = self._project(point.right_cm, point.forward_cm, scale, origin)
+            if not area.contains(xy):
+                clipped += 1
+                continue
+            painter.setPen(QPen(QColor("#ffffff"), 1))
+            painter.setBrush(fine_color)
+            painter.drawRect(QRectF(xy.x()-4, xy.y()-4, 8, 8))
+            self._hits.append((xy, point, -1))
 
         # Orange intervals show where foreground/background transitions were
         # sampled. The real edge is not measured at their midpoint.
@@ -240,9 +260,9 @@ class _ReturnCanvas(QWidget):
             # Foreground labels take priority if annotation space is limited.
             for xy, point, group_index in sorted(self._hits,
                     key=lambda hit: (hit[2] != analysis.foreground_index, abs(hit[1].index - 6))):
-                number = point.index // 3 + 1 if coarse_scan(owner.data) else point.index + 1
-                label = (f"#{number} {point.angle_deg}° · {point.range_cm:g} cm"
-                         if mode == "ranges" else f"#{number}")
+                number = scan_point_label(point, owner.data)
+                label = (f"{number} {point.angle_deg}° · {point.range_cm:g} cm"
+                         if mode == "ranges" else number)
                 requests.append((xy, label, "#526b7c" if not analysis.current else "#08717e"))
         hidden_labels = self._annotate(painter, area, requests, occupied)
 
@@ -277,7 +297,7 @@ class _ReturnCanvas(QWidget):
         for xy, point, group_index in self._hits:
             if math.hypot(position.x() - xy.x(), position.y() - xy.y()) <= 10:
                 coarse = coarse_scan(self.owner.data)
-                number = point.index // 3 + 1 if coarse else point.index + 1
+                number = scan_point_label(point, self.owner.data).lstrip("#")
                 self.setToolTip(f"Return {number}/{5 if coarse else 13} · group {group_index + 1}\n"
                                 f"Angle {point.angle_deg}° · slant range {point.range_cm:g} cm\n"
                                 f"Right {point.right_cm:.1f} cm · forward {point.forward_cm:.1f} cm\n"
@@ -300,6 +320,7 @@ class ObstacleView(QWidget):
         self.data = {}
         self.fresh = False
         self.distances = []
+        self.fine_points = ()
         self.analysis = analyze_profile([], current=False, ready=False)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -371,6 +392,7 @@ class ObstacleView(QWidget):
         self.data = dict(data or {})
         self.fresh = bool(fresh)
         self.distances = list(self.data.get("scan_distances_cm") or [])
+        self.fine_points = fine_points(self.data)
         coarse = coarse_scan(self.data)
         self.labels_combo.setToolTip("Point IDs match the five coarse positions." if coarse else
                                     "Point IDs match the thirteen commanded angle slots. Full labels show slant range, not physical edges.")
@@ -379,6 +401,8 @@ class ObstacleView(QWidget):
             age_ms=self.data.get("profile_age_ms", 65535), ready=bool(self.data.get("profile_ready")),
             scanning=scanning, hardware_enabled=bool(self.data.get("ultrasonic_enabled", True)),
             servo_pwm_status=self.data.get("servo_pwm_status", 0), scan_pwm_fault=bool(self.data.get("scan_pwm_fault")), coarse=coarse)
+        if self.data.get("scan_targeted") and self.data.get("fine_start_deg"):
+            self.analysis = analyze_targeted_profile(self.data,current=self.fresh)
         result = self.data.get("scan_status", 0)
         result_label = SCAN_RESULTS[result] if isinstance(result, int) and 0 <= result < len(SCAN_RESULTS) else "UNKNOWN"
         count = self.data.get("scan_valid_rays", len(self.analysis.points))
@@ -387,7 +411,13 @@ class ObstacleView(QWidget):
         current_label = "current" if self.analysis.current else "not current"
         if coarse:
             result_label = "COARSE SCANNING" if scanning else "COARSE COMPLETE"
+        if self.data.get("scan_targeted"):
+            result_label = ("FINE SCANNING · 5° steps" if scanning and self.data.get("fine_start_deg")
+                            else "COARSE SCANNING · 30° steps" if scanning
+                            else "COARSE + FINE " + SCAN_RESULTS[result])
         self.status.setText(f"{result_label} · {count}/{5 if coarse else 13} valid angle samples · profile age {age_label} · {current_label}")
+        if self.data.get("fine_start_deg"):
+            self.status.setText(self.status.text() + f" · {len(self.fine_points)}/5 fine medians (purple squares F1–F5)")
         if self.analysis.width_available:
             lower, upper = self.analysis.sampling_span_interval_cm
             estimate = self.analysis.estimated_width_cm
@@ -412,7 +442,7 @@ class ObstacleView(QWidget):
         mode = self.scale_combo.currentData()
         if isinstance(mode, int):
             return mode
-        points = self.analysis.points
+        points = self.analysis.points + self.fine_points
         # Keep centimetres isotropic while fitting the current viewport aspect.
         # The scale choice denotes forward range; lateral limits follow the view.
         aspect = 2 * max(1, self.canvas.height() - 100) / max(1, self.canvas.width() - 68)

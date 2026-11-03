@@ -143,3 +143,129 @@ ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
     out.width_valid = 0; /* requires calibration or multi-position validation */
     return out;
 }
+
+/* Ten transient observations at most: angle offset 0..120 in 7 bits and
+ * range 0..400 in 9 bits. This is arithmetic workspace, not retained state. */
+static unsigned sample_angle(uint16_t sample) { return 30U + (sample & 127U); }
+static unsigned sample_cm(uint16_t sample) { return sample >> 7U; }
+static int32_t sample_projection(uint16_t sample, bool forward)
+{
+    int32_t sine, cosine;
+    fx_sincos_q15((int32_t)(sample_angle(sample) * 100U), &sine, &cosine);
+    return (int32_t)sample_cm(sample) * (forward ? sine : cosine);
+}
+static unsigned fine_cm(const uint8_t *p, unsigned index)
+{
+    unsigned cm = 0;
+    for (unsigned bit = 0; bit < 9U; ++bit)
+        cm |= ((unsigned)(p[(index * 9U + bit) / 8U] >> ((index * 9U + bit) % 8U)) & 1U) << bit;
+    return cm <= 400U ? cm : 0U;
+}
+static int32_t face_x(int32_t depth_q15, unsigned angle_cd)
+{
+    int32_t sine, cosine;
+    fx_sincos_q15((int32_t)angle_cd, &sine, &cosine);
+    return sine ? (int32_t)((int64_t)depth_q15 * cosine / sine) : 0;
+}
+ObstacleProfile obstacle_targeted_profile(const uint8_t coarse[OBSTACLE_PACKED_BYTES],
+                                         const uint8_t fine[6], unsigned start)
+{
+    ObstacleProfile out = {0};
+    if (!coarse || !fine) return out;
+    ObstacleProfile before = obstacle_profile_analyze(coarse);
+    out.closest_cm = before.closest_cm;
+    out.closest_angle = before.closest_angle;
+    out.valid = before.valid;
+    out.boundary_open = 1;
+    if (start < 30U || start > 130U || (fine[5] & 0xe0U)) return out;
+    uint16_t samples[10];
+    unsigned count = 5U;
+    for (unsigned i = 0; i < 5U; ++i)
+        samples[i] = (uint16_t)((obstacle_distance_get(coarse, i * 3U) << 7U) | (i * 30U));
+    unsigned center = before.valid ? before.closest_angle : start + 10U;
+    unsigned nearest = 0, nearest_angle = center, valid_fine = 0;
+    for (unsigned i = 0; i < 5U; ++i)
+    {
+        unsigned cm = fine_cm(fine, i), angle = start + i * 5U;
+        unsigned delta = angle > center ? angle - center : center - angle;
+        unsigned previous_delta = nearest_angle > center ? nearest_angle - center : center - nearest_angle;
+        if (cm)
+        {
+            ++valid_fine;
+            if (!nearest || cm < nearest || (cm == nearest && delta < previous_delta))
+            {
+                nearest = cm;
+                nearest_angle = angle;
+            }
+        }
+        unsigned at = 0;
+        while (at < count && sample_angle(samples[at]) < angle) ++at;
+        if (at == count || sample_angle(samples[at]) != angle)
+        {
+            for (unsigned j = count; j > at; --j) samples[j] = samples[j-1U];
+            ++count;
+        }
+        samples[at] = (uint16_t)((cm << 7U) | (angle - 30U));
+    }
+    if (!nearest) return out; /* Coarse fallback location, no claimed width. */
+    out.closest_cm = nearest;
+    out.closest_angle = nearest_angle;
+    out.valid = 1;
+    if (valid_fine < 2U) return out;
+    unsigned seed = 0;
+    while (seed < count && sample_angle(samples[seed]) != nearest_angle) ++seed;
+    if (seed == count) return out;
+    int32_t reference = sample_projection(samples[seed], true);
+    int32_t tolerance = depth_tolerance(reference, reference);
+    unsigned lo = seed, hi = seed;
+    while (lo && sample_cm(samples[lo-1U]))
+    {
+        int32_t difference = sample_projection(samples[lo-1U], true) - reference;
+        if (difference < -tolerance || difference > tolerance) break;
+        --lo;
+    }
+    while (hi + 1U < count && sample_cm(samples[hi+1U]))
+    {
+        int32_t difference = sample_projection(samples[hi+1U], true) - reference;
+        if (difference < -tolerance || difference > tolerance) break;
+        ++hi;
+    }
+    if (lo == hi || lo == 0 || hi + 1U == count ||
+        !sample_cm(samples[lo-1U]) || !sample_cm(samples[hi+1U])) return out;
+    unsigned group_fine = 0;
+    for (unsigned i = 0; i < 5U; ++i)
+        if (fine_cm(fine, i) && start+i*5U >= sample_angle(samples[lo]) &&
+            start+i*5U <= sample_angle(samples[hi])) ++group_fine;
+    if (group_fine < 2U) return out;
+    int32_t right_depth = sample_projection(samples[lo], true);
+    int32_t left_depth = sample_projection(samples[hi], true);
+    if (sample_projection(samples[lo-1U], true) - right_depth <= depth_tolerance(right_depth, right_depth) ||
+        sample_projection(samples[hi+1U], true) - left_depth <= depth_tolerance(left_depth, left_depth)) return out;
+    int32_t depths[10], minimum = INT32_MAX, maximum = INT32_MIN;
+    unsigned used = 0;
+    for (unsigned i = lo; i <= hi; ++i)
+    {
+        int32_t depth = sample_projection(samples[i], true);
+        unsigned at = used;
+        while (at && depths[at-1U] > depth) { depths[at] = depths[at-1U]; --at; }
+        depths[at] = depth;
+        ++used;
+        int32_t x = sample_projection(samples[i], false);
+        if (x < minimum) minimum = x;
+        if (x > maximum) maximum = x;
+    }
+    int32_t depth = used % 2U ? depths[used/2U] : (depths[used/2U-1U] + depths[used/2U])/2;
+    unsigned right_mid_cd = (sample_angle(samples[lo-1U]) + sample_angle(samples[lo])) * 50U;
+    unsigned left_mid_cd = (sample_angle(samples[hi]) + sample_angle(samples[hi+1U])) * 50U;
+    int32_t width_q15 = face_x(depth, right_mid_cd) - face_x(depth, left_mid_cd);
+    int32_t outer_q15 = face_x(depth, sample_angle(samples[lo-1U])*100U) - face_x(depth, sample_angle(samples[hi+1U])*100U);
+    if (width_q15 < maximum - minimum || width_q15 > outer_q15 || width_q15 <= 0) return out;
+    unsigned width = (unsigned)((width_q15 + 16384) / 32768);
+    if (!width || width > 800U) return out;
+    out.apparent_width_cm = width;
+    out.apparent_width_available = 1;
+    out.boundary_open = 0;
+    /* Side clearance/profile navigation validity and physical width remain
+     * unavailable: this is one stopped acoustic group, not a full free-space map. */
+    return out;
+}

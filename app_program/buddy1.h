@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "runtime_profile.h"
-#define BUDDY1_SNAPSHOT_BYTES 128U
+#define BUDDY1_SNAPSHOT_BYTES 135U
 #define BUDDY1_HEARTBEAT_BYTES 11U
 #ifndef ROBOT_MQTT_MANUAL_TEST
 #define ROBOT_MQTT_MANUAL_TEST 0

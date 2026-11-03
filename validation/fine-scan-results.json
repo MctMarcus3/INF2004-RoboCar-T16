@@ -1,0 +1,139 @@
+{
+  "utc": "2026-11-03T12:26:47.697722+00:00",
+  "scope": "Software tests, simulated echoes/clock and isolated loopback MQTT; no hardware actuation or flashing",
+  "native_programs": 40,
+  "python_programs": 9,
+  "host_all_passed": true,
+  "gui_test_cases": 137,
+  "broker_checks": {
+    "broker": 13,
+    "manual": 8,
+    "diagnostics": 10,
+    "features": 11
+  },
+  "broker_check_total": 42,
+  "coarse_angles_deg": [
+    30,
+    60,
+    90,
+    120,
+    150
+  ],
+  "fine_angles_example_deg": [
+    80,
+    85,
+    90,
+    95,
+    100
+  ],
+  "fine_step_deg": 5,
+  "readings_per_median": 3,
+  "max_attempts_per_angle": 5,
+  "coarse_then_fine_then_stopped": true,
+  "model_results": [
+    {
+      "scenario": 8,
+      "synthetic_duration_ms": 2420,
+      "coarse_valid_medians": 5
+    },
+    {
+      "scenario": 9,
+      "synthetic_duration_ms": 2544,
+      "coarse_valid_medians": 4
+    },
+    {
+      "scenario": 10,
+      "synthetic_duration_ms": 1930,
+      "coarse_valid_medians": 0
+    },
+    {
+      "scenario": 12,
+      "synthetic_duration_ms": 1310,
+      "coarse_valid_medians": 5
+    },
+    {
+      "scenario": 14,
+      "synthetic_duration_ms": 2520,
+      "coarse_valid_medians": 5
+    },
+    {
+      "scenario": 15,
+      "synthetic_duration_ms": 3140,
+      "coarse_valid_medians": 5
+    },
+    {
+      "scenario": 16,
+      "synthetic_duration_ms": 2644,
+      "coarse_valid_medians": 4
+    },
+    {
+      "scenario": 17,
+      "synthetic_duration_ms": 2480,
+      "coarse_valid_medians": 5
+    },
+    {
+      "scenario": 18,
+      "synthetic_duration_ms": 2360,
+      "coarse_valid_medians": 5
+    },
+    {
+      "scenario": 19,
+      "synthetic_duration_ms": 2320,
+      "coarse_valid_medians": 5
+    },
+    {
+      "scenario": 20,
+      "synthetic_duration_ms": 3140,
+      "coarse_valid_medians": 5
+    },
+    {
+      "scenario": 22,
+      "synthetic_duration_ms": 3140,
+      "coarse_valid_medians": 5
+    },
+    {
+      "scenario": 25,
+      "synthetic_duration_ms": 2420,
+      "coarse_valid_medians": 5
+    }
+  ],
+  "hardware_fine_scan_verified": false,
+  "profiles": {
+    "robocar_full_system.uf2": {
+      "bytes": 868352,
+      "sha256": "6e6e9cdf6be2e0ae78d3354b794543af4d0d368446127b3b15a75fbce0024cce",
+      "static_main_ram_bytes": 67076,
+      "protocol": {
+        "wire_tag": 3,
+        "full_meaningful_bits": 1075,
+        "full_bytes": 135,
+        "heartbeat_bytes": 11,
+        "feature_revision": 2
+      }
+    },
+    "robocar_mqtt_bench.uf2": {
+      "bytes": 871424,
+      "sha256": "d490ea87c79646f4b166df443be83f9cbfc38bcd4a6a6a4d48d287d89c0d1051",
+      "static_main_ram_bytes": 67092,
+      "protocol": {
+        "wire_tag": 3,
+        "full_meaningful_bits": 1075,
+        "full_bytes": 135,
+        "heartbeat_bytes": 11,
+        "feature_revision": 2
+      }
+    },
+    "robocar_line_follow_test.uf2": {
+      "bytes": 864768,
+      "sha256": "355d764004ce3b3ec2fb811f3b0538d4b8ec54d9103dfd833ba1f6a0c4fa0c54",
+      "static_main_ram_bytes": 67076,
+      "protocol": {
+        "wire_tag": 3,
+        "full_meaningful_bits": 1075,
+        "full_bytes": 135,
+        "heartbeat_bytes": 11,
+        "feature_revision": 2
+      }
+    }
+  }
+}

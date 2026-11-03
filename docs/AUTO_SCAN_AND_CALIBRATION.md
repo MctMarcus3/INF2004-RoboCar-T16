@@ -139,8 +139,9 @@ measured waveform, servo power voltage or shaft position.
 
 Known PWM faults suppress profile/width validity and movement permission.
 Correct registers still cannot detect a wrong physical port, reversed/loose
-plug, inadequate supply, jammed linkage or failed servo. The user's stationary
-servo report is unresolved. Check the actual three-wire GP12 connection and
+plug, inadequate supply, jammed linkage or failed servo. The user subsequently
+reported that a loose connector caused the stationary servo and that movement
+was restored. This does not calibrate physical angles. Check the three-wire GP12 connection and
 power with the robot off before moving plugs; observe rotation during a manual
 scan. A changing displayed angle does not establish physical movement.
 
@@ -155,19 +156,22 @@ unavailable until independent physical calibration/validation exists.
 ## Representation and verification
 
 Full telemetry retains its original 840-bit v3 prefix and appends feature
-revision 1: **1022 meaningful bits / 128 bytes / two checked zero padding bits**.
+revision 2: **1075 meaningful bits / 135 bytes / five checked zero padding bits**.
+The 53 added bits carry the targeted flag, fine-window start and five 9-bit
+medians; see [the two-stage guide](TWO_STAGE_SCAN.md). Archived revision-1
+128-byte snapshots remain readable without fine data.
 The 105-byte v3 and 102-byte v2 frames remain readable for archived data; they
 cannot enable new feature commands. Heartbeat stays 84 bits / 11 bytes.
 
 | Added data | Representation / checked range |
 |---|---|
-| Feature revision | 2-bit revision domain 0..3; current decoder accepts 1. |
+| Feature revision | 2-bit revision domain 0..3; current decoder accepts 1 or 2 at their exact archived/current frame lengths. |
 | Auto scan enabled / interval / state | 1 / 7 / 3 bits; interval offset 0..118 means 1000+500n ms; eight states. |
 | Last duration / current elapsed / progress | 16 / 16 / 5 bits; milliseconds saturate at 65535, zero unmeasured; 0..18 medians. |
 | Per-sweep PWM fault latch | 1 bit; any observed PWM fault invalidates that entire sweep even if the registers recover. |
 | Servo register status / compare | 3 / 12 bits; status 0..5, compare 0..2500 µs. |
 | Calibration status / reason / progress / retained | 3 / 3 / 8 / 1 bits; six states, eight reasons, 0..200 samples, boolean. |
-| Calibration sequence / each bias | 16 / 9 bits; wrapping sequence, −153..153 mg encoded with offset153. |
+| Calibration sequence / each bias | 16 / 9 bits; wrapping sequence, âˆ’153..153 mg encoded with offset153. |
 | Manual result valid / result / sequence | 1 / 4 / 16 bits; boolean, twelve results, wrapping sequence. |
 | Wi-Fi / MQTT / Wi-Fi phase / IPv4 | 1 / 1 / 3 / 32 bits; boolean links, phase0..6, full network-order IPv4. |
 

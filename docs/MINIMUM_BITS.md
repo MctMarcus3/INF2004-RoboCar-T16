@@ -1,6 +1,6 @@
 # CSC16 minimum-bit representation and measured storage
 
-Current automatic-scan, calibration, command-feedback and 128-byte protocol instructions: [Auto scan and calibration guide](AUTO_SCAN_AND_CALIBRATION.md).
+Current two-stage scan instructions: [Coarse and fine scan](TWO_STAGE_SCAN.md). Automatic-scan, calibration and command-feedback instructions: [Auto scan and calibration guide](AUTO_SCAN_AND_CALIBRATION.md).
 
 Change Requirement 1 applies to CSC16. It covers application state, sensing,
 faults, shared snapshots, inter-task messages and transmitted data. It does not
@@ -191,7 +191,7 @@ or firmware build output is changed.
 
 | Record | Scalar reference bytes | Current ARM bytes | Bytes saved |
 |---|---:|---:|---:|
-| RobotState | 400 | 184 | 216 |
+| RobotState | 416 | 192 | 224 |
 | MotionRequest / MotionPlan | 28 / 32 | 12 / 20 | 16 / 12 |
 | NavigationCore | 60 | 24 | 36 |
 | ObstacleProfile / scan task state | 36 / 44 | 8 / 8 | 28 / 36 |
@@ -215,7 +215,7 @@ or firmware build output is changed.
 | Diagnostic queue indices/count | 12 | 4 | 8 |
 | Diagnostic previous-state/change flags | 24 | 8 | 16 |
 
-All 39 results, including unchanged legacy/helper records and optional bench state, are in
+All 40 results, including unchanged legacy/helper records and optional bench state, are in
 [representation.csv](../validation/representation.csv). **Do not sum this table**:
 aggregates contain other listed records and actual instance counts differ.
 ABI padding explains the measured zero-saving rows. The 33-bit encoder
@@ -243,7 +243,7 @@ manifest hash/time used; rerun after relinking for an updated snapshot.
 
 ## Binary message evidence
 
-The active full-system frame is **1022 meaningful bits = 128 bytes**, with two
+The active full-system frame is **1075 meaningful bits = 135 bytes**, with five
 checked zero padding bits. It retains the original 840-bit v3 prefix. The heartbeat is **84 meaningful bits = 11 bytes**, with four checked
 zero padding bits. Both carry version3 in two bits, a simulator/hardware bit,
 32-bit boot session and sequence/uptime fields. The full field offsets/widths
@@ -266,10 +266,10 @@ symbol6 + action3 + five zero bits). The kernel command buffer has a 128-byte
 budget and maximum message size two; it copies explicit lengths including
 embedded zero bytes. The eight-byte decoded RobotCommand is not the transmitted
 format. A legacy 26-byte codec remains for archived diagnostics/tests; the full
-firmware publishes the current 128-byte feature frame.
+firmware publishes the current 135-byte feature frame.
 
 For the shared full-protocol golden fixture, the same ordered raw field/value
-object encoded as compact JSON is **2067 bytes**, versus **128 bytes** binary:
+object encoded as compact JSON is **2162 bytes**, versus **135 bytes** binary:
 **93.81% less payload**. The script reproduces this result with compact JSON
 separators. It is a controlled like-for-like representation comparison, not a
 historical traffic capture. MQTT topics, packet headers, TCP/IP and Wi-Fi framing
@@ -347,3 +347,55 @@ offline phase and three-bit stop reason. No RobotState member or IPC container
 was added. Static RAM for each real image is recorded in its firmware manifest;
 the four-byte clock is an attributable allocation, not a claim that whole-image
 RAM differs by exactly four bytes after linking/optimization.
+
+## Targeted fine-scan revision 2 (supersedes revision-1 payload sizes)
+
+| New value | Range / precision | Retained / wire bits |
+|---|---|---:|
+| `scan_targeted` | mission coarse + local fine versus detailed diagnostic | 1 |
+| `fine_start_offset` | 0 absent; 1..101 encode first angle 30..130° | 7 |
+| Fine medians F1–F5 | 0 unknown; 1..400 cm at 1 cm resolution | 5 × 9 = 45 |
+
+Five fine angles derive from the first angle at fixed 5° steps, so no redundant
+angle array is retained/transmitted. The six-byte retained array has three
+checked zero padding bits. A uint32 per value would waste range bits; samples
+remain packed across task snapshots and the radio bridge under existing locks.
+Native counter/arithmetic workspace is not claimed as packed storage.
+
+These **53 extra meaningful bits** extend 1022 to **1075 bits / 135 bytes**, with
+five checked zero padding bits in the final wire byte. The bridge snapshot grows
+from 128 to 135 bytes and retains a compile-time equality check against the
+encoder. Heartbeat and command formats do not change. Feature tag 2 is checked
+against exact length; revision 1 (128 bytes) remains readable with absent fine
+fields. Reserved window offsets, distances above 400, nonzero padding and fine
+returns without a window are rejected. Fine count and angle list are derived.
+
+The current ARM ABI, scalar-reference RAM comparison and same-field binary/JSON
+message-size measurements are regenerated in `validation/representation.json`
+and the accompanying CSV inventories. Linked RAM is recorded separately per image;
+it is not inferred from field-bit totals. Physical accuracy remains unmeasured.
+
+Measured revision-2 values: **RobotState 192 bytes versus 416 bytes** in the
+controlled scalar reference; **135 binary bytes versus 2162 compact JSON bytes**
+for the same raw fields (93.76% smaller, excluding transport overhead). Static
+main RAM is **67076 bytes full-system / 67092 bench / 67076 line-only**.
+
+## Stage 3 profiling (same revision-2 wire/storage contract)
+
+No additional retained member or wire bit is needed. `closest_distance_cm` (9
+bits) and `closest_angle_deg` (8 bits) locate the sampled surface. In targeted
+mode, `apparent_width_cm` (10 bits, 0..800 cm) now carries the uncalibrated
+edge-midpoint estimate, gated by `apparent_width_available` (1 bit). In detailed
+mode it retains its sampled-span meaning. `width_valid` stays false; local
+targeted profiling does not set navigation-map validity or side clearances.
+
+The pure Stage 3 computation uses at most ten transient 16-bit observations:
+7-bit angle offset (0..120) and 9-bit range (0 unknown, 1..400 cm). It uses ten
+native int32 values to sort projected depths, with Q15 fixed-point and int64
+multiply/divide intermediates. This bounded arithmetic workspace is not retained
+state, an IPC record or a claimed physical stack measurement. No floating-point
+application code is introduced. Existing snapshot locks and the final scan
+ownership check protect publication. The GUI derives x/y coordinates, sampling
+brackets and model-centre coordinates from the same observations instead of
+storing/transmitting redundant numeric fields. Telemetry remains **1075 bits /
+135 bytes**; record and linked-image measurements are regenerated separately.

@@ -12,7 +12,7 @@ fields = [(name, int(bits)) for name, bits in re.findall(
     r"ROBOT_FIELD\((\w+),\s*(\d+)\)",
     (root / "app_program/robot_wire_fields.def").read_text(encoding="utf-8"))]
 assert fields == list(p.FULL_FIELDS)
-assert p.FULL_BITS == 1022 and p.FULL_BYTES == 128
+assert p.FULL_BITS == 1075 and p.FULL_BYTES == 135
 packet = bytes.fromhex((root / "tests/full_protocol_golden.hex").read_text(encoding="utf-8"))
 s = p.decode_telemetry(packet)
 assert s["source"] == "pico" and s["session_id"] == 0x12345678 and s["sequence"] == 0x3210
@@ -22,9 +22,9 @@ assert s["height_valid"] == 1 and s["height_source"] == 1
 assert [s[key] for key in ("range_age_ms", "profile_age_ms", "line_age_ms", "motion_age_ms")] == [40, 60, 20, 40]
 assert s["scan_distances_cm"] == [0, 1, 4, 12, 33, 70, 100, 200, 250, 300, 350, 399, 400]
 assert p.encode_telemetry(s) == packet
-assert len(packet) == 128 and not packet[-1] & 0xe0
+assert len(packet) == 135 and not packet[-1] & 0xf8
 assert s["start_blockers"] == 0x603 and s["manual_test_enabled"] == 0
-expected_extension = dict(feature_revision=1, auto_scan_enabled=1, auto_scan_period_ms=60000,
+expected_extension = dict(feature_revision=2, auto_scan_enabled=1, auto_scan_period_ms=60000,
     auto_scan_state=7, scan_duration_ms=8123, scan_elapsed_ms=4321, scan_progress=18,
     servo_pwm_status=1, servo_pulse_us=1444, imu_calibration_status=4,
     imu_calibration_progress=199, imu_calibration_retained=1, imu_calibration_sequence=0xbeef,
@@ -51,7 +51,7 @@ old = p.decode_telemetry(bytes(legacy))
 assert old["version"] == 2 and "manual_test_enabled" not in old and "feature_revision" not in old
 
 raw = p._unpack(p.FULL_FIELDS, packet)
-invalid_fields = {"feature_revision": (0, 2, 3), "auto_scan_period_offset": (119, 127),
+invalid_fields = {"feature_revision": (0, 1, 3), "auto_scan_period_offset": (119, 127),
     "scan_progress": (19, 31), "servo_pwm_status": (6, 7), "servo_pulse_us": (2501, 4095),
     "imu_calibration_status": (6, 7), "imu_calibration_progress": (201, 255),
     "imu_calibration_bias_x": (307, 511), "imu_calibration_bias_y": (307,),
@@ -66,8 +66,8 @@ for name, values in invalid_fields.items():
             pass
         else:
             raise AssertionError(("Reserved feature value accepted", name, value))
-assert p.decode_telemetry(packet[:-1] + bytes([packet[-1] | 0x20]))["scan_pwm_fault"] == 1
-for pad in (0x40, 0x80, 0xc0):
+assert p.decode_telemetry(packet[:127] + bytes([packet[127] | 0x20]) + packet[128:])["scan_pwm_fault"] == 1
+for pad in (0x08, 0x40, 0x80, 0xf8):
     bad = packet[:-1] + bytes([packet[-1] | pad])
     try:
         p.decode_telemetry(bad)
@@ -158,4 +158,4 @@ except ValueError:
     pass
 else:
     raise AssertionError("Invalid heartbeat padding accepted")
-print("Full protocol: 1022-bit C golden, v3/v2 archived frames, all65536 command words, 238 auto-scan settings, 1000 extended round trips and reserved ranges/padding passed.")
+print("Full protocol: 1075-bit C golden, v3/v2 archived frames, all65536 command words, 238 auto-scan settings, 1000 extended round trips and reserved ranges/padding passed.")

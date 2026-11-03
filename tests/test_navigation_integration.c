@@ -95,7 +95,8 @@ static void test_obstacle_coarse_hold(void)
     }
     s.profile_ready = 1;
     s.profile_sequence = 1;
-    s.scan_progress = 5;
+    s.scan_progress = 10;
+    s.scan_targeted = 1;
     s.profile_valid = 1; /* Even this cannot authorize a sparse-map bypass. */
     s.left_clearance_cm = s.right_clearance_cm = 200;
     navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 500);
@@ -231,7 +232,7 @@ static void test_barcode(void)
     assert(!barcode_decoder_segment(&d, 200001, false, &out));
     assert(!d.collecting);
 }
-static void test_scenario(void)
+static void test_legacy_full_map_scenario(void)
 {
     NavigationCore n;
     navigation_core_init(&n);
@@ -260,6 +261,11 @@ static void test_scenario(void)
         }
         if (n.state == NAV_SCAN && !profile)
         {
+            /* Historical full-map planner coverage only. The current real
+             * perception task marks mission results targeted and never takes
+             * this detour branch; test_obstacle_coarse_hold covers that guard. */
+            s.scan_targeted = 0;
+            s.scan_progress = 18;
             s.profile_ready = 1;
             s.profile_valid = 1;
             s.profile_sequence++;
@@ -334,7 +340,7 @@ int main(void)
     test_obstacle_coarse_hold();
     test_profile();
     test_barcode();
-    test_scenario();
+    test_legacy_full_map_scenario();
     puts("Integrated navigation: encoder distance/turn/watchdog, packed13-ray profile, framed "
          "Code39, autonomous stop-scan-bypass-sweep-reacquisition, invalid-range safe hold passed "
          "(simulated). ");

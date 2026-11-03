@@ -114,6 +114,8 @@ def contract(record: str, name: str, ctype: str, bits: int | None,
     if count is not None:
         if name == "scan_distances":
             return "13 x 9-bit values (0 invalid, 1..400 cm); three zero padding bits"
+        if name == "fine_distances":
+            return "5 x 9-bit medians (0 unknown, 1..400 cm); three zero pad bits; 5-degree steps"
         if name == "widths":
             return "9 x 18-bit unsigned widths, 0..200000 us or um; six zero padding bits"
         if ctype == "char":
@@ -130,6 +132,8 @@ def contract(record: str, name: str, ctype: str, bits: int | None,
                 "auto_scan_period_offset": "0..118; minimum interval = 1000 + 500*n ms"}[name]
     if name in ("wifi_phase",):
         return "seven connection phases, 0..6"
+    if name == "fine_start_offset":
+        return "0 absent; 1..101 -> first fine angle 30..130 degrees, five medians at 5-degree spacing"
     if name == "wifi_elapsed_sec":
         return "0..4294967 seconds from full uint32 millisecond difference / 1000"
     if name in ("current_action", "action"):
@@ -342,8 +346,8 @@ def wire_inventory(root: Path) -> list[dict]:
         bits = int(count)
         rows.append(dict(field=name, bit_offset=offset, bits=bits))
         offset += bits
-    if offset != 1022:
-        raise ValueError(f"Full wire schema changed: expected 1022 bits, got {offset}; update evidence")
+    if offset != 1075:
+        raise ValueError(f"Full wire schema changed: expected 1075 bits, got {offset}; update evidence")
     return rows
 
 
@@ -437,7 +441,7 @@ def main() -> None:
                  "atomic_container_bytes": {name: measurements["current"][("size", name)]
                                             for name in ("atomic_uchar", "atomic_ushort", "atomic_uint")},
                  "fields": fields, "full_wire_fields": wire,
-                 "full_wire_bits": 1022, "full_wire_bytes": 128, "full_wire_padding_bits": 2, "heartbeat_bits": 84,
+                 "full_wire_bits": 1075, "full_wire_bytes": 135, "full_wire_padding_bits": 5, "heartbeat_bits": 84,
                  "heartbeat_bytes": 11, "heartbeat_padding_bits": 4,
                  "commands": {"status_bits": 3, "status_bytes": 1, "status_padding_bits": 5,
                               "scan_bits": 3, "scan_bytes": 1, "scan_padding_bits": 5,

@@ -13,20 +13,63 @@
 static uint64_t clock_us;
 static unsigned scenario, polls, delays;
 static unsigned readback_calls, last_readback_pulse;
-static unsigned trace[10], trace_count, completed_at;
+static unsigned trace[24], trace_count, completed_at;
+static unsigned angle_polls[5], angle_raw[5], angle_filtered[5];
+static unsigned angle_median[5], angle_valid[5], angle_attempts[5];
+static unsigned fine_polls[5], fine_median[5], fine_counts[5], fine_tries[5];
 static bool mission;
 static NavigationCore mission_core;
 static int angle;
 static jmp_buf finished;
+static unsigned coarse_cm(unsigned i)
+{
+    if (scenario >= 26U) return i == 2U ? 40U : 150U;
+    if (scenario == 25U) return 23U; /* Equal coarse medians select forward. */
+    if (scenario >= 17U && scenario <= 19U)
+        return i == (scenario == 17U ? 1U : scenario == 18U ? 3U : 4U) ? 22U : 100U+i;
+    return 22U+i*11U;
+}
+static unsigned expected_fine(unsigned i)
+{
+    if (scenario == 20U || (scenario == 27U && i == 0U)) return 0;
+    if (scenario >= 26U) return i == 0U || i == 4U ? 150U : 40U;
+    return 29U+i;
+}
 void robot_diagnostics_sonar_raw(uint32_t now, unsigned a, unsigned phase, int cm, unsigned attempt)
 {
-    (void)now; (void)a; (void)phase; (void)cm; (void)attempt;
+    (void)now; (void)cm;
+    if (scenario >= 14U && phase == 1U)
+    {
+        assert(a >= 30U && a <= 150U && a % 30U == 0U);
+        unsigned i = a / 30U - 1U;
+        assert(!angle_filtered[i]);
+        assert(attempt == ++angle_raw[i] && attempt == angle_polls[i]);
+    }
 }
 void robot_diagnostics_sonar_ray(uint32_t now, unsigned a, unsigned phase, unsigned cm,
                                 unsigned count, unsigned attempts)
 {
-    (void)now; (void)phase; (void)cm; (void)count; (void)attempts;
-    if (scenario == 13 && a == 30U)
+    (void)now;
+    if (scenario >= 14U && phase == 1U)
+    {
+        unsigned i = a / 30U - 1U;
+        assert(i < 5U && !angle_filtered[i]++);
+        assert(attempts == angle_polls[i] && attempts == angle_raw[i]);
+        angle_median[i] = cm;
+        angle_valid[i] = count;
+        angle_attempts[i] = attempts;
+    }
+    if (scenario >= 14U && phase == 2U)
+    {
+        unsigned start = robot_state_get()->fine_start_offset + 29U;
+        unsigned i = (a-start)/5U;
+        assert(i < 5U && a == start+5U*i);
+        fine_median[i] = cm;
+        fine_counts[i] = count;
+        fine_tries[i] = attempts;
+    }
+    if ((scenario == 13 && a == 30U) || (scenario == 23 && phase == 1U && a == 150U) ||
+        (scenario == 24 && phase == 2U))
     {
         /* Local stop after the filtered sample but before the next servo write. */
         RobotState *s = robot_state_get();
@@ -47,7 +90,12 @@ void servo_set_angle(INT value)
 {
     if (mission && value - ROBOT_SERVO_OFFSET_DEG != angle)
     {
-        assert(trace_count < 10U);
+        if (scenario >= 14U && angle >= 30 && angle <= 150 &&
+            robot_state_get()->scan_status == SCAN_ACQUIRING &&
+            robot_state_get()->scan_progress <= 5U && robot_state_get()->scan_progress &&
+            robot_state_get()->scan_phase == 1U)
+            assert(angle_filtered[(unsigned)angle / 30U - 1U] == 1U);
+        assert(trace_count < 24U);
         trace[trace_count++] = (unsigned)(value - ROBOT_SERVO_OFFSET_DEG);
         assert(robot_state_get()->motor_stopped && !robot_state_get()->motion_busy);
     }
@@ -59,7 +107,8 @@ unsigned servo_read_pwm_status(INT value, unsigned *pulse)
     ++readback_calls;
     *pulse = 1000U + (unsigned)value * 1000U / 180U;
     last_readback_pulse = *pulse;
-    return scenario == 6 || ((scenario == 7 || scenario == 12) && value == 60 + ROBOT_SERVO_OFFSET_DEG) ? 3U : 1U;
+    return scenario == 6 || ((scenario == 7 || scenario == 12) && value == 60 + ROBOT_SERVO_OFFSET_DEG) ||
+        (scenario == 28U && robot_state_get()->profile_ready && value == 90 + ROBOT_SERVO_OFFSET_DEG) ? 3U : 1U;
 }
 void ultrasonic_init(void)
 {
@@ -87,6 +136,72 @@ bool ultrasonic_poll(uint32_t now, INT *cm)
     if (scenario == 4)
     {
         *cm = 80; /* wall/fixed sensor: edges cannot be resolved */
+    }
+    if (scenario >= 14U && robot_state_get()->scan_phase == 1U)
+    {
+        assert(angle >= 30 && angle <= 150 && angle % 30 == 0);
+        unsigned i = (unsigned)angle / 30U - 1U;
+        unsigned attempt = angle_polls[i]++;
+        int expected = (int)coarse_cm(i);
+        /* Deliberately distinct readings: a large outlier must not become an
+         * average, first/last return, or contaminate the next angle's median. */
+        const unsigned order[6][3] = {
+            {0, 1, 2}, {0, 2, 1}, {1, 0, 2},
+            {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+        const int values[3] = {expected - 1, expected, 350};
+        if (scenario == 15U)
+        {
+            /* Three valid returns, with two intervening invalid echoes. */
+            const int retry[5] = {-1, 350, -1, expected, expected - 1};
+            assert(attempt < 5U);
+            *cm = retry[attempt];
+        }
+        else if (scenario == 16U && i == 2U)
+        {
+            /* Two valid returns are insufficient, even if both look sensible. */
+            const int missing[5] = {expected, -1, expected - 1, -1, -1};
+            assert(attempt < 5U);
+            *cm = missing[attempt];
+        }
+        else
+        {
+            assert(attempt < 3U);
+            *cm = values[order[(i + (scenario == 16U ? 1U : 0U)) % 6U][attempt]];
+        }
+    }
+    if (scenario >= 14U && robot_state_get()->scan_phase == 2U &&
+        robot_state_get()->scan_status == SCAN_ACQUIRING)
+    {
+        unsigned start = robot_state_get()->fine_start_offset + 29U;
+        assert((unsigned)angle >= start && (unsigned)angle <= start+20U);
+        unsigned i = ((unsigned)angle-start)/5U;
+        unsigned attempt = fine_polls[i]++;
+        int expected = (int)expected_fine(i);
+        if (!expected)
+        {
+            assert(attempt < 5U);
+            *cm = -1;
+        }
+        else if (scenario == 22U)
+        {
+            const int values[5] = {-1, expected, -1, 350, expected-1};
+            assert(attempt < 5U);
+            *cm = values[attempt];
+        }
+        else
+        {
+            const int values[3] = {350, expected-1, expected};
+            assert(attempt < 3U);
+            *cm = values[attempt];
+        }
+        if (scenario == 21U && i == 0 && attempt == 1)
+        {
+            RobotState *s = robot_state_get();
+            s->is_running = 0;
+            s->safety_stop = 1;
+            s->auto_scan_enabled = 0;
+            ++s->control_epoch;
+        }
     }
     if (scenario == 3 && polls == 5)
     {
@@ -126,7 +241,8 @@ ER tk_dly_tsk(RELTIM ms)
     clock_us += (uint64_t)ms * 1000U;
     assert(++delays < 20000U);
     RobotState *s = robot_state_get();
-    assert(s->servo_pwm_status == (scenario == 6 || ((scenario == 7 || scenario == 12) && angle == 60) ? 3U : 1U));
+    assert(s->servo_pwm_status == (scenario == 6 || ((scenario == 7 || scenario == 12) && angle == 60) ||
+        (scenario == 28U && s->profile_ready && angle == 90) ? 3U : 1U));
     assert(s->servo_pulse_us == last_readback_pulse);
     if (s->scan_angle_deg != (unsigned)angle)
         fprintf(stderr, "ANGLE_MISMATCH scenario=%u delays=%u requested=%u actual_stub=%d pulse=%u last_readback=%u\n",
@@ -248,7 +364,7 @@ int main(void)
                    !s->profile_valid && s->scan_status == SCAN_PARTIAL);
         }
     }
-    for (scenario = 8; scenario <= 13; ++scenario)
+    for (scenario = 8; scenario <= 28; ++scenario)
     {
         *s = (RobotState){0};
         s->application_ready = s->ultrasonic_enabled = s->motor_stopped = s->is_running = 1;
@@ -259,44 +375,89 @@ int main(void)
         mission_core.state = NAV_SCAN;
         mission = true;
         trace_count = completed_at = 0;
+        for (unsigned i = 0; i < 5; ++i)
+        {
+            angle_polls[i] = angle_raw[i] = angle_filtered[i] =
+                angle_median[i] = angle_valid[i] = angle_attempts[i] = 0;
+            fine_polls[i] = fine_median[i] = fine_counts[i] = fine_tries[i] = 0;
+        }
         angle = -1;
         clock_us = 1000000;
         polls = delays = readback_calls = 0;
         if (!setjmp(finished)) perception_task(0, NULL);
         assert(angle == 90 && !s->is_running && s->motor_stopped && !s->auto_scan_enabled);
-        if (scenario == 11 || scenario == 13)
+        if (scenario == 11 || scenario == 13 || scenario == 21 || scenario == 23 || scenario == 24)
         {
             assert(s->scan_status == SCAN_ABORTED && !s->profile_ready);
             if (scenario == 13)
                 assert(trace_count == 3 && trace[0] == 90 && trace[1] == 30 && trace[2] == 90);
+            if (scenario == 21) assert(trace_count == 8 && fine_polls[0] == 2 && !fine_polls[1]);
+            if (scenario == 23) assert(trace_count == 7 && !s->fine_start_offset && !fine_polls[0]);
+            if (scenario == 24) assert(trace_count == 8 && fine_polls[0] == 3 && !fine_polls[1]);
             continue;
         }
-        const unsigned expected[] = {90, 30, 60, 90, 120, 150, 90};
-        assert(trace_count == sizeof(expected) / sizeof(expected[0]));
+        bool fine = scenario != 10U && scenario != 12U;
+        unsigned start = scenario >= 14U ? 30U : 80U;
+        if (scenario == 17U) start = 50;
+        if (scenario == 18U) start = 110;
+        if (scenario == 19U) start = 130;
+        if (scenario == 25U) start = 80;
+        if (scenario >= 26U) start = 80;
+        const unsigned expected[] = {90, 30, 60, 90, 120, 150,
+                                    fine ? start : 90, start+5, start+10, start+15, start+20, 90};
+        assert(trace_count == (fine ? 12U : 7U));
         for (unsigned i = 0; i < trace_count; ++i) assert(trace[i] == expected[i]);
-        assert(s->scan_progress == 5 && s->profile_ready && s->profile_sequence == 1);
-        assert(!s->profile_valid && !s->width_valid && !s->apparent_width_available);
-        assert(!s->apparent_width_cm && !s->left_clearance_cm && !s->right_clearance_cm);
+        assert(s->scan_progress == (fine ? 10U : 5U) && s->profile_ready && s->profile_sequence == 1);
+        assert(s->scan_targeted && s->fine_start_offset == (fine ? start-29U : 0U));
+        assert(!s->profile_valid && !s->width_valid);
+        assert(!s->left_clearance_cm && !s->right_clearance_cm);
+        if (scenario == 26U) assert(s->apparent_width_available && s->apparent_width_cm >= 10U && s->apparent_width_cm <= 11U);
+        if (scenario == 27U) assert(!s->apparent_width_available);
+        if (scenario == 28U) assert(!s->apparent_width_available && s->scan_pwm_fault && s->servo_pwm_status == 3U);
         for (unsigned i = 0; i < 13; ++i)
             if (i % 3U) assert(!obstacle_distance_get(s->scan_distances, i));
-        assert(s->scan_valid_rays == (scenario == 10 ? 0U : scenario == 9 ? 4U : 5U));
+        assert(s->scan_valid_rays == (scenario == 10 ? 0U :
+                                      scenario == 9 || scenario == 16 ? 4U : 5U));
         assert(s->scan_status == (scenario == 10 ? SCAN_NO_RETURNS :
-                                  scenario == 9 || scenario == 12 ? SCAN_PARTIAL : SCAN_COMPLETE));
-        assert(s->scan_pwm_fault == (scenario == 12));
+                                  scenario == 9 || scenario == 12 || scenario == 16 || scenario == 20 || scenario == 27 || scenario == 28 ? SCAN_PARTIAL : SCAN_COMPLETE));
+        assert(s->scan_pwm_fault == (scenario == 12 || scenario == 28));
+        if (scenario >= 14U)
+        {
+            for (unsigned i = 0; i < 5; ++i)
+            {
+                bool missing = scenario == 16U && i == 2U;
+                unsigned expected = missing ? 0U : coarse_cm(i);
+                unsigned attempts = scenario == 15U || missing ? 5U : 3U;
+                assert(angle_filtered[i] == 1U && angle_valid[i] == (missing ? 2U : 3U));
+                assert(angle_median[i] == expected && angle_attempts[i] == attempts);
+                assert(angle_polls[i] == attempts && angle_raw[i] == attempts);
+                assert(obstacle_distance_get(s->scan_distances, i * 3U) == expected);
+                assert(fine_counts[i] == (!expected_fine(i) ? 0U : 3U));
+                assert(fine_polls[i] == (!expected_fine(i) || scenario == 22U ? 5U : 3U));
+                assert(fine_tries[i] == fine_polls[i]);
+                assert(fine_median[i] == expected_fine(i));
+            }
+            assert(s->closest_angle_deg == (scenario >= 26U ? 90U : start));
+            assert(s->closest_distance_cm == (scenario >= 26U ? 40U : scenario == 20U ? 22U : 29U));
+            printf("MEDIAN_COARSE scenario=%u: all five angles keep three readings independent, "
+                   "reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\n",
+                   scenario);
+        }
         printf("MODEL_COARSE scenario=%u duration_ms=%u rays=%u, exact five angles, center return, two-second stopped hold\n",
                scenario, s->scan_duration_ms, s->scan_valid_rays);
-        if (scenario <= 10)
+        if (scenario <= 10 || (scenario >= 14 && scenario <= 16) || scenario >= 26)
         {
             buddy4_snapshot_t imu = {0};
             uint8_t packet[ROBOT_FULL_BYTES];
             assert(robot_full_encode(s, &imu, 0, 0x12345678, (uint16_t)scenario,
                                      (uint32_t)(clock_us / 1000U), 200, packet));
-            printf("COARSE_PACKET ");
+            printf(scenario >= 26 ? "PROFILE_PACKET " : scenario >= 14 ? "MEDIAN_PACKET " : "COARSE_PACKET ");
             for (unsigned i = 0; i < sizeof(packet); ++i) printf("%02x", packet[i]);
             puts("");
         }
     }
     puts("Diagnostic scan: real acquisition task, complete/partial/no-echo/canceled scans, center "
          "return, coherent angle/readback, persistent/transient PWM fault rejection, stopped-only ownership "
-         "and readiness masks passed (sensor I/O simulated).");
+         "and readiness masks passed; per-angle three-reading medians, all six input orders, "
+         "outliers, missing-echo retries and insufficient-sample rejection passed (sensor I/O simulated).");
 }

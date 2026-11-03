@@ -1,0 +1,68 @@
+{
+  "utc": "2026-11-03T13:49:56.540666+00:00",
+  "scope": "Software and synthetic geometry / clock / GPIO, isolated loopback MQTT, offscreen Qt. No physical robot actuation or flashing.",
+  "native_programs": 41,
+  "python_suites": 9,
+  "gui_cases": 146,
+  "all_host_passed": true,
+  "qt_scales": [
+    1,
+    1.25,
+    1.5
+  ],
+  "broker_checks": {
+    "broker": 13,
+    "manual": 8,
+    "diagnostics": 10,
+    "features": 13
+  },
+  "broker_check_total": 44,
+  "independent_trigonometric_reference_distances": 60,
+  "actual_acquisition_encoder_pc_profile_cases": 3,
+  "user_log_missing_edge_case_replayed": true,
+  "recenter_pwm_fault_latched_and_rejected": true,
+  "wire_bits": 1075,
+  "wire_bytes": 135,
+  "no_added_retained_members_or_wire_fields": true,
+  "physical_width_valid": false,
+  "hardware_accuracy_verified": false,
+  "robot_held_stopped_after_profiling": true,
+  "profiles": {
+    "robocar_full_system.uf2": {
+      "bytes": 872448,
+      "sha256": "85c35a5b56875cebfe8969aa5207f901e9eff34d24eca9c0b51d7b51edb778d3",
+      "static_main_ram_bytes": 67076,
+      "protocol": {
+        "wire_tag": 3,
+        "full_meaningful_bits": 1075,
+        "full_bytes": 135,
+        "heartbeat_bytes": 11,
+        "feature_revision": 2
+      }
+    },
+    "robocar_mqtt_bench.uf2": {
+      "bytes": 875520,
+      "sha256": "9b6aff1fab98adb57886c8308c3a0fa1289062e1860f3b6605e07f1c2940840e",
+      "static_main_ram_bytes": 67092,
+      "protocol": {
+        "wire_tag": 3,
+        "full_meaningful_bits": 1075,
+        "full_bytes": 135,
+        "heartbeat_bytes": 11,
+        "feature_revision": 2
+      }
+    },
+    "robocar_line_follow_test.uf2": {
+      "bytes": 868352,
+      "sha256": "923268ffa1838e254f1f1e7dfa06da959ee926f0c1d88e002dfc83dffb027cee",
+      "static_main_ram_bytes": 67076,
+      "protocol": {
+        "wire_tag": 3,
+        "full_meaningful_bits": 1075,
+        "full_bytes": 135,
+        "heartbeat_bytes": 11,
+        "feature_revision": 2
+      }
+    }
+  }
+}

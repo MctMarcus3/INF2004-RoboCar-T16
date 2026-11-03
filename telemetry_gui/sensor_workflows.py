@@ -117,7 +117,7 @@ class AutoScanPanel(QGroupBox):
         now = time.monotonic() if now is None else now
         supported = data.get("feature_revision", 0) >= 1
         self.apply.setEnabled(bool(fresh and supported and data.get("source") == "pico"))
-        total = 5 if coarse_scan(data) else 18
+        total = 10 if data.get("scan_targeted") else 5 if coarse_scan(data) else 18
         self.progress.setRange(0, total)
         self.progress.setFormat(f"%v / {total} filtered scan positions")
         self.progress.setValue(min(total, max(0, int(data.get("scan_progress", 0)))))

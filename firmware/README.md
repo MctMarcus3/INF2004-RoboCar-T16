@@ -40,10 +40,15 @@ python tools/check_release.py
 its `_v2` alias and manifest. It never flashes a device.
 # Current full-system obstacle workflow
 
+**Stage 3 now follows fine scanning:** nearest-surface location and a conditional
+acoustic width estimate. [Profiling and manual test guide](../docs/STAGE3_OBSTACLE_PROFILING.md).
+
 The current **robocar_full_system.uf2** follows the line, stops on an obstacle,
 waits for stationary wheel acknowledgement, scans **30/60/90/120/150 degrees**,
-recenters and stays disarmed for inspection. It does not automatically detour
-after this mission scan. See [the coarse-scan guide](../docs/OBSTACLE_COARSE_SCAN.md).
+then takes **five fine medians at 5-degree spacing** around the nearest coarse
+region. Every angle uses three valid echoes. It recenters and stays disarmed
+for inspection. It does not automatically detour. Reopen the matching dashboard
+for the revision-2 fine data. See [the two-stage guide](../docs/TWO_STAGE_SCAN.md).
 
 ## Separate local line-follow diagnostic
 

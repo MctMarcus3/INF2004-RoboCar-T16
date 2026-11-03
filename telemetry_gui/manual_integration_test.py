@@ -90,7 +90,7 @@ def main():
             if stream[0] and fixture.is_connected() and now>=next_publish[0]:
                 uptime=int((now-started)*1000)+10000
                 data=sample_data(source="pico",manual_test_enabled=1,session_id=1234,sequence=sequence[0],uptime_ms=uptime,
-                                 nav_state=nav[0],running=0,action="STOP", feature_revision=1,
+                                 nav_state=nav[0],running=0,action="STOP", feature_revision=2,
                                  left_target=targets[0][0], right_target=targets[0][1],
                                  distance=clearance[0], start_blockers=(1<<8) if clearance[0]<=25 else 0,
                                  manual_result_valid=last_manual[0] is not None,

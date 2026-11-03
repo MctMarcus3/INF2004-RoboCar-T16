@@ -19,4 +19,10 @@ typedef struct
 bool obstacle_distance_set(uint8_t packed[OBSTACLE_PACKED_BYTES], unsigned index, unsigned cm);
 unsigned obstacle_distance_get(const uint8_t packed[OBSTACLE_PACKED_BYTES], unsigned index);
 ObstacleProfile obstacle_profile_analyze(const uint8_t packed[OBSTACLE_PACKED_BYTES]);
+/* Stage 3 for a stopped targeted scan. Combines only actual coarse/fine
+ * observations; duplicate angles prefer the newer fine median, including an
+ * invalid fine echo. Width is an uncalibrated flat-face edge-midpoint estimate,
+ * never physical width or bypass clearance. No new shared/wire fields. */
+ObstacleProfile obstacle_targeted_profile(const uint8_t coarse[OBSTACLE_PACKED_BYTES],
+                                         const uint8_t fine[6], unsigned fine_start_deg);
 #endif

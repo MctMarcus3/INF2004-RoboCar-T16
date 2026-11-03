@@ -1,3 +1,5 @@
+> **Current integrated implementation:** autonomous coarse/fine acquisition and Stage 3 location/width profiling are now in the normal perception task. See [the active Stage 3 guide](docs/STAGE3_OBSTACLE_PROFILING.md). Historical experimental handoff notes follow and are preserved below.
+
 # Buddy 5 — Spatial Optimizer
 
 **INF2004 RoboCar — Team 16**  

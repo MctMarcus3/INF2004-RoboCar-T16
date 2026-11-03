@@ -3,6 +3,7 @@
 #include "robot_hardware.h"
 #include "line_follow_test.h"
 #include "offline_test.h"
+#include "robot_scan.h"
 #include <string.h>
 static void emit(NavigationCore *n, unsigned mode, int value, int left, int right)
 {
@@ -222,6 +223,11 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
                 n->profile_sequence = s->profile_sequence;
                 ++s->scan_request_sequence;
                 s->profile_ready = 0;
+                s->scan_status = SCAN_QUEUED;
+                s->scan_progress = 0;
+                s->scan_targeted = 1;
+                s->fine_start_offset = 0;
+                memset(s->fine_distances, 0, sizeof(s->fine_distances));
                 enter(n, NAV_SCAN, now);
             }
             else if ((uint32_t)(now - n->since_ms) > 1000U)
@@ -232,9 +238,9 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
         case NAV_SCAN:
             if (s->profile_ready && s->profile_sequence != n->profile_sequence)
             {
-                if (s->scan_progress == 5U)
+                if (s->scan_targeted || s->scan_progress == 5U)
                 {
-                    /* Five-angle mission scan is for inspection, not a sparse
+                    /* Coarse/fine mission scan is for inspection, not a sparse
                      * clearance map. Stay stopped until a new local start. */
                     emit(n, MOTION_STOP, 0, 0, 0);
                     s->is_running = 0;

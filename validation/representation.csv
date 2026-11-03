@@ -1,5 +1,5 @@
 record,header,scalar_reference_bytes,current_bytes,saved_bytes,saving_percent,current_alignment
-RobotState,robot_state.h,400,184,216,54.0,8
+RobotState,robot_state.h,416,192,224,53.85,8
 MotionRequest,motion_plan.h,28,12,16,57.14,4
 MotionPlan,motion_plan.h,32,20,12,37.5,4
 NavigationCore,navigation_logic.h,60,24,36,60.0,4

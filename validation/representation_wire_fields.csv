@@ -107,3 +107,10 @@ mqtt_connected,985,1
 wifi_phase,986,3
 ip_addr,989,32
 scan_pwm_fault,1021,1
+scan_targeted,1022,1
+fine_start_offset,1023,7
+fine_0,1030,9
+fine_1,1039,9
+fine_2,1048,9
+fine_3,1057,9
+fine_4,1066,9

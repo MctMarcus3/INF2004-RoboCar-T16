@@ -62,7 +62,7 @@ assert (f['pitch_cd'],f['roll_cd'],f['heading_cd'],f['turn_ddps'])==(-1234,567,3
 assert (f['read_errors'],f['deadline_misses'],f['max_execution_us'],f['max_release_lateness_us'])==(11,12,1300,14)
 assert f['age_ms']==2 and f['flags']==3 and f['current_height_mm']==-15
 assert bykind[3]['fields']['age_ms']==5 and bykind[3]['fields']['barcode']==10
-assert bykind[8]['fields']['acoustic_span_cm']==28 and bykind[8]['fields']['age_ms']==100
+assert bykind[8]['fields']['acoustic_width_cm']==28 and bykind[8]['fields']['age_ms']==100
 assert 'uncalibrated' in bykind[8]['fields']['width_reason']
 print('Actual C snapshot cross-language decode: all nine sensor/system record kinds, signed PWM/orientation, uint32 encoders, freshness and width decisions passed.')
 

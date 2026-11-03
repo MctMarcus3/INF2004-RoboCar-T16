@@ -30,6 +30,7 @@ GUI_FILES += ("sensor_workflows.py", "test_sensor_workflows.py", "test_manual_ou
 GUI_FILES += ("drive_pad.py", "test_drive_pad.py", "sensor_readouts.py", "test_sensor_readouts.py",
               "render_sonar_preview.py", "test_dashboard_network.py")
 GUI_FILES += ("operator_requests.py", "calibration_checks.py", "test_operator_feedback.py")
+GUI_FILES += ("test_targeted_scan.py", "test_obstacle_profiling.py")
 PRIVATE_CONFIG = {"wifi_credentials.h", "network_config.h", "mqtt_broker.h",
                   "tcp_test_config.h", "udp_test_config.h"}
 EXCLUDED_SUFFIXES = {".exe", ".elf", ".uf2", ".o", ".d", ".map", ".zip", ".log", ".secrets"}

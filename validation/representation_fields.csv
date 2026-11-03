@@ -102,6 +102,9 @@ RobotState,robot_state.h,imu_calibration_sequence,uint16_t,,,full-range wrapping
 RobotState,robot_state.h,manual_result_valid,unsigned int,1,,boolean 0/1
 RobotState,robot_state.h,manual_result,unsigned int,4,,See defining header/source for full-range numeric/framework contract
 RobotState,robot_state.h,manual_result_sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
+RobotState,robot_state.h,scan_targeted,unsigned int,1,,boolean 0/1
+RobotState,robot_state.h,fine_start_offset,unsigned int,7,,"0 absent; 1..101 -> first fine angle 30..130 degrees, five medians at 5-degree spacing"
+RobotState,robot_state.h,fine_distances,uint8_t,,6,"5 x 9-bit medians (0 unknown, 1..400 cm); three zero pad bits; 5-degree steps"
 MotionRequest,motion_plan.h,sequence,uint16_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
 MotionRequest,motion_plan.h,mode,unsigned int,2,,"four stop/speed/distance/turn modes, 0..3"
 MotionRequest,motion_plan.h,left_dcms,signed int,11,,-1000..1000 tenths cm/s (0.1 cm/s precision)

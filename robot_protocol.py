@@ -1,7 +1,7 @@
-"""CSC16 minimum-bit wire tag3 with exact-length feature revision1.
+"""CSC16 minimum-bit wire tag3 with exact-length feature revision2.
 
-Full telemetry has1022 meaningful bits in128 bytes (two checked pad bits).
-Archived105-byte v3,102-byte v2 and26-byte frames remain readable.
+Full telemetry has1075 meaningful bits in135 bytes (five checked pad bits).
+Archived128-byte revision1,105-byte v3,102-byte v2 and26-byte frames remain readable.
 """
 SYMBOLS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-* "
 ACTIONS = ("LINE_FOLLOW", "STRAIGHT", "TURN_LEFT", "TURN_RIGHT", "UTURN_LEFT", "UTURN_RIGHT", "STOP")
@@ -44,6 +44,8 @@ FULL_FIELDS += (("feature_revision",2),("auto_scan_enabled",1),("auto_scan_perio
     ("imu_calibration_bias_z",9),("manual_result_valid",1),("manual_result",4),
     ("manual_result_sequence",16),("wifi_connected",1),("mqtt_connected",1),("wifi_phase",3),("ip_addr",32),
     ("scan_pwm_fault",1))
+REV1_FIELDS = FULL_FIELDS
+FULL_FIELDS += (("scan_targeted",1),("fine_start_offset",7)) + tuple((f"fine_{i}",9) for i in range(5))
 FULL_BITS = sum(bits for _,bits in FULL_FIELDS)
 FULL_BYTES = (FULL_BITS+7)//8
 HEARTBEAT_FIELDS = (("version",2),("simulator",1),("online",1),("session_id",32),("sequence",16),("uptime_ms",32))
@@ -98,11 +100,12 @@ def decode_telemetry(payload):
         return result
     legacy_v2 = len(payload) == 102
     legacy_v3 = len(payload) == 105
-    result = _unpack(V2_FIELDS if legacy_v2 else V3_FIELDS if legacy_v3 else FULL_FIELDS,payload)
+    revision1 = len(payload) == 128
+    result = _unpack(V2_FIELDS if legacy_v2 else V3_FIELDS if legacy_v3 else REV1_FIELDS if revision1 else FULL_FIELDS,payload)
     if result["version"] != (2 if legacy_v2 else WIRE_VERSION): raise ValueError("Unsupported protocol version")
     if not legacy_v2 and result["scan_valid_rays"] > 13: raise ValueError("Invalid valid-ray count")
     if not legacy_v2 and not legacy_v3:
-        if result["feature_revision"] != 1: raise ValueError("Unsupported feature revision")
+        if result["feature_revision"] != (1 if revision1 else 2): raise ValueError("Unsupported feature revision/length")
         for name, maximum in (("auto_scan_period_offset",118),("scan_progress",18),
                 ("servo_pwm_status",5),("servo_pulse_us",2500),("imu_calibration_status",5),
                 ("imu_calibration_progress",200),("manual_result",11),("wifi_phase",6)):
@@ -139,6 +142,13 @@ def decode_telemetry(payload):
     result["scan_distances_cm"] = [result.pop(f"scan_{i}") for i in range(13)]
     if any(distance > 400 for distance in result["scan_distances_cm"]):
         raise ValueError("Invalid profile return")
+    if "fine_start_offset" in result:
+        fine = [result.pop(f"fine_{i}") for i in range(5)]
+        offset = result.pop("fine_start_offset")
+        if offset > 101 or any(value > 400 for value in fine) or (not offset and any(fine)):
+            raise ValueError("Invalid fine-scan window/return")
+        result["fine_start_deg"] = offset + 29 if offset else 0
+        result["fine_distances_cm"] = fine
     result.update(pitch_deg=result["pitch_cd"]/100,roll_deg=result["roll_cd"]/100,
         heading_deg=result["heading_cd"]/100,turn_rate_dps=result["turn_ddps"]/10,
         state=NAV_STATES[result["nav_state"]],barcode=result["code"],line_left=result["l"],line_right=result["r"],
@@ -153,7 +163,8 @@ def encode_telemetry(data):
     result = {name:0 for name,_ in FULL_FIELDS}
     result.update(data)
     result["version"] = WIRE_VERSION
-    result["feature_revision"] = 1
+    result["feature_revision"] = data.get("feature_revision", 2)
+    if result["feature_revision"] not in (1,2): raise ValueError("Unsupported feature revision")
     auto_period = data.get("auto_scan_period_ms", 2000)
     if type(auto_period) is not int or not 1000 <= auto_period <= 60000 or auto_period % 500:
         raise ValueError("Auto scan period must be 1000..60000 ms in 500 ms steps")
@@ -183,7 +194,17 @@ def encode_telemetry(data):
     scan = data.get("scan_distances_cm",[0]*13)
     if len(scan) != 13: raise ValueError("Expected 13 profile returns")
     for i,item in enumerate(scan): result[f"scan_{i}"] = int(item)
-    packet = _pack(FULL_FIELDS,result)
+    fine = data.get("fine_distances_cm",[0]*5)
+    if len(fine) != 5: raise ValueError("Expected five fine-scan returns")
+    start = data.get("fine_start_deg", 0)
+    if type(start) is not int or (start and not 30 <= start <= 130):
+        raise ValueError("Fine start must be absent or 30..130 degrees")
+    result["fine_start_offset"] = start - 29 if start else 0
+    for i,item in enumerate(fine): result[f"fine_{i}"] = int(item)
+    if any(type(item) is not int for item in fine): raise ValueError("Fine distances must be integer centimetres")
+    if result["feature_revision"] == 1 and (start or any(fine) or result.get("scan_targeted")):
+        raise ValueError("Fine scan requires feature revision2")
+    packet = _pack(REV1_FIELDS if result["feature_revision"] == 1 else FULL_FIELDS,result)
     decode_telemetry(packet)
     return packet
 
