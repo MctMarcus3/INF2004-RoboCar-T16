@@ -117,9 +117,12 @@ def decode_telemetry(payload):
     result["telemetry_period_ms"] = result.pop("telemetry_period_offset")+100
     if result["telemetry_period_ms"] > 10000: raise ValueError("Invalid telemetry period")
     _vehicle(result)
-    if result["nav_state"] >= 9:
+    if 9 <= result["nav_state"] <= 11:
         result["manual"] = 1
         result["act"] = "MANUAL TEST"
+    elif 12 <= result["nav_state"] <= 14:
+        result["manual"] = 0
+        result["act"] = {12: "STANDBY", 13: "LINE FOLLOW TEST", 14: "TEST ENDED"}[result["nav_state"]]
     for name in ("left_distance_mm","right_distance_mm"):
         if result[name] & 0x80000000: result[name] -= 0x100000000
     for name,maximum,offset in (("pitch_cd",18000,9000),("roll_cd",36000,18000),

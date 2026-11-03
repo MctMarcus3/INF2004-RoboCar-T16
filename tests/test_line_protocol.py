@@ -15,5 +15,11 @@ for line in run.stdout.splitlines():
     states.append(data["nav_state"])
     assert data["manual_test_enabled"] == 0 and data["range_valid"] == 0
     assert data["running"] == (data["nav_state"] == 13)
+    assert data["manual"] == 0
+    assert data["act"] == {12:"STANDBY",13:"LINE FOLLOW TEST",14:"TEST ENDED"}[data["nav_state"]]
 assert states == [12, 13, 14]
+for state in (9, 10, 11):
+    data = protocol.decode_telemetry(protocol.encode_telemetry(dict(
+        session_id=1234, nav_state=state, manual_test_enabled=1, running=0)))
+    assert data["manual"] == 1 and data["act"] == "MANUAL TEST"
 print("Three real C line-test state frames decoded in Python; unchanged 1022-bit/128-byte layout.")
