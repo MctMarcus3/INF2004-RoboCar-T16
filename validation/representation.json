@@ -4544,7 +4544,7 @@
     "reference": "JSON object of identical ordered raw field/value pairs, separators=(',',':'); not a historical capture; MQTT topic/TCP/IP/link headers excluded"
   },
   "linked_firmware_snapshot": {
-    "verified_utc": "2026-11-03T10:03:17.166882+00:00",
+    "verified_utc": "2026-11-03T10:21:53.741029+00:00",
     "elf_sha256": "10390871962968f91be937ee92f51334c8937ff97445cfa37b761006cc24f026",
     "static_main_ram_bytes": 67060,
     "main_ram_bytes": 262144,

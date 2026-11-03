@@ -237,6 +237,13 @@ movement, calibration accuracy or wheel response is claimed as physically tested
 Current results are in [line-follow-test-results.json](line-follow-test-results.json)
 and the three image manifests. These supersede historical counts and hashes below.
 
+The later [user hardware observation](line-test-user-observation.md) records
+reported short line following and stopping. The captured log starts after the
+run, so the five-second cutoff and exact stop trigger remain unverified. It also
+prompted a PC decoder correction: states 12–14 must not be classified as manual
+mode. That correction passes the C-frame regression and host suites; all UF2
+bytes and motor behaviour are unchanged, so reopening the GUI is sufficient.
+
 - All **40 native programs / eight Python programs** pass, including **131 GUI
   cases**, ten release checks and three C-produced line-state frames decoded by
   Python. Strict native compilation/syntax checks also pass.

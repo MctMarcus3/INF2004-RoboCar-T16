@@ -1,5 +1,5 @@
 {
-  "verified_utc": "2026-11-03T10:01:53.895880+00:00",
+  "verified_utc": "2026-11-03T10:21:56.547776+00:00",
   "target": "RP2040 / Pico W",
   "uf2_sha256": "77243148dfe6bfec15b355eb98b1fc7e3214a244a46ce22b74c4ea91ccb5597d",
   "elf_sha256": "dbfd5d714ceb5743c6badcf353e70083479b603090aa0471727ce14b4ac6dcb5",
@@ -195,9 +195,9 @@
     "lib/libtm/sysdepend/pico_rp2040/usb/usb_tinyusb_glue.c": "3ae5441c5168922dd94d7815d23cebc35c7562a2f3f4445a447b25ae2a0a9308",
     "lib/libwifi/sysdepend/pico_rp2040/cyw43_utk.c": "6cfea382945a7b6b6397a7781c9925963eede43fbc378eb4350d5f4f9202d18d"
   },
-  "python_protocol_sha256": "e46136f9c2da129fb8a524912125578e58369eb29460339faa5f92d307b6dc6c",
+  "python_protocol_sha256": "6ec16b1732c03262b49c0d6646fa5b3400f175585e128b1b6bd45ebcf49b614e",
   "debug_protocol_sha256": "db26e42452ee475f847a0dcc3a3bcc24c2eb2216e39e7320d4083a52be7c05ce",
-  "source_commit": "0ca64cfaf3c403a14a5164bc8c735a761ed6524e",
+  "source_commit": "2fffbf9400df876252fd79ecd9700c3526c6319f",
   "source_branch": "fix/verified-motor-firmware",
   "includes_local_source_changes": false,
   "uf2_aliases": [],

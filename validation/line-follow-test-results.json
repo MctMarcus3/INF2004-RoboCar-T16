@@ -17,7 +17,7 @@
       "static_main_ram_bytes": 67060,
       "mqtt_manual_test_linked": false,
       "line_follow_test_linked": false,
-      "source_commit": "0ca64cfaf3c403a14a5164bc8c735a761ed6524e",
+      "source_commit": "2fffbf9400df876252fd79ecd9700c3526c6319f",
       "includes_local_source_changes": false
     },
     "mqtt_bench": {
@@ -28,7 +28,7 @@
       "static_main_ram_bytes": 67076,
       "mqtt_manual_test_linked": true,
       "line_follow_test_linked": false,
-      "source_commit": "0ca64cfaf3c403a14a5164bc8c735a761ed6524e",
+      "source_commit": "2fffbf9400df876252fd79ecd9700c3526c6319f",
       "includes_local_source_changes": false
     },
     "line_test": {
@@ -39,7 +39,7 @@
       "static_main_ram_bytes": 67060,
       "mqtt_manual_test_linked": false,
       "line_follow_test_linked": true,
-      "source_commit": "0ca64cfaf3c403a14a5164bc8c735a761ed6524e",
+      "source_commit": "2fffbf9400df876252fd79ecd9700c3526c6319f",
       "includes_local_source_changes": false
     }
   },
@@ -51,5 +51,8 @@
     "IR black/white thresholds and mounting height",
     "Actual speed/PID, five-second stop latency and floor tracking",
     "Ultrasonic echo fault remains unresolved; this diagnostic intentionally omits obstacle protection"
-  ]
+  ],
+  "decoder_correction": "Line states 12-14 are non-manual and labelled STANDBY / LINE FOLLOW TEST / TEST ENDED; C-frame regression passed; firmware bytes unchanged.",
+  "user_reported_hardware_observation": "Basic movement, line following and stopping reported on 3 November; post-run capture only, exact duration and stop trigger unverified. See line-test-user-observation.md.",
+  "updated_utc": "2026-11-03T10:22:29.706715+00:00"
 }
