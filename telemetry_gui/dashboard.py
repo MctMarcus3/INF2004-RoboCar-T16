@@ -843,6 +843,17 @@ class Dashboard(QMainWindow):
         age_text = f"{packet_age:.1f} s" if packet_age is not None else "—"
         self.manual_panel.feedback_label.setText(f"Range: {range_text} · need >25 cm\nTelemetry: {age_text} · need ≤0.5 s")
         self.manual_panel.feedback_label.setToolTip("Last complete robot packet; these readiness values are never taken from the held display cache.")
+        line_test = self.state.data.get("nav_state") in (12, 13, 14)
+        self.manual_panel.setTitle("Local line-follow test" if line_test else "Manual MQTT controls")
+        self.manual_start.setText("GP20 · START LOCALLY" if line_test else "START / ENABLE")
+        self.manual_stop_button.setText("GP21 · LOCAL STOP" if line_test else "■ STOP")
+        self.manual_stop_button.setEnabled(not line_test)
+        self.manual_panel.steps_label.setText("GP20 starts · GP21 stops\nOne run per robot restart" if line_test else "1  Press local GP20\n2  ENABLE → hold an arrow")
+        if line_test:
+            self.manual_start.setEnabled(False)
+            self.manual_panel.feedback_label.setText("NO OBSTACLE PROTECTION\n5 s maximum · physical GP21 stops")
+            self.manual_panel.feedback_label.setToolTip("This image accepts local GP20/GP21 only. It does not accept MQTT movement/STOP commands.")
+            self.manual_panel.state_badge.setText({12:"LINE TEST READY", 13:"LINE TEST RUNNING", 14:"LINE TEST ENDED"}[nav])
 
     def handle_command_diagnostic(self, diagnostic):
         self.scan_request.diagnostic(diagnostic)
@@ -943,6 +954,17 @@ class Dashboard(QMainWindow):
             return ".".join(str((value >> shift) & 255) for shift in (24,16,8,0)) if value else "Not assigned"
         if name == "start_blockers":
             from manual_controls import BLOCK_REASONS
+            if data.get("nav_state") in (12, 13, 14):
+                if data["nav_state"] == 14:
+                    return "Line test ended · restart robot for another run"
+                if data["nav_state"] == 13:
+                    return "Line test active · five-second limit · GP21 stops"
+                value &= ~((1 << 0) | (1 << 2))
+                reasons = "; ".join(reason for bit, reason in enumerate(BLOCK_REASONS)
+                                    if value & (1 << bit))
+                if value & (1 << 11):
+                    reasons = reasons.replace(BLOCK_REASONS[11], "IR line lost, unknown or stale · position sensors on the line")
+                return "Line test blocked: " + reasons if reasons else "Line test ready · press local GP20 · no obstacle protection"
             if data.get("manual_test_enabled") == 0:
                 # Match robot_local_mission_start(): assessment firmware starts
                 # autonomy locally without MQTT and can clear a motion fault.
@@ -1122,6 +1144,10 @@ class Dashboard(QMainWindow):
                                   + ("#fff0ce; color: #6b4a08" if source == "simulator"
                                      else "#e4f2ed; color: #1a6654" if fresh else "#e9eef4; color: #4a5d72")
                                   + "; border-radius: 6px;")
+        if fresh and source == "pico" and data.get("nav_state") in (12, 13, 14):
+            self.source.setText("LINE TEST · 5 s MAX · NO OBSTACLE PROTECTION")
+            self.source.setWordWrap(True)
+            self.source.setStyleSheet("padding: 7px 12px; font-weight: bold; background: #fff0ce; color: #6b4a08; border-radius: 6px;")
         # Advance acquisition ages locally between MQTT packets.
         self.imu_readouts.update(data, self.state.received_at)
         self.sensor_readouts.update(data, self.state.received_at)

@@ -4,10 +4,12 @@ param(
     [string]$MsysRoot = 'C:\msys64',
     [int]$Jobs = 8,
     [switch]$ManualTest,
+    [switch]$LineFollowTest,
     [switch]$Publish,
     [string]$PythonPath = ''
 )
 $ErrorActionPreference = 'Stop'
+if ($ManualTest -and $LineFollowTest) { throw 'Choose either ManualTest or LineFollowTest, not both.' }
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $bashExecutable = Join-Path $MsysRoot 'usr\bin\bash.exe'
 foreach ($requiredPath in @($bashExecutable,
@@ -26,12 +28,14 @@ try {
     $env:MSYSTEM = 'UCRT64'
     Push-Location -LiteralPath $projectRoot
     try {
-        $imageName = if ($ManualTest) { 'robocar_mqtt_bench' } else { 'robocar_full_system' }
+        $imageName = if ($LineFollowTest) { 'robocar_line_follow_test' } elseif ($ManualTest) { 'robocar_mqtt_bench' } else { 'robocar_full_system' }
         $manualFlag = if ($ManualTest) { '1' } else { '0' }
+        $lineFlag = if ($LineFollowTest) { '1' } else { '0' }
         $arguments = @('-C', 'build_make', "-j$Jobs", 'SMP=1', 'CONSOLE=usb_cdc',
             'WIFI=cyw43', 'WIFI_JOIN=1', 'WIFI_NETIF=1', 'WIFI_DHCP=1',
             'WIFI_DNS=1', 'WIFI_UDP=0', 'WIFI_TCP=0', 'BUDDY1=1',
             ('MQTT_MANUAL_TEST=' + $manualFlag), ('EXE_FILE=' + $imageName),
+            ('LINE_FOLLOW_TEST=' + $lineFlag),
             ('PICO_SDK_PATH=' + $PicoSdkPath.Replace('\', '/')))
         # Separate argv values preserve spaces in the workspace/SDK paths.
         & $bashExecutable --noprofile --norc -c 'exec /usr/bin/make "$@"' 'robocar-build' @arguments
@@ -45,6 +49,7 @@ try {
             }
             $publishArguments = @('tools/publish_firmware.py')
             if ($ManualTest) { $publishArguments += '--manual-test' }
+            if ($LineFollowTest) { $publishArguments += '--line-follow-test' }
             & $PythonPath @publishArguments
             if ($LASTEXITCODE -ne 0) { throw 'Firmware publication/ELF verification failed' }
         }

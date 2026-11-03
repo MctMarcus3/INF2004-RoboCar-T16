@@ -28,7 +28,7 @@ static const DiagnosticField imu_fields[] = {
     F(32, 0, UINT32_MAX), F(32, 0, UINT32_MAX), F(32, 0, UINT32_MAX), F(32, 0, UINT32_MAX),
     F(16, 0, 65535)};
 static const DiagnosticField navigation_fields[] = {
-    F(4, 0, 11),     F(3, 0, 6),      F(1, 0, 1),      F(1, 0, 1),
+    F(4, 0, 14),     F(3, 0, 6),      F(1, 0, 1),      F(1, 0, 1),
     F(1, 0, 1),      F(5, 0, 31),     F(14, 0, 16383), F(32, 0, UINT32_MAX),
     F(16, 0, 65535), F(16, 0, 65535), F(16, 0, 65535)};
 static const DiagnosticField sonar_raw_fields[] = {F(8, 0, 180), F(2, 0, 3), F(9, 0, 400),

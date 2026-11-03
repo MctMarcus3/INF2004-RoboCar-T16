@@ -92,11 +92,12 @@ void motion_feedback_update(MotionFeedback *feedback, uint64_t now)
         feedback->stalled = 0;
     }
     bool active = st->is_running || st->manual_override;
-    int stall_duty = st->manual_override ? 20 : 30;
-    bool left_stuck = active && calibrated && feedback->valid && abs(st->left_target_dcms) >= 50 &&
+    int stall_duty = st->manual_override || ROBOT_LINE_FOLLOW_TEST ? 20 : 30;
+    int stall_target = ROBOT_LINE_FOLLOW_TEST ? 20 : 50;
+    bool left_stuck = active && calibrated && feedback->valid && abs(st->left_target_dcms) >= stall_target &&
                       abs(left_pwm) >= stall_duty && abs(feedback->left_dcms) <= 2;
     bool right_stuck = active && calibrated && feedback->valid &&
-                       abs(st->right_target_dcms) >= 50 && abs(right_pwm) >= stall_duty &&
+                       abs(st->right_target_dcms) >= stall_target && abs(right_pwm) >= stall_duty &&
                        abs(feedback->right_dcms) <= 2;
     if (!left_stuck)
     {

@@ -55,6 +55,11 @@ Changing supported broker/network settings requires no rebuild.
 |---|---|
 | `firmware/robocar_full_system.uf2` | All five subsystems and autonomous coordination; assessment MQTT diagnostic-only |
 | `firmware/robocar_mqtt_bench.uf2` | Sensing/telemetry plus separate MQTT manual motor testing; local GP20 permission required |
+| `firmware/robocar_line_follow_test.uf2` | Separate local GP20 line test: one short run per boot; no ultrasonic obstacle protection |
+
+To test line following independently while sonar echoes fail, use the
+[five-second local line-test guide](docs/LINE_FOLLOW_TEST.md). The dashboard
+labels this image explicitly. Its buttons are local GP20/GP21, not MQTT arrows.
 
 The matching `_v2.uf2` files are verified identical aliases. Use the canonical
 bench filename above for initial testing. The latest physical mapping is left

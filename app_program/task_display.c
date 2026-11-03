@@ -365,7 +365,11 @@ void display_task(INT code, void *argument)
                    state.nav_state);
         sh1106_print(text);
         sh1106_cursor(1, 0);
+#if ROBOT_LINE_FOLLOW_TEST
+        sh1106_print("LINE TEST 5s NO AVOID");
+#else
         sh1106_print(state.ultrasonic_enabled ? "SONAR ENABLED" : "SONAR DISABLED");
+#endif
         sh1106_cursor(2, 0);
         tm_sprintf((UB *)text, (UB *)"WIFI:%s MQTT:%s", state.wifi_connected ? "UP" : "DOWN",
                    state.mqtt_connected ? "UP" : "DOWN");
@@ -410,7 +414,9 @@ void display_task(INT code, void *argument)
             sh1106_print("IMU / HEIGHT WAIT");
         }
         sh1106_cursor(7, 0);
-#if ROBOT_MQTT_MANUAL_TEST
+#if ROBOT_LINE_FOLLOW_TEST
+        sh1106_print("LOCAL GP20/GP21 ONLY");
+#elif ROBOT_MQTT_MANUAL_TEST
         sh1106_print("GP20 ENABLE GP21 STOP");
 #else
         sh1106_print("GP20 START GP21 STOP");

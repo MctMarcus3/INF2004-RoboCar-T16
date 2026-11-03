@@ -71,6 +71,8 @@ tests/test_buddy1_network_manual
 !firmware/robocar_mqtt_bench.uf2
 !firmware/robocar_full_system_v2.uf2
 !firmware/robocar_mqtt_bench_v2.uf2
+!firmware/robocar_line_follow_test.uf2
+tests/test_line_follow_test
 deliverables/
 validation/representation_*/
 .env

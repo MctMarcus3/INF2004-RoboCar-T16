@@ -35,7 +35,7 @@ SCHEMAS = {
      ("read_errors",32,0,0xffffffff),("deadline_misses",32,0,0xffffffff),
      ("max_execution_us",32,0,0xffffffff),("max_release_lateness_us",32,0,0xffffffff),("age_ms",16,0,65535))),
  5: ("navigation", "state_safety", (
-     ("nav_state",4,0,11),("action",3,0,6),("running",1,0,1),("manual",1,0,1),
+     ("nav_state",4,0,14),("action",3,0,6),("running",1,0,1),("manual",1,0,1),
      ("safety_stop",1,0,1),("faults",5,0,31),("start_blockers",14,0,16383),
      ("control_epoch",32,0,0xffffffff),("motion_sequence",16,0,65535),
      ("profile_sequence",16,0,65535),("scan_request_sequence",16,0,65535))),

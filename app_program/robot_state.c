@@ -1,5 +1,6 @@
 #include "robot_state.h"
 #include <string.h>
+#include "line_follow_test.h"
 
 static RobotState g_state;
 static ID state_mutex;
@@ -29,6 +30,9 @@ BOOL robot_state_init(void)
     g_state.obstacle_detected = FALSE;
     g_state.safety_stop = TRUE;
     g_state.motor_stopped = TRUE;
+#if ROBOT_LINE_FOLLOW_TEST
+    g_state.nav_state = NAV_LINE_TEST_READY;
+#endif
     g_state.auto_scan_period_offset = 2; /* 2000 ms; explicit opt-in, off after reboot */
 
     g_state.base_speed_dcms = 150; /* 15.0 cm/s; hardware tuning required */

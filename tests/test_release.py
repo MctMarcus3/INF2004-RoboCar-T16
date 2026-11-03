@@ -24,16 +24,18 @@ class ReleaseTests(unittest.TestCase):
         for name in ("robot_protocol.py","debug_protocol.py","app_program/motor.c"):
             (self.root/name).write_text("fixture source\n",encoding="utf-8")
         self.digest = hashlib.sha256(b"fixture source\n").hexdigest()
-        for stem,manual in (("robocar_full_system",False),("robocar_mqtt_bench",True)):
+        for stem,manual in (("robocar_full_system",False),("robocar_mqtt_bench",True),("robocar_line_follow_test",False)):
             content = stem.encode("ascii")
-            for suffix in (".uf2","_v2.uf2"):
+            is_line = stem == "robocar_line_follow_test"
+            for suffix in ((".uf2",) if is_line else (".uf2","_v2.uf2")):
                 (self.root/"firmware"/(stem+suffix)).write_bytes(content)
             metadata = dict(uf2_sha256=hashlib.sha256(content).hexdigest(),uf2_bytes=len(content),
                 mqtt_manual_test_linked=manual,source_hash_encoding="crlf_to_lf",
                 application_and_integration_source_sha256={"app_program/motor.c":self.digest},
                 python_protocol_sha256=self.digest,debug_protocol_sha256=self.digest,
-                canonical_uf2=stem+".uf2",uf2_aliases=[stem+"_v2.uf2"])
-            name="manual-firmware-manifest.json" if manual else "firmware_manifest.json"
+                line_follow_test_linked=is_line,
+                canonical_uf2=stem+".uf2",uf2_aliases=[] if is_line else [stem+"_v2.uf2"])
+            name="line-test-firmware-manifest.json" if is_line else "manual-firmware-manifest.json" if manual else "firmware_manifest.json"
             (self.root/"validation"/name).write_text(json.dumps(metadata),encoding="utf-8")
 
     def validate(self):
@@ -56,6 +58,29 @@ class ReleaseTests(unittest.TestCase):
         (self.root/"firmware/experimental.uf2").write_bytes(b"unknown")
         with self.assertRaisesRegex(ValueError,"Unverified extra UF2"):
             self.validate()
+
+    def test_line_image_cannot_be_labelled_as_assessment(self):
+        path = self.root/"validation/line-test-firmware-manifest.json"
+        metadata = json.loads(path.read_text())
+        metadata["line_follow_test_linked"] = False
+        path.write_text(json.dumps(metadata), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "line-test configuration"):
+            self.validate()
+
+    def test_line_publish_has_one_name_and_explicit_verification_flag(self):
+        built = self.root/"build_make/robocar_line_follow_test.uf2"
+        built.write_bytes(b"verified line test fixture")
+        path = self.root/"validation/line-test-firmware-manifest.json"
+        def verify(command, **kwargs):
+            self.assertIn("--line-follow-test", command)
+            self.assertNotIn("--manual-test", command)
+            doc = json.loads(path.read_text())
+            doc.update(uf2_sha256=hashlib.sha256(built.read_bytes()).hexdigest(), uf2_bytes=built.stat().st_size)
+            path.write_text(json.dumps(doc), encoding="utf-8")
+        with patch("publish_firmware.subprocess.run", side_effect=verify), contextlib.redirect_stdout(io.StringIO()):
+            publish(False, self.root, line=True)
+        self.validate()
+        self.assertFalse((self.root/"firmware/robocar_line_follow_test_v2.uf2").exists())
 
     def test_missing_alias_manifest_is_rejected(self):
         path=self.root/"validation/firmware_manifest.json"

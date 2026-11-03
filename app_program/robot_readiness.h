@@ -4,6 +4,8 @@
 #include "buddy4_data.h"
 #include "manual_test.h"
 #include "robot_time.h"
+#include "line_follow_test.h"
+#include "navigation_logic.h"
 /* Each independent arming prerequisite occupies one bit. This diagnostic mask
  * reports facts; receiving it never grants local permission or moves motors. */
 enum
@@ -48,6 +50,7 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
     {
         flags |= BLOCK_ENCODER;
     }
+#if !ROBOT_LINE_FOLLOW_TEST
     if (!s->ultrasonic_enabled || s->servo_pwm_status >= 2U)
     {
         flags |= BLOCK_SONAR_GATE;
@@ -60,6 +63,7 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
     {
         flags |= BLOCK_CLEARANCE;
     }
+#endif
     if (!s->motor_stopped || s->motion_busy || s->is_running)
     {
         flags |= BLOCK_MOVING;
@@ -69,11 +73,19 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
     {
         flags |= BLOCK_CONTROL;
     }
-    if (robot_sample_age_ms(now, s->line_timestamp_ms) > 100U)
+    if (robot_sample_age_ms(now, s->line_timestamp_ms) > 100U
+#if ROBOT_LINE_FOLLOW_TEST
+        || s->line_state == LINE_LOST || s->line_state == LINE_UNKNOWN
+#endif
+    )
     {
         flags |= BLOCK_LINE;
     }
-    if (s->motion_failed)
+    if (s->motion_failed
+#if ROBOT_LINE_FOLLOW_TEST
+        || s->nav_state == NAV_LINE_TEST_DONE
+#endif
+    )
     {
         flags |= BLOCK_MOTION;
     }

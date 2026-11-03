@@ -72,7 +72,7 @@ typedef struct
     uint16_t right_kp_gain, right_ki_gain, right_kd_gain;
 
     /* Integrated acquisition/navigation snapshots. Never read/write from ISR. */
-    unsigned int nav_state : 4;         /* RobotNavigationState, 0..8 */
+    unsigned int nav_state : 4;         /* assessment 0..8, manual 9..11, line test 12..14 */
     unsigned int application_ready : 1; /* every task started successfully */
     unsigned int line_state : 3;        /* unknown/on-track/left/right/lost/junction */
     unsigned int safety_stop : 1;

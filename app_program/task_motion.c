@@ -9,6 +9,7 @@
 #include "PID.h"
 #include "manual_test.h"
 #include "robot_time.h"
+#include "line_follow_test.h"
 #include <stdlib.h>
 static int pwm_round(int milli)
 {
@@ -42,11 +43,16 @@ void robocar_motion_task(INT code, void *arg)
         robot_state_unlock();
         MotionRequest request;
         robot_motion_read(&request);
+#if ROBOT_LINE_FOLLOW_TEST
+        bool permitted = robot_line_test_permitted(&s, ms) && feedback.valid && !feedback.stalled &&
+                         (request.mode == MOTION_SPEED || request.mode == MOTION_STOP);
+#else
         bool permitted = (s.is_running || manual) && !s.safety_stop && !s.imu_calibrating && feedback.valid &&
                          !feedback.stalled && s.ultrasonic_enabled && s.servo_pwm_status < 2U && s.range_valid &&
                          robot_sample_age_ms(ms, s.range_timestamp_ms) <= 300U &&
                          s.front_distance_cm > (request.mode == MOTION_TURN ? 15U : 25U) &&
                          robot_sample_age_ms(ms, s.navigation_timestamp_ms) <= 100U;
+#endif
         int16_t lt = 0, rt = 0;
         motion_plan_update(&plan, &request, s.left_distance_mm, s.right_distance_mm, ms, permitted,
                            ROBOT_TRACK_WIDTH_MM, &lt, &rt);
@@ -68,7 +74,13 @@ void robocar_motion_task(INT code, void *arg)
         }
         targets.left = lt;
         targets.right = rt;
-        int limit = manual ? 25000 : 55000;
+        int limit = ROBOT_LINE_FOLLOW_TEST ? ROBOT_LINE_TEST_PWM_PERCENT * 1000 :
+                    manual ? 25000 : 55000;
+#if ROBOT_LINE_FOLLOW_TEST
+        /* Independent hard target cap, even for a corrupted/new request. */
+        lt = lt < 0 ? 0 : lt > 50 ? 50 : lt;
+        rt = rt < 0 ? 0 : rt > 50 ? 50 : rt;
+#endif
         PIDConfig lc = {s.left_kp_gain, s.left_ki_gain, s.left_kd_gain, -limit, limit};
         PIDConfig rc = {s.right_kp_gain, s.right_ki_gain, s.right_kd_gain, -limit, limit};
         int left = lt ? pwm_round(pid_update(&left_pid, &lc, (lt - s.left_speed_dcms) * 100,
@@ -87,11 +99,23 @@ void robocar_motion_task(INT code, void *arg)
         RobotState *out = robot_state_get();
         /* Close the snapshot-to-actuator race with local stop/revoke and the
          * disarmed flash-save interlock. Only bounded MMIO runs under lock. */
+#if ROBOT_LINE_FOLLOW_TEST
+        uint32_t commit_ms = (uint32_t)(buddy4_time_us() / 1000U);
+        if (!robot_line_test_permitted(out, commit_ms) || !feedback.valid || feedback.stalled ||
+            (request.mode != MOTION_SPEED && request.mode != MOTION_STOP))
+        {
+            if (out->is_running)
+                robot_line_test_stop_locked(out, robot_line_test_expired(commit_ms) ?
+                    OFFLINE_STOP_TIME : feedback.stalled ? OFFLINE_STOP_STALL : OFFLINE_STOP_ACTION);
+            left = right = lt = rt = 0;
+        }
+#else
         if ((!out->is_running && !robot_manual_permitted_locked(out, ms)) || out->safety_stop ||
             !out->ultrasonic_enabled || out->servo_pwm_status >= 2U || out->imu_calibrating)
         {
             left = right = lt = rt = 0;
         }
+#endif
         motor_set_speed(left, right);
         bool stationary = feedback.valid && abs(feedback.left_dcms) <= 2 &&
                           abs(feedback.right_dcms) <= 2 && !left && !right;

@@ -336,3 +336,14 @@ zero-cost packing. Runtime stack peaks remain a hardware measurement task.
 The current ELF static increase is separately reported in
 [diagnostic-overhead.json](../validation/diagnostic-overhead.json), not attributed
 to representation savings alone.
+# Local line-test addition (3 November 2026)
+
+The separate line-test image uses navigation enum values 12–14 in the existing
+four-bit state field. Full-system and manual values 0–11 are unchanged. This
+needs no added wire bits: telemetry remains 1022 bits / 128 bytes. A mode-only
+atomic uint32_t start clock is four bytes because it uses the full wrapping
+millisecond range; the mutually exclusive test reuses the existing two-bit
+offline phase and three-bit stop reason. No RobotState member or IPC container
+was added. Static RAM for each real image is recorded in its firmware manifest;
+the four-byte clock is an attributable allocation, not a claim that whole-image
+RAM differs by exactly four bytes after linking/optimization.

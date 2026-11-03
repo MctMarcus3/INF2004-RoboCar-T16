@@ -10,6 +10,8 @@
 #include "manual_test.h"
 #include "robot_readiness.h"
 #include "robot_scan.h"
+#include "line_follow_test.h"
+#include "offline_test.h"
 #include <stdlib.h>
 static MotionRequest latest_request;
 void robot_motion_read(MotionRequest *out)
@@ -72,6 +74,9 @@ void robot_local_mission_stop(void)
     s->manual_override = 0;
     s->safety_stop = 1;
     s->current_action = ACT_STOP;
+#if ROBOT_LINE_FOLLOW_TEST
+    robot_line_test_stop_locked(s, OFFLINE_STOP_ACTION);
+#endif
     robot_state_unlock();
 }
 void robot_local_mission_start(void)
@@ -87,9 +92,14 @@ void robot_local_mission_start(void)
     unsigned blockers = robot_start_blockers(s, &imu, ms);
     unsigned ignored =
         ROBOT_MQTT_MANUAL_TEST ? 0U : BLOCK_ASSESSMENT | BLOCK_NETWORK | BLOCK_MOTION;
+#if ROBOT_LINE_FOLLOW_TEST
+    ignored = BLOCK_ASSESSMENT | BLOCK_NETWORK; /* DONE is a per-boot latch. */
+#endif
     if (imu_ready && !(blockers & ~ignored))
     {
-#if ROBOT_MQTT_MANUAL_TEST
+#if ROBOT_LINE_FOLLOW_TEST
+        (void)robot_line_test_start_locked(s, ms);
+#elif ROBOT_MQTT_MANUAL_TEST
         robot_manual_enable_locked(s, ms);
 #else
         ++s->control_epoch;
@@ -190,6 +200,10 @@ void safety_task(INT code, void *arg)
         unsigned int start_held : 1;
         unsigned int stop_held : 1;
     } buttons = {0};
+#if ROBOT_LINE_FOLLOW_TEST
+    /* A button held during power-up must be released before it can start. */
+    buttons.start_held = 1;
+#endif
     for (;;)
     {
         uint32_t pins = in_w(UINT32_C(0xd0000004));
@@ -238,6 +252,19 @@ void safety_task(INT code, void *arg)
         robot_state_unlock();
         bool scanning = s.nav_state == NAV_SCAN || s.nav_state == NAV_OBSTACLE_STOP ||
                         (s.nav_state == NAV_BYPASS && s.motor_stopped && s.scan_phase != 0);
+#if ROBOT_LINE_FOLLOW_TEST
+        (void)scanning;
+        if (s.offline_phase == OFFLINE_RUN &&
+            (!valid || !robot_line_test_permitted(&s, ms) ||
+             robot_sample_age_ms(ms, s.motion_timestamp_ms) > 100U))
+        {
+            robot_state_lock();
+            RobotState *out = robot_state_get();
+            robot_line_test_stop_locked(out, robot_line_test_expired(ms) ? OFFLINE_STOP_TIME :
+                                               !valid ? OFFLINE_STOP_IMU : OFFLINE_STOP_ACTION);
+            robot_state_unlock();
+        }
+#else
         if ((s.is_running || s.manual_override) &&
             (!valid || s.imu_calibrating || !s.ultrasonic_enabled || s.servo_pwm_status >= 2U || !s.encoder_valid || !s.encoder_calibrated ||
              robot_sample_age_ms(ms, s.motion_timestamp_ms) > 100U ||
@@ -248,6 +275,7 @@ void safety_task(INT code, void *arg)
         {
             robot_local_mission_stop();
         }
+#endif
         (void)tk_dly_tsk(10);
     }
 }
@@ -263,6 +291,9 @@ bool robot_navigation_commit_locked(const RobotState *snapshot, const MotionRequ
     }
     if (!snapshot->is_running)
     {
+#if ROBOT_LINE_FOLLOW_TEST
+        robot_line_test_stop_locked(shared, OFFLINE_STOP_ACTION);
+#endif
         shared->is_running = 0;
     }
     if (snapshot->safety_stop)

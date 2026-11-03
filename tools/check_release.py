@@ -14,13 +14,14 @@ def source_digest(path, normalized=True):
 def check(root=None):
     root = Path(root or ROOT)
     allowed = {"robocar_full_system.uf2", "robocar_mqtt_bench.uf2",
-               "robocar_full_system_v2.uf2", "robocar_mqtt_bench_v2.uf2"}
+               "robocar_full_system_v2.uf2", "robocar_mqtt_bench_v2.uf2", "robocar_line_follow_test.uf2"}
     extra = {path.name for path in (root/"firmware").glob("*.uf2")} - allowed
     if extra:
         raise ValueError("Unverified extra UF2 in firmware/: " + ", ".join(sorted(extra)))
-    for image, manifest_name, manual in (
-            ("robocar_full_system.uf2", "firmware_manifest.json", False),
-            ("robocar_mqtt_bench.uf2", "manual-firmware-manifest.json", True)):
+    for image, manifest_name, manual, line in (
+            ("robocar_full_system.uf2", "firmware_manifest.json", False, False),
+            ("robocar_mqtt_bench.uf2", "manual-firmware-manifest.json", True, False),
+            ("robocar_line_follow_test.uf2", "line-test-firmware-manifest.json", False, True)):
         manifest = json.loads((root/"validation"/manifest_name).read_text())
         normalized = manifest.get("source_hash_encoding") == "crlf_to_lf"
         content = (root/"firmware"/image).read_bytes()
@@ -28,7 +29,9 @@ def check(root=None):
             raise ValueError("Flash image checksum mismatch: " + image)
         if len(content) != manifest["uf2_bytes"] or manifest["mqtt_manual_test_linked"] != manual:
             raise ValueError("Flash image configuration mismatch: " + image)
-        aliases = [image.replace(".uf2", "_v2.uf2")]
+        if manifest.get("line_follow_test_linked", False) != line:
+            raise ValueError("Flash image line-test configuration mismatch: " + image)
+        aliases = [] if line else [image.replace(".uf2", "_v2.uf2")]
         if manifest.get("canonical_uf2") != image or manifest.get("uf2_aliases") != aliases:
             raise ValueError("Release names/aliases are unverified; run publish_firmware.py: " + image)
         for alias in aliases:

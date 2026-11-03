@@ -21,6 +21,8 @@ def readiness_message(state, now, heartbeat_topic="the configured heartbeat topi
                 "Use 200 ms telemetry; if already set, inspect Wi-Fi/broker delivery and Network logs.")
     data = state.data
     if data.get("source") != "pico": return "Manual controls require a real Pico, not simulated data."
+    if data.get("nav_state") in (12, 13, 14):
+        return "Local line-test image: GP20 starts one five-second run; GP21 stops. MQTT driving is disabled."
     if "manual_test_enabled" not in data and data.get("nav_state") not in (9,10,11):
         return "Older firmware: flash the updated robocar_mqtt_bench.uf2 for build/readiness diagnostics, then press GP20."
     if data.get("manual_test_enabled") == 0:

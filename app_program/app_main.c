@@ -80,8 +80,13 @@ EXPORT INT usermain(void)
     robot_state_lock();
     robot_state_get()->application_ready = 1;
     robot_state_unlock();
+#if ROBOT_LINE_FOLLOW_TEST
+    tm_printf((UB *)"[BOOT] LINE TEST: DISARMED, NO OBSTACLE PROTECTION. Release then press GP20; "
+                    "one run per boot, 5s maximum, 4cm/s target, PWM <=25%%. GP21 stops.\n");
+#else
     tm_printf((UB *)"[BOOT] Integrated firmware DISARMED. GP20=start, GP21=stop. Sonar uses the "
                     "configured wiring; fresh valid sensors are required before arming.\n");
+#endif
     for (;;)
     {
         (void)tk_dly_tsk(1000);

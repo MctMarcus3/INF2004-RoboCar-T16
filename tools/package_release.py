@@ -74,6 +74,7 @@ def main():
         files["INF2004-RoboCar/firmware/robocar_mqtt_bench.uf2"] = bench
         files["INF2004-RoboCar/firmware/robocar_mqtt_bench_v2.uf2"] = ROOT / "firmware/robocar_mqtt_bench_v2.uf2"
     release_date = manifest["verified_utc"][:10]
+    files["INF2004-RoboCar/firmware/robocar_line_follow_test.uf2"] = ROOT / "firmware/robocar_line_follow_test.uf2"
     readme = ("CSC16 verified software integration, " + release_date + "\n\n"
               "Start with INF2004-RoboCar/SETUP.md.\n"
               "First flash firmware/robocar_mqtt_bench.uf2 manually for raised-wheel direction/STOP checks.\n"
@@ -81,6 +82,7 @@ def main():
               "Firmware boots DISARMED with sonar acquisition enabled for the operator-confirmed wiring.\n"
               "Optional MQTT movement uses robocar_mqtt_bench.uf2 and docs/MQTT_MANUAL_TEST.md; default firmware rejects driving.\n"
               "The _v2 UF2 files are identical verified aliases of the corresponding canonical images.\n"
+              "A separate robocar_line_follow_test.uf2 supports a local five-second IR test WITHOUT obstacle protection; read docs/LINE_FOLLOW_TEST.md first.\n"
               "Hardware accuracy/tuning/course operation are unverified; apparent width is uncalibrated.\n"
               "Install desktop dependencies from telemetry_gui/requirements.txt on a new PC.\n"
               "telemetry_gui is inside the repository. Local credentials and environments are excluded.\n"

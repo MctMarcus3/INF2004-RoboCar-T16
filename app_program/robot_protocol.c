@@ -126,7 +126,7 @@ bool robot_full_encode(const RobotState *s, const buddy4_snapshot_t *imu, uint8_
     uint8_t legacy[ROBOT_TELEMETRY_BYTES];
     if (!s || !imu || !out || period < 100U || period > 10000U ||
         !robot_telemetry_encode(s, faults, sequence, legacy) ||
-        s->nav_state > (ROBOT_MQTT_MANUAL_TEST ? MANUAL_DRIVING : 8U) || s->line_state > 5U ||
+        s->nav_state > (ROBOT_LINE_FOLLOW_TEST ? 14U : ROBOT_MQTT_MANUAL_TEST ? MANUAL_DRIVING : 8U) || s->line_state > 5U ||
         s->scan_angle_deg > 180U || s->closest_distance_cm > 400U || s->closest_angle_deg > 180U ||
         s->apparent_width_cm > 800U || s->left_clearance_cm > 400U ||
         s->right_clearance_cm > 400U || s->scan_valid_rays > 13U || imu->pitch_cd < -9000 ||

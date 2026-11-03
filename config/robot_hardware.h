@@ -1,5 +1,19 @@
 #ifndef ROBOT_HARDWARE_H
 #define ROBOT_HARDWARE_H
+#ifndef ROBOT_LINE_FOLLOW_TEST
+#define ROBOT_LINE_FOLLOW_TEST 0
+#endif
+#if ROBOT_LINE_FOLLOW_TEST != 0 && ROBOT_LINE_FOLLOW_TEST != 1
+#error "ROBOT_LINE_FOLLOW_TEST must be 0 or 1"
+#endif
+#if ROBOT_LINE_FOLLOW_TEST && (ROBOT_MQTT_MANUAL_TEST || ROBOT_OFFLINE_TEST)
+#error "The local line test cannot be combined with manual MQTT or automatic offline tests"
+#endif
+/* Deliberately separate local-only diagnostic: no sonar obstacle protection.
+ * No startup motion, one GP20-started run per boot, GP21 always disarms. */
+#define ROBOT_LINE_TEST_RUN_MS 5000U
+#define ROBOT_LINE_TEST_SPEED_DCMS 40 /* 4 cm/s target; not a measured speed */
+#define ROBOT_LINE_TEST_PWM_PERCENT 25
 /* Legacy bench modes are off for integrated autonomous navigation.
  * The full-system GUI supplies diagnostics/configuration, never motion control. */
 #ifndef ROBOT_OFFLINE_TEST

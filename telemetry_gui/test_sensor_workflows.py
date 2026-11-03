@@ -104,6 +104,33 @@ class SensorWorkflowTests(unittest.TestCase):
         self.assertIsNone(panel._pending)
         self.assertIn("acknowledged", panel.status.text())
 
+    def test_line_profile_is_identified_without_fake_mqtt_controls(self):
+        self.window.state.data.update(nav_state=12, manual_test_enabled=0, start_blockers=1,
+                                      running=0, range_valid=0)
+        self.window.tick()
+        self.assertIn("NO OBSTACLE PROTECTION", self.window.source.text())
+        self.assertIn("Line test ready", self.window.values["start_blockers"].text())
+        self.assertFalse(self.window.manual_start.isEnabled())
+        self.assertFalse(self.window.manual_stop_button.isEnabled())
+        self.assertIn("GP21", self.window.manual_stop_button.text())
+        self.assertIn("line-test", self.window.manual_status.toolTip())
+        self.window.state.data.update(nav_state=14, start_blockers=4097)
+        self.window.tick()
+        self.assertIn("restart robot", self.window.values["start_blockers"].text())
+        self.window.client.publish.assert_not_called()
+
+    def test_line_profile_keeps_real_sensor_blockers_and_normal_controls_restore(self):
+        data = dict(self.window.state.data, nav_state=12, manual_test_enabled=0)
+        text = self.window.display_value("start_blockers", 2049, data, True)
+        self.assertIn("IR line lost", text)
+        self.window.state.data.update(nav_state=12, manual_test_enabled=0, start_blockers=1)
+        self.window.tick()
+        self.window.state.data.update(nav_state=0, manual_test_enabled=0, start_blockers=129)
+        self.window.tick()
+        self.assertIn("Manual MQTT", self.window.manual_panel.title())
+        self.assertEqual(self.window.manual_stop_button.text(), "■ STOP")
+        self.assertTrue(self.window.manual_stop_button.isEnabled())
+
     def test_scan_setting_timeout_does_not_auto_retry_or_restore_after_reboot(self):
         panel = self.window.auto_scan
         panel.queued(True, 2000, 1234, self.now, self.now)

@@ -38,3 +38,12 @@ python tools/check_release.py
 
 `-Publish` runs ELF/UF2/source verification before refreshing the canonical copy,
 its `_v2` alias and manifest. It never flashes a device.
+# Separate local line-follow diagnostic
+
+`robocar_line_follow_test.uf2` is the local-only, five-second line test requested
+for diagnosing IR tracking independently of ultrasonic echo failures. **It has
+no obstacle protection.** It boots disarmed, requires GP20, stops on GP21 or line
+loss, and permits one run per reboot. Use the updated dashboard and follow
+[the exact flashing/testing guide](../docs/LINE_FOLLOW_TEST.md). Its linked mode
+and hash are in `validation/line-test-firmware-manifest.json`. This is a distinct
+profile from both images described below; it has no `_v2` alias.

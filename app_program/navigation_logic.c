@@ -1,6 +1,8 @@
 #include "navigation_logic.h"
 #include "robot_time.h"
 #include "robot_hardware.h"
+#include "line_follow_test.h"
+#include "offline_test.h"
 #include <string.h>
 static void emit(NavigationCore *n, unsigned mode, int value, int left, int right)
 {
@@ -28,6 +30,7 @@ void navigation_core_init(NavigationCore *n)
     memset(n, 0, sizeof(*n));
     n->search_left = 1;
 }
+#if !ROBOT_LINE_FOLLOW_TEST
 static void begin_recovery(NavigationCore *n, uint32_t now)
 {
     n->stage = 0;
@@ -96,8 +99,35 @@ static void bypass_next(NavigationCore *n, uint32_t now)
         break;
     }
 }
+#endif
 void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, uint32_t now)
 {
+#if ROBOT_LINE_FOLLOW_TEST
+    (void)code; /* No barcode manoeuvres, search, scans or obstacle bypass. */
+    if (!robot_line_test_permitted(s, now))
+    {
+        emit(n, MOTION_STOP, 0, 0, 0);
+        if (s->is_running)
+        {
+            s->is_running = 0;
+            s->safety_stop = 1;
+            s->current_action = ACT_STOP;
+        }
+        enter(n, s->offline_phase == OFFLINE_DONE || (s->safety_stop && s->offline_phase == OFFLINE_RUN)
+                     ? NAV_LINE_TEST_DONE : NAV_LINE_TEST_READY, now);
+    }
+    else
+    {
+        int base = ROBOT_LINE_TEST_SPEED_DCMS;
+        int steer = s->line_state == LINE_LEFT ? -base / 3 :
+                    s->line_state == LINE_RIGHT ? base / 3 : 0;
+        int left = base + steer, right = base - steer;
+        emit(n, MOTION_SPEED, 0, left > 50 ? 50 : left, right > 50 ? 50 : right);
+        enter(n, NAV_LINE_TEST_RUN, now);
+        s->current_action = ACT_LINE_FOLLOW;
+    }
+    s->nav_state = n->state;
+#else
     if (!s->is_running)
     {
         if (n->state != NAV_DISARMED)
@@ -276,4 +306,5 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
         emit(n, MOTION_STOP, 0, 0, 0);
     }
     s->nav_state = n->state;
+#endif
 }

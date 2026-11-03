@@ -78,6 +78,7 @@ class DrivePad(QGroupBox):
         left_layout.addWidget(self.state_badge)
         left_layout.addWidget(self.start_button)
         left_layout.addWidget(steps)
+        self.steps_label = steps
         left_layout.addStretch(1)
 
         self.buttons = {}

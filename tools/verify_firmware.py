@@ -112,6 +112,7 @@ def inspect(elf_path, uf2_path):
                                           for name in ("park_in_sram", "flash_program_sector")},
                 linked_subsystems=list(required),
                 mqtt_manual_test_linked="robot_manual_receive_result" in symbols,
+                line_follow_test_linked="robot_line_test_start_locked" in symbols,
                 limitation="Static allocation/link evidence only; not hardware stack high-water or timing measurements")
 
 
@@ -121,16 +122,22 @@ if __name__ == "__main__":
     parser.add_argument("--uf2", type=Path, default=Path("build_make/robocar_full_system.uf2"))
     parser.add_argument("--output", type=Path, default=Path("validation/firmware_manifest.json"))
     parser.add_argument("--manual-test", action="store_true", help="Label the separate bench-only image")
+    parser.add_argument("--line-follow-test", action="store_true", help="Label the separate local five-second line test")
     args = parser.parse_args()
     result = inspect(args.elf, args.uf2)
     if result["mqtt_manual_test_linked"] != args.manual_test:
         raise ValueError("Requested manual-test label disagrees with linked firmware")
+    if result["line_follow_test_linked"] != args.line_follow_test or (args.manual_test and args.line_follow_test):
+        raise ValueError("Requested line-test label disagrees with linked firmware")
     result["build_configuration"]["MQTT_MANUAL_TEST"] = int(args.manual_test)
+    result["build_configuration"]["LINE_FOLLOW_TEST"] = int(args.line_follow_test)
     tick_source = (Path(__file__).resolve().parents[1] / "config/config.h").read_text()
     tick_ms = int(re.search(r"#define\s+CNF_TIMER_PERIOD\s+(\d+)", tick_source).group(1))
     result["build_configuration"]["CNF_TIMER_PERIOD"] = tick_ms
     result["build_configuration"]["EXE_FILE"] = args.elf.stem
     result["motion_scope"] = "MQTT bench controls, local enable required" if args.manual_test else "Autonomous assessment; diagnostic MQTT only"
+    if args.line_follow_test:
+        result["motion_scope"] = "Local GP20 line test: one run/boot, <=5s, <=5cm/s targets, <=25% PWM; NO obstacle protection"
     root = Path(__file__).resolve().parents[1]
     protocol_source = (root / "app_program/robot_protocol.h").read_text(encoding="utf-8")
     result["protocol"] = {name: int(re.search(r"#define\s+"+macro+r"\s+(\d+)", protocol_source).group(1))

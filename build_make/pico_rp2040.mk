@@ -19,6 +19,13 @@
 SMP ?= 0
 BUDDY1 ?= 0
 MQTT_MANUAL_TEST ?= 0
+LINE_FOLLOW_TEST ?= 0
+ifneq ($(filter $(LINE_FOLLOW_TEST),0 1),$(LINE_FOLLOW_TEST))
+$(error LINE_FOLLOW_TEST must be 0 or 1)
+endif
+ifeq ($(LINE_FOLLOW_TEST)$(MQTT_MANUAL_TEST),11)
+$(error LINE_FOLLOW_TEST and MQTT_MANUAL_TEST are mutually exclusive)
+endif
 ifneq ($(filter $(MQTT_MANUAL_TEST),0 1),$(MQTT_MANUAL_TEST))
 $(error MQTT_MANUAL_TEST must be 0 or 1)
 endif
@@ -244,7 +251,7 @@ CFLAGS := -mcpu=cortex-m0plus -mthumb -ffreestanding\
     -MMD -MP \
     -mfloat-abi=soft \
 
-CFLAGS += -DBUDDY1=$(BUDDY1) -DROBOT_MQTT_MANUAL_TEST=$(MQTT_MANUAL_TEST) -I"../app_program"
+CFLAGS += -DBUDDY1=$(BUDDY1) -DROBOT_MQTT_MANUAL_TEST=$(MQTT_MANUAL_TEST) -DROBOT_LINE_FOLLOW_TEST=$(LINE_FOLLOW_TEST) -I"../app_program"
 
 ASFLAGS := -mcpu=cortex-m0plus -mthumb -ffreestanding\
     -x assembler-with-cpp \
@@ -292,7 +299,7 @@ endif
 # before any recipe executes.
 ################################################################################
 
-PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)-buddy1$(BUDDY1)-manual$(MQTT_MANUAL_TEST)
+PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)-buddy1$(BUDDY1)-manual$(MQTT_MANUAL_TEST)-line$(LINE_FOLLOW_TEST)
 PROFILE_FILE := .build_profile
 
 ifneq ($(strip $(shell cat $(PROFILE_FILE) 2>/dev/null)),$(PROFILE_ID))

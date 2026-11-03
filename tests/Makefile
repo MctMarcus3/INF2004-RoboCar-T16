@@ -2,7 +2,7 @@
 CC ?= cc
 PYTHON ?= python3
 CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -Werror -O2
-CPPFLAGS += -I../app_program
+CPPFLAGS += -I../app_program -I../config
 TARGETS = test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
 ifneq ($(strip $(PICO_SDK_PATH)),)
 TARGETS += test_buddy1_network
@@ -17,7 +17,11 @@ endif
 .PHONY: all test clean syntax
 TARGETS += test_imu_recalibration test_manual_actuation
 TARGETS += test_motor_output
+TARGETS += test_line_follow_test
 all: $(TARGETS)
+
+test_line_follow_test: test_line_follow_test.c fake_kernel.c ../app_program/line_follow_test.c ../app_program/robot_navigation.c ../app_program/navigation_logic.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c ../app_program/robot_state.c ../app_program/robot_protocol.c ../app_program/robot_values.c ../app_program/robot_actions.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_LINE_FOLLOW_TEST=1 -include stubs/sonar_mmio.h -ffunction-sections -fdata-sections $^ -Wl,--gc-sections -pthread -o $@
 
 test_motor_output: test_motor_output.c ../app_program/motor.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -include stubs/motor_mmio.h $^ -o $@
