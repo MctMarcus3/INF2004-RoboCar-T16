@@ -75,9 +75,9 @@
     "app_program/buddy1_network.c": "76ee7bb50f230cbda11d30c2e8f83aa6d7c2b058f9657a5eaae66fff3e9d0233",
     "app_program/manual_test.c": "316b806cbc67cb6c4ca71314d493c23a5273ad1fe6c80057b9d1dd83e647aea6",
     "app_program/robot_diagnostics.c": "ca395eb84a1bdb7c010810c8820300fb964ae8bb88fc38d24681dfda8cd22f0e",
-    "app_program/robot_navigation.c": "621d4bc29ba2610bef0135acd359241b674c6e115d41b84a3c27c5d3c036ce57",
+    "app_program/robot_navigation.c": "9bb543a2cf483bfc3a86e5d9e0d08895df94ce7dc3db5c1fed635d5098655119",
     "app_program/robot_shared.c": "8fabdb41212a788f98ddc0e5152dd7c6a7da78b005799f2f88cd1855b9d555dc",
-    "app_program/task_perception.c": "e6585295bf0bd5bf4da6cff1eea3d95afb0a0cc784772004e4256a0e52b63f82"
+    "app_program/task_perception.c": "5f914303c12deef5c1b7c3007781e669684fc14ccaee3c596b3f4c4f8c475cc1"
   },
   "sizes": [
     {
@@ -4544,13 +4544,13 @@
     "reference": "JSON object of identical ordered raw field/value pairs, separators=(',',':'); not a historical capture; MQTT topic/TCP/IP/link headers excluded"
   },
   "linked_firmware_snapshot": {
-    "verified_utc": "2026-11-03T10:21:53.741029+00:00",
-    "elf_sha256": "10390871962968f91be937ee92f51334c8937ff97445cfa37b761006cc24f026",
+    "verified_utc": "2026-11-03T11:17:29.749888+00:00",
+    "elf_sha256": "6c2c6615915ade22e493a0f904aad7ce66e4c6f0cb01f9315c18884de6ce5006",
     "static_main_ram_bytes": 67060,
     "main_ram_bytes": 262144,
     "remaining_main_ram_for_kernel_allocations_bytes": 195084,
     "separate_core1_stack_sram_bytes": 8192,
-    "flash_image_bytes": 432956,
+    "flash_image_bytes": 433468,
     "reserved_config_bytes": 8192,
     "limitation": "Static allocation/link evidence only; not hardware stack high-water or timing measurements",
     "note": "Separate current-image measurement only; no equivalent whole-firmware scalar-reference build is claimed. Rerun after final link."

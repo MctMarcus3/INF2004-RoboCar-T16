@@ -1,0 +1,127 @@
+{
+  "utc": "2026-11-03T11:20:39.357826+00:00",
+  "scope": "Actual C-generated synthetic scan frame rendered offscreen; no USB, LAN, sensor or robot",
+  "checks": [
+    {
+      "size": [
+        800,
+        600
+      ],
+      "page": "All sensors overview",
+      "passed": true
+    },
+    {
+      "size": [
+        800,
+        600
+      ],
+      "page": "Ultrasonic",
+      "passed": true
+    },
+    {
+      "size": [
+        800,
+        600
+      ],
+      "page": "IMU / terrain",
+      "passed": true
+    },
+    {
+      "size": [
+        800,
+        600
+      ],
+      "page": "Debug logs",
+      "passed": true
+    },
+    {
+      "size": [
+        800,
+        600
+      ],
+      "page": "Connection / USB",
+      "passed": true
+    },
+    {
+      "size": [
+        1024,
+        768
+      ],
+      "page": "All sensors overview",
+      "passed": true
+    },
+    {
+      "size": [
+        1024,
+        768
+      ],
+      "page": "Ultrasonic",
+      "passed": true
+    },
+    {
+      "size": [
+        1024,
+        768
+      ],
+      "page": "IMU / terrain",
+      "passed": true
+    },
+    {
+      "size": [
+        1024,
+        768
+      ],
+      "page": "Debug logs",
+      "passed": true
+    },
+    {
+      "size": [
+        1024,
+        768
+      ],
+      "page": "Connection / USB",
+      "passed": true
+    },
+    {
+      "size": [
+        1366,
+        900
+      ],
+      "page": "All sensors overview",
+      "passed": true
+    },
+    {
+      "size": [
+        1366,
+        900
+      ],
+      "page": "Ultrasonic",
+      "passed": true
+    },
+    {
+      "size": [
+        1366,
+        900
+      ],
+      "page": "IMU / terrain",
+      "passed": true
+    },
+    {
+      "size": [
+        1366,
+        900
+      ],
+      "page": "Debug logs",
+      "passed": true
+    },
+    {
+      "size": [
+        1366,
+        900
+      ],
+      "page": "Connection / USB",
+      "passed": true
+    }
+  ],
+  "all_passed": true
+}

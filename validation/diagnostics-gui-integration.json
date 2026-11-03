@@ -1,5 +1,5 @@
 {
-  "executed_utc": "2026-11-03T10:02:08.376879+00:00",
+  "executed_utc": "2026-11-03T11:08:24.210948+00:00",
   "scope": "Synthetic PC fixture + actual C-encoder vectors + isolated127.0.0.1 Mosquitto + offscreen Qt; no physical robot, LAN broker, USB or actuator",
   "all_passed": true,
   "telemetry_bytes": 128,
@@ -16,7 +16,7 @@
     11,
     12
   ],
-  "c_vector_executable_sha256": "17b42849a2b573d507207cd80a643ceafce7c6f2a1eedd154d9bb450d42ff603",
+  "c_vector_executable_sha256": "15d952a9da6d4144288d5b6cd0548bd13a425f9bca3f4b556832685c489bb6ed",
   "exports": [
     {
       "format": "jsonl",

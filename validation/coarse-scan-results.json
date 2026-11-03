@@ -1,0 +1,92 @@
+{
+  "utc": "2026-11-03T11:23:10.939944+00:00",
+  "scope": "Software, synthetic GPIO/clock/echo and linked images only; no flashing or physical robot actuation",
+  "host_native_programs": 40,
+  "host_python_programs": 9,
+  "all_host_passed": true,
+  "gui_cases": 133,
+  "broker_checks": 40,
+  "qt_scale_factors": [
+    1,
+    1.25,
+    1.5
+  ],
+  "coarse_gui_layout_checks": 15,
+  "commanded_angles_deg": [
+    30,
+    60,
+    90,
+    120,
+    150
+  ],
+  "return_to_center_deg": 90,
+  "profile_slots": [
+    0,
+    3,
+    6,
+    9,
+    12
+  ],
+  "no_extra_sweep_or_automatic_bypass": true,
+  "coarse_width_estimated": false,
+  "wire_bits": 1022,
+  "wire_bytes": 128,
+  "coarse_models": [
+    {
+      "scenario": 8,
+      "synthetic_duration_ms": 1310,
+      "valid_rays": 5
+    },
+    {
+      "scenario": 9,
+      "synthetic_duration_ms": 1434,
+      "valid_rays": 4
+    },
+    {
+      "scenario": 10,
+      "synthetic_duration_ms": 1930,
+      "valid_rays": 0
+    },
+    {
+      "scenario": 12,
+      "synthetic_duration_ms": 1310,
+      "valid_rays": 5
+    }
+  ],
+  "physical_scan_duration_measured": false,
+  "profiles": {
+    "full_system": {
+      "canonical_uf2": "robocar_full_system.uf2",
+      "uf2_sha256": "2265ae14f2e805f7d7574b3b1ef41f3d4400e4a53e504ee5cdbe6521f8109872",
+      "uf2_bytes": 867328,
+      "uf2_blocks": 1694,
+      "static_main_ram_bytes": 67060,
+      "source_commit": "1f017ea55ca8518d9bc090c90b3a4ce7099c9a47",
+      "includes_local_source_changes": false
+    },
+    "mqtt_bench": {
+      "canonical_uf2": "robocar_mqtt_bench.uf2",
+      "uf2_sha256": "ed166a0b31c2c69eb78a22a198a84e45b2d620804517e5d59590b547ff25c412",
+      "uf2_bytes": 870400,
+      "uf2_blocks": 1700,
+      "static_main_ram_bytes": 67076,
+      "source_commit": "1f017ea55ca8518d9bc090c90b3a4ce7099c9a47",
+      "includes_local_source_changes": false
+    },
+    "line_test": {
+      "canonical_uf2": "robocar_line_follow_test.uf2",
+      "uf2_sha256": "9c1ea0aa500700dbfbfffc29c62ab4fc5562a6ed959e78059cf8da8ad4e1c973",
+      "uf2_bytes": 863232,
+      "uf2_blocks": 1686,
+      "static_main_ram_bytes": 67060,
+      "source_commit": "1f017ea55ca8518d9bc090c90b3a4ce7099c9a47",
+      "includes_local_source_changes": false
+    }
+  },
+  "remaining_hardware_checks": [
+    "Observe actual five-position servo movement after a motor-stopped acknowledgement",
+    "Check GP21 cancellation during a sweep",
+    "Check missing side echoes remain unknown",
+    "Verify repeated obstacle encounters after a new local start"
+  ]
+}

@@ -274,3 +274,34 @@ remain in their own profiles. The ultrasonic echo fault itself is not fixed by
 this diagnostic. Physical direction, line thresholds, PID response, speed,
 stopping latency and course operation still require hardware testing. No tool
 flashed or actuated the robot. Follow [the manual guide](../docs/LINE_FOLLOW_TEST.md).
+# Current five-point obstacle scan verification
+
+The latest release evidence is [coarse-scan-results.json](coarse-scan-results.json),
+the three firmware manifests and [the manual test guide](../docs/OBSTACLE_COARSE_SCAN.md).
+These results supersede earlier recorded counts and hashes.
+
+- **40 native programs / nine Python programs pass**, including **133 GUI cases**,
+  six new mission scan scenarios and actual acquisition-to-C-encoder-to-Python
+  valid/partial/no-echo profile checks. Legacy full/fine diagnostic scenarios pass.
+- The coordinator waits for stopped wheels, no active motion and the correct
+  STOP acknowledgement before one request. Tests verify the five angles in order,
+  recentering, a two-second no-restart hold, invalid samples, PWM faults, and
+  cancellation after filtering but before the next-angle write. GP21 and
+  navigation faults disable automatic diagnostic scanning.
+- **40 isolated broker checks pass.** All traffic stays on loopback with synthetic
+  fixtures. Layout checks pass at 100/125/150% scaling, plus 15 coarse-frame page/
+  size combinations. [The coarse preview](coarse-scan-synthetic.png) displays a
+  synthetic C-generated frame, not a physical sensor measurement.
+- All three ELF/UF2 pairs pass linked-mode, source/hash, RP2040 payload and reserved
+  configuration-sector checks. Full-system UF2 is **867,328 bytes**, SHA256
+  `2265ae14f2e805f7d7574b3b1ef41f3d4400e4a53e504ee5cdbe6521f8109872`.
+  Static main RAM remains **67,060 / 67,076 / 67,060 bytes** for full/bench/line.
+- The Cortex-M0+ ABI still measures 40 records / 387 members. No shared record
+  member or wire bit was added: full telemetry remains **1022 bits / 128 bytes**.
+  Coarse returns occupy five existing slots; the other eight stay unknown.
+
+The user reported line following and obstacle stopping around 23–24 cm. The new
+physical five-angle sequence, echo accuracy and shaft settling have not yet been
+verified on the robot. Modeled scan times are not hardware timings. No tool
+flashed the board or actuated the robot. This release intentionally holds after
+the coarse mission scan instead of performing an automatic detour.
