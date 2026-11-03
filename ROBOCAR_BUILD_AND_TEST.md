@@ -34,8 +34,8 @@ These are **GPIO numbers**, not Pico physical header pin numbers.
 
 | Wheel | Motor outputs | Encoder A | Encoder B |
 |---|---|---|---|
-| Left | GP8 / GP9 | GP26 (header pin 31) | GP27 (header pin 32) |
-| Right | GP10 / GP11 | GP0 (header pin 1) | GP1 (header pin 2) |
+| Left | GP10 / GP11 (M2) | GP0 (header pin 1) | GP1 (header pin 2) |
+| Right | GP8 / GP9 (M1) | GP26 (header pin 31) | GP27 (header pin 32) |
 
 Encoder connector: 1 = GND, 2 = A, 3 = B, 4 = encoder supply,
 5/6 = motor connections. The supplied wiring diagram shows 3.3 V for the encoder

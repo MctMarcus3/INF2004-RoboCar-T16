@@ -4,8 +4,9 @@ Current automatic-scan, calibration, command-feedback and 128-byte protocol inst
 
 ## Latest control and readout fixes
 
-The current verified bench image SHA256 begins **37009ac8**; the assessment
-image begins **8500c80e**. Both canonical files in `firmware/` have been rebuilt.
+The current verified checksums are in `validation/manual-firmware-manifest.json`
+and `validation/firmware_manifest.json`. The 3 November branch repair refreshes
+both canonical files and their identical `_v2` aliases from the corrected wheel map.
 Close/reopen the dashboard after updating and flash the new bench image for
 manual testing; an already running window keeps its previous Python code.
 

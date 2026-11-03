@@ -16,7 +16,11 @@ test_buddy1_network_manual: test_buddy1_network.c ../app_program/buddy1_network.
 endif
 .PHONY: all test clean syntax
 TARGETS += test_imu_recalibration test_manual_actuation
+TARGETS += test_motor_output
 all: $(TARGETS)
+
+test_motor_output: test_motor_output.c ../app_program/motor.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -include stubs/motor_mmio.h $^ -o $@
 
 test_manual_actuation: test_manual_actuation.c fake_kernel.c ../app_program/manual_test.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_MQTT_MANUAL_TEST=1 $^ -pthread -o $@
@@ -94,6 +98,7 @@ syntax:
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DROBOT_WHEEL_SPEED_TEST=0 -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/task_motion.c ../app_program/task_display.c
 # Execute independently so a failing binary stops make immediately.
 test: all syntax
+	./test_motor_output
 	./test_mqtt_manual
 	./test_manual_assessment
 	./test_control_cadence

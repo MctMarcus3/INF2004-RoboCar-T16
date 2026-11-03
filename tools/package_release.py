@@ -65,23 +65,28 @@ def main():
             raise ValueError("Missing desktop deliverable: " + name)
         files["INF2004-RoboCar/telemetry_gui/" + name] = path
     files["INF2004-RoboCar/firmware/robocar_full_system.uf2"] = firmware
+    files["INF2004-RoboCar/firmware/robocar_full_system_v2.uf2"] = ROOT / "firmware/robocar_full_system_v2.uf2"
     bench = ROOT / "firmware/robocar_mqtt_bench.uf2"
     if bench.is_file():
         bench_manifest = json.loads((ROOT / "validation/manual-firmware-manifest.json").read_text())
         if hashlib.sha256(bench.read_bytes()).hexdigest() != bench_manifest["uf2_sha256"]:
             raise ValueError("Bench firmware changed after verification")
         files["INF2004-RoboCar/firmware/robocar_mqtt_bench.uf2"] = bench
-    readme = ("CSC16 full-system software integration, 28 October 2026\n\n"
+        files["INF2004-RoboCar/firmware/robocar_mqtt_bench_v2.uf2"] = ROOT / "firmware/robocar_mqtt_bench_v2.uf2"
+    release_date = manifest["verified_utc"][:10]
+    readme = ("CSC16 verified software integration, " + release_date + "\n\n"
               "Start with INF2004-RoboCar/SETUP.md.\n"
-              "Flash firmware/robocar_full_system.uf2 manually; no automatic flashing.\n"
+              "First flash firmware/robocar_mqtt_bench.uf2 manually for raised-wheel direction/STOP checks.\n"
+              "Use firmware/robocar_full_system.uf2 for autonomous checks after the bench tests. No automatic flashing.\n"
               "Firmware boots DISARMED with sonar acquisition enabled for the operator-confirmed wiring.\n"
               "Optional MQTT movement uses robocar_mqtt_bench.uf2 and docs/MQTT_MANUAL_TEST.md; default firmware rejects driving.\n"
+              "The _v2 UF2 files are identical verified aliases of the corresponding canonical images.\n"
               "Hardware accuracy/tuning/course operation are unverified; apparent width is uncalibrated.\n"
               "Install desktop dependencies from telemetry_gui/requirements.txt on a new PC.\n"
               "telemetry_gui is inside the repository. Local credentials and environments are excluded.\n"
               "UF2 SHA256: " + manifest["uf2_sha256"] + "\n")
     args.output_directory.mkdir(parents=True, exist_ok=True)
-    destination = args.output_directory / ("CSC16-integrated-20261028-" + manifest["uf2_sha256"][:8] + ".zip")
+    destination = args.output_directory / ("CSC16-integrated-" + release_date.replace("-", "") + "-" + manifest["uf2_sha256"][:8] + ".zip")
     hashes = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in sorted(files.items())}
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for name, path in sorted(files.items()):

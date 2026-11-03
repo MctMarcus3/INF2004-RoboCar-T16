@@ -4,6 +4,14 @@
 > in [telemetry_gui](telemetry_gui), and verified flash images are in
 > [firmware](firmware). No external sibling GUI folder is needed.
 
+> **3 November repair:** branch `fix/verified-motor-firmware` preserves the
+> corrected physical left=M2/encoder GP0–1, right=M1/encoder GP26–27 assignment.
+> Both canonical UF2s are rebuilt from this source; `_v2` files are identical
+> verified aliases. Start with `firmware/robocar_mqtt_bench.uf2` and raised-wheel
+> direction/STOP checks before floor use. Open this checkout's root
+> `run_dashboard.cmd`. Source/image agreement and host tests do not verify
+> physical motion or complete autonomous operation.
+
 > **Current CSC16 robot firmware:** use [the integrated flash/configuration guide](docs/INTEGRATED_SYSTEM.md), [requirement status](docs/REQUIREMENT_TRACEABILITY.md) and [binary protocol](docs/MQTT_PROTOCOL.md). The 2026-10-27 full application starts all five buddies, disarmed, using runtime network profiles.
 > The kernel benchmarks and buddy bench modes below are historical evidence for their stated configurations; they do not verify this full robot build.
 >

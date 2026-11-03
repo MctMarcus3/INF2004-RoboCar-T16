@@ -66,9 +66,11 @@ tests/test_mqtt_manual
 tests/test_manual_assessment
 tests/test_buddy1_network_manual
 
-# Only the two inspected flash images are versioned for manual installation.
+# Two inspected profiles and their verified identical v2 compatibility aliases.
 !firmware/robocar_full_system.uf2
 !firmware/robocar_mqtt_bench.uf2
+!firmware/robocar_full_system_v2.uf2
+!firmware/robocar_mqtt_bench_v2.uf2
 deliverables/
 validation/representation_*/
 .env
@@ -93,3 +95,4 @@ tests/test_manual_actuation
 tests/test_servo_output
 
 tests/test_scan_scheduler
+tests/test_motor_output

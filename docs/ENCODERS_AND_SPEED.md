@@ -12,8 +12,8 @@ These are GPIO numbers, not physical header-pin numbers.
 
 | Wheel | Motor outputs | Encoder A (connector 2) | Encoder B (connector 3) |
 |---|---|---|---|
-| Left | GP8 / GP9 | GP26 | GP27 |
-| Right | GP10 / GP11 | GP0 | GP1 |
+| Left | GP10 / GP11 (M2) | GP0 | GP1 |
+| Right | GP8 / GP9 (M1) | GP26 | GP27 |
 
 Encoder connector 1 is GND and connector 4 is encoder power, shown as 3.3 V in
 your wiring diagram. Connector 5/6 remain motor-driver connections.
@@ -50,10 +50,10 @@ GP numbers are different from the Pico's physical header positions:
 
 | Signal | GPIO | Pico physical header pin |
 |---|---|---|
-| Left A | GP26 | 31 |
-| Left B | GP27 | 32 |
-| Right A | GP0 | 1 |
-| Right B | GP1 | 2 |
+| Left A | GP0 | 1 |
+| Left B | GP1 | 2 |
+| Right A | GP26 | 31 |
+| Right B | GP27 | 32 |
 
 See the [official Pico W pinout](https://datasheets.raspberrypi.com/picow/PicoW-A4-Pinout.pdf).
 Check encoder connector 1 reaches common GND and connector 4 reaches the encoder
@@ -62,8 +62,10 @@ power the encoder electronics. Power off before changing connections.
 
 ## Calibrate without resolution or gearbox specifications
 
-The current `config/robot_hardware.h` settings checked on 2026-10-23 are
-**10300 counts/metre left** and **9397 counts/metre right**, with both polarity
+The current `config/robot_hardware.h` settings, preserved from the teammate's
+2026-11-02 wheel-assignment correction, are
+**9397 counts/metre left** and **10300 counts/metre right** after the 2 November
+physical wheel swap, with both polarity
 settings at `1`. These replace the earlier 100 cm measurements of 12128 and
 11937 counts/metre. Repeat calibration to check consistency and avoid wheel slip.
 See the [build and test guide](../ROBOCAR_BUILD_AND_TEST.md) for a repeatable

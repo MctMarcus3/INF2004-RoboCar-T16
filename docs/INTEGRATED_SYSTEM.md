@@ -174,8 +174,8 @@ physical header pin numbers.
 |---|---|
 | Left/right line sensors | GP2 / GP6, black-high provisional polarity |
 | Barcode IR | GP7 |
-| Left motor A/B; right motor A/B | GP8/9; GP10/11, PWM slices 4/5 |
-| Left encoder A/B; right A/B | GP26/27; GP0/1 |
+| Left motor A/B; right motor A/B | GP10/11 (M2, PWM5); GP8/9 (M1, PWM4) |
+| Left encoder A/B; right A/B | GP0/1; GP26/27 |
 | IMU LSM303DLHC | I2C0 GP4 SDA / GP5 SCL |
 | Servo | GP12, PWM slice 6; retained -10° alignment offset |
 | Ultrasonic TRIG / ECHO | GP16 / GP17, acquisition enabled at boot |
@@ -199,7 +199,8 @@ local controls; use lifted wheels and low-speed trials before track tests.
 Calibrate/verify before full autonomous operation:
 
 1. Wheel polarity and counts over a measured metre. Retained calibration values
-   are 10300 left / 9397 right counts/metre; they are not newly measured here.
+   are 9397 left / 10300 right counts/metre after the 2 November wheel swap;
+   they are not newly measured here.
    Measure track width (currently 145 mm) and body envelope (160 mm provisional).
 2. Tune independent wheel PID loops under battery/load conditions, then verify
    encoder-based distance and turn accuracy and line-loss stopping/reacquisition.

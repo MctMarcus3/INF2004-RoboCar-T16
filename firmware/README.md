@@ -7,8 +7,34 @@ clone can be flashed without installing the ARM compiler/SDK first.
 - **robocar_mqtt_bench.uf2**: separate MQTT manual-test profile, local enable and
   fresh sensor/clearance gates. Use for supervised bench checks.
 
+The `_v2.uf2` files are compatibility aliases, byte-for-byte identical to the
+corresponding canonical images above. All four are checked by
+`tools/check_release.py`; there is no separate v2 behavior. Experimental builds
+belong in `build_make/` until verified and published.
+
+The current source preserves the 2 November correction: physical left is
+M2/GP10–11 with encoder GP0–1; physical right is M1/GP8–9 with encoder GP26–27.
+Verified image/source agreement and motor-register tests do not establish real
+wheel direction, encoder polarity, calibration or complete course operation.
+
+Start with the **bench** image and raised wheels. Confirm the robot remains
+stopped after boot; then test local GP20 enable, each held direction, release,
+MQTT loss and local GP21 STOP before floor testing. Assessment GP20 starts
+autonomous navigation, so keep that image for the later autonomous checks.
+
 See [SETUP.md](../SETUP.md) and [the manual-test guide](../docs/MQTT_MANUAL_TEST.md).
 Nothing flashes automatically. Saved robot settings are outside these image
 addresses in reserved flash sectors. No local Wi-Fi/broker credentials are
 compiled into these images. Run `python tools/check_release.py` to check hashes
 against both manifests and the application source.
+
+Maintainers rebuild and publish each profile with:
+
+```powershell
+.\tools\build_full_system.ps1 -Publish
+.\tools\build_full_system.ps1 -ManualTest -Publish
+python tools/check_release.py
+```
+
+`-Publish` runs ELF/UF2/source verification before refreshing the canonical copy,
+its `_v2` alias and manifest. It never flashes a device.

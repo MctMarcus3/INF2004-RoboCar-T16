@@ -3,7 +3,9 @@ param(
     [string]$ArmToolchainPath = "$env:USERPROFILE\.pico-sdk\toolchain\15_2_Rel1\bin",
     [string]$MsysRoot = 'C:\msys64',
     [int]$Jobs = 8,
-    [switch]$ManualTest
+    [switch]$ManualTest,
+    [switch]$Publish,
+    [string]$PythonPath = ''
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -36,6 +38,16 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Firmware build failed ($LASTEXITCODE)" }
         Get-Item -LiteralPath (Join-Path $projectRoot ('build_make\' + $imageName + '.uf2')) |
             Select-Object FullName, Length, LastWriteTime
+        if ($Publish) {
+            if (-not $PythonPath) {
+                $localPython = Join-Path $projectRoot 'telemetry_gui\.venv\Scripts\python.exe'
+                $PythonPath = if (Test-Path -LiteralPath $localPython) { $localPython } else { (Get-Command python -ErrorAction Stop).Source }
+            }
+            $publishArguments = @('tools/publish_firmware.py')
+            if ($ManualTest) { $publishArguments += '--manual-test' }
+            & $PythonPath @publishArguments
+            if ($LASTEXITCODE -ne 0) { throw 'Firmware publication/ELF verification failed' }
+        }
     } finally { Pop-Location }
 } finally {
     $env:Path = $previousPath

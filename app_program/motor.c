@@ -1,5 +1,6 @@
 #include "buddy4_kernel.h"
 #include "motor.h"
+#include "robot_hardware.h"
 #include <stdatomic.h>
 static atomic_ushort command_pair;
 
@@ -8,46 +9,41 @@ static atomic_ushort command_pair;
 #define RP_RESETS_RESET_DONE  (RP_RESETS_BASE + 0x08)
 
 #define RP_IO_BANK0_BASE      0x40014000
-#define RP_GPIO8_CTRL         (RP_IO_BANK0_BASE + (8 * 8) + 4)
-#define RP_GPIO9_CTRL         (RP_IO_BANK0_BASE + (8 * 9) + 4)
-#define RP_GPIO10_CTRL        (RP_IO_BANK0_BASE + (8 * 10) + 4)
-#define RP_GPIO11_CTRL        (RP_IO_BANK0_BASE + (8 * 11) + 4)
+#define GPIO_CTRL(pin)        (RP_IO_BANK0_BASE + ((pin) * 8U) + 4U)
 
 #define RP_PWM_BASE           0x40050000
-#define PWM_CH4_CSR           (RP_PWM_BASE + (4 * 0x14) + 0x00)
-#define PWM_CH4_CTR           (RP_PWM_BASE + (4 * 0x14) + 0x08)
-#define PWM_CH4_CC            (RP_PWM_BASE + (4 * 0x14) + 0x0C)
-#define PWM_CH4_TOP           (RP_PWM_BASE + (4 * 0x14) + 0x10)
+#define PWM_LEFT_BASE         (RP_PWM_BASE + (ROBOT_MOTOR_LEFT_A_PIN / 2U) * 0x14U)
+#define PWM_RIGHT_BASE        (RP_PWM_BASE + (ROBOT_MOTOR_RIGHT_A_PIN / 2U) * 0x14U)
+#define PWM_CSR               0x00U
+#define PWM_DIV               0x04U
+#define PWM_CTR               0x08U
+#define PWM_CC                0x0cU
+#define PWM_TOP               0x10U
 
-#define PWM_CH5_CSR           (RP_PWM_BASE + (5 * 0x14) + 0x00)
-#define PWM_CH5_CTR           (RP_PWM_BASE + (5 * 0x14) + 0x08)
-#define PWM_CH5_CC            (RP_PWM_BASE + (5 * 0x14) + 0x0C)
-#define PWM_CH5_TOP           (RP_PWM_BASE + (5 * 0x14) + 0x10)
-
-#define PWM_TOP_VAL           6250 // 125MHz / 6250 = 20kHz PWM
+#define PWM_TOP_VAL           6250 /* ~20 kHz at 125 MHz; period is TOP+1 */
 
 void motor_init(void) {
     /* 1. Unreset PWM peripheral (bit 14) */
     out_w(RP_RESETS_RESET, in_w(RP_RESETS_RESET) & ~(1 << 14));
     while ((in_w(RP_RESETS_RESET_DONE) & (1 << 14)) == 0) {}
 
-    /* 2. Configure GP8, 9, 10, 11 to Function 4 (PWM) */
-    out_w(RP_GPIO8_CTRL, 4);
-    out_w(RP_GPIO9_CTRL, 4);
-    out_w(RP_GPIO10_CTRL, 4);
-    out_w(RP_GPIO11_CTRL, 4);
-
-    /* 3. Configure Slice 4 (GP8/GP9) */
-    out_w(PWM_CH4_CTR, 0);
-    out_w(PWM_CH4_TOP, PWM_TOP_VAL);
-    out_w(PWM_CH4_CC, 0);
-    out_w(PWM_CH4_CSR, 1); // Enable Slice 4
-
-    /* 4. Configure Slice 5 (GP10/GP11) */
-    out_w(PWM_CH5_CTR, 0);
-    out_w(PWM_CH5_TOP, PWM_TOP_VAL);
-    out_w(PWM_CH5_CC, 0);
-    out_w(PWM_CH5_CSR, 1); // Enable Slice 5
+    /* Only motor slices are touched; GP12/PWM6 belongs to the servo. Zero
+     * outputs before selecting GPIO PWM, with an explicit divide-by-one. */
+    out_w(PWM_LEFT_BASE + PWM_CSR, 0);
+    out_w(PWM_RIGHT_BASE + PWM_CSR, 0);
+    motor_stop();
+    out_w(GPIO_CTRL(ROBOT_MOTOR_LEFT_A_PIN), 4);
+    out_w(GPIO_CTRL(ROBOT_MOTOR_LEFT_B_PIN), 4);
+    out_w(GPIO_CTRL(ROBOT_MOTOR_RIGHT_A_PIN), 4);
+    out_w(GPIO_CTRL(ROBOT_MOTOR_RIGHT_B_PIN), 4);
+    out_w(PWM_LEFT_BASE + PWM_DIV, 1U << 4);
+    out_w(PWM_LEFT_BASE + PWM_CTR, 0);
+    out_w(PWM_LEFT_BASE + PWM_TOP, PWM_TOP_VAL);
+    out_w(PWM_LEFT_BASE + PWM_CSR, 1);
+    out_w(PWM_RIGHT_BASE + PWM_DIV, 1U << 4);
+    out_w(PWM_RIGHT_BASE + PWM_CTR, 0);
+    out_w(PWM_RIGHT_BASE + PWM_TOP, PWM_TOP_VAL);
+    out_w(PWM_RIGHT_BASE + PWM_CSR, 1);
 
     motor_stop();
 }
@@ -65,27 +61,27 @@ void motor_set_speed(INT left_speed, INT right_speed) {
 
     /* Physical left motor (M2: GP10=A, GP11=B, PWM slice 5) */
     if (left_speed > 0) {
-        out_w(PWM_CH5_CC, duty_left & 0xFFFF);
+        out_w(PWM_LEFT_BASE + PWM_CC, duty_left & 0xFFFF);
     } else if (left_speed < 0) {
-        out_w(PWM_CH5_CC, (duty_left & 0xFFFF) << 16);
+        out_w(PWM_LEFT_BASE + PWM_CC, (duty_left & 0xFFFF) << 16);
     } else {
-        out_w(PWM_CH5_CC, 0);
+        out_w(PWM_LEFT_BASE + PWM_CC, 0);
     }
 
     /* Physical right motor (M1: GP8=A, GP9=B, PWM slice 4) */
     if (right_speed > 0) {
-        out_w(PWM_CH4_CC, duty_right & 0xFFFF);
+        out_w(PWM_RIGHT_BASE + PWM_CC, duty_right & 0xFFFF);
     } else if (right_speed < 0) {
-        out_w(PWM_CH4_CC, (duty_right & 0xFFFF) << 16);
+        out_w(PWM_RIGHT_BASE + PWM_CC, (duty_right & 0xFFFF) << 16);
     } else {
-        out_w(PWM_CH4_CC, 0);
+        out_w(PWM_RIGHT_BASE + PWM_CC, 0);
     }
 }
 
 void motor_stop(void) {
     atomic_store(&command_pair, 0);
-    out_w(PWM_CH4_CC, 0);
-    out_w(PWM_CH5_CC, 0);
+    out_w(PWM_LEFT_BASE + PWM_CC, 0);
+    out_w(PWM_RIGHT_BASE + PWM_CC, 0);
 }
 
 void motor_get_command(int8_t *left, int8_t *right) {

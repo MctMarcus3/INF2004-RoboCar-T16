@@ -52,7 +52,7 @@ def read_elf(path):
 
 def inspect(elf_path, uf2_path):
     elf, sections, symbols, segments = read_elf(elf_path)
-    required = ("robot_diagnostics_snapshot", "robot_diagnostics_take", "usermain", "safety_task", "robocar_motion_task", "line_barcode_task",
+    required = ("motor_init", "motor_set_speed", "motor_stop", "robot_diagnostics_snapshot", "robot_diagnostics_take", "usermain", "safety_task", "robocar_motion_task", "line_barcode_task",
                 "buddy4_task", "navigation_task", "perception_task", "telemetry_mqtt_task",
                 "buddy1_network_poll", "config_store_save", "buddy4_calibration_request_locked", "servo_read_pwm_status")
     for name in required:
@@ -155,10 +155,15 @@ if __name__ == "__main__":
     result["python_protocol_sha256"] = hashlib.sha256((root / "robot_protocol.py").read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     result["debug_protocol_sha256"] = hashlib.sha256((root / "debug_protocol.py").read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     try:
-        result["source_commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        result["source_commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+        result["source_branch"] = subprocess.check_output(["git", "branch", "--show-current"], cwd=root, text=True).strip()
+        source_paths = [path.relative_to(root).as_posix() for path in sources]
+        source_paths += ["robot_protocol.py", "debug_protocol.py"]
+        result["includes_local_source_changes"] = bool(subprocess.check_output(
+            ["git", "status", "--porcelain", "--", *source_paths], cwd=root, text=True).strip())
     except (OSError, subprocess.CalledProcessError):
         result["source_commit"] = "unavailable"
-    result["includes_local_source_changes"] = True
+        result["includes_local_source_changes"] = True
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(f"UF2 verified: {result['uf2_blocks']} RP2040 blocks; {result['static_main_ram_bytes']} static main-RAM bytes")

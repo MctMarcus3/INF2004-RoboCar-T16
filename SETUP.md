@@ -16,7 +16,7 @@ compiler installations and third-party SDK checkouts are excluded from Git.
 1. Install Python 3.12 with pip if needed. This is the interpreter version used
    for the desktop checks. Install Mosquitto for Windows if this computer will
    host the broker; the helper looks in `C:\Program Files\mosquitto\mosquitto.exe`.
-2. Clone the repository's **TzeXuan1** branch, or download its ZIP and extract it.
+2. For this repair, use branch **fix/verified-motor-firmware**, or download its ZIP and extract it.
    Open that checkout in File Explorer.
 3. Open `telemetry_gui` and double-click **setup_dashboard.cmd** once. It creates
    an ignored `.venv` and installs the pinned `requirements.txt` dependencies.
@@ -27,8 +27,13 @@ compiler installations and third-party SDK checkouts are excluded from Git.
    The helper runs an anonymous development listener on that specific address;
    it does not alter Windows services, firewall rules or permanent script policy.
    Use existing broker authentication/ACLs where required.
-5. Double-click **run_dashboard.cmd**. The repository-root `dashboard.py` also
-   launches this same GUI.
+5. Double-click the repository-root **run_dashboard.cmd**, or the one inside
+   this checkout's `telemetry_gui`. The repository-root `dashboard.py` also
+   launches this same GUI. Close any dashboard from an older checkout first.
+   In this workspace the repair lives under `Embeded_project\INF2004-RoboCar`;
+   the old launcher under `Embedded_project_codex` still targets the older copy.
+   Load your existing PC profile from its previous folder; saved credentials
+   and the Pico's durable network settings do not need replacing.
 6. Enter the broker's LAN address, port and required MQTT authentication. Default
    topics are `robot/telemetry`, `robot/heartbeat`, `robot/command`. Enter Wi-Fi
    credentials in the masked GUI fields for USB provisioning; never put real
@@ -50,6 +55,10 @@ Changing supported broker/network settings requires no rebuild.
 |---|---|
 | `firmware/robocar_full_system.uf2` | All five subsystems and autonomous coordination; assessment MQTT diagnostic-only |
 | `firmware/robocar_mqtt_bench.uf2` | Sensing/telemetry plus separate MQTT manual motor testing; local GP20 permission required |
+
+The matching `_v2.uf2` files are verified identical aliases. Use the canonical
+bench filename above for initial testing. The latest physical mapping is left
+motor M2/GP10–11 with encoder GP0–1, and right M1/GP8–9 with encoder GP26–27.
 
 Both boot disarmed with sonar acquisition enabled for this robot's confirmed
 wiring. The repeated hardware-confirmation checkbox is removed; software does
@@ -78,8 +87,8 @@ the full image needs no populated local credential header.
 From the repository root:
 
 ```powershell
-.\tools\build_full_system.ps1
-.\tools\build_full_system.ps1 -ManualTest
+.\tools\build_full_system.ps1 -Publish
+.\tools\build_full_system.ps1 -ManualTest -Publish
 .\tools\test_full_system.ps1
 ```
 
@@ -90,9 +99,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\build_full_syste
 ```
 
 Build outputs go in `build_make`; committed flash copies are in `firmware`.
-When deliberately updating a committed image, rebuild, run `verify_firmware.py`
-for the appropriate ELF/UF2/manifest, then update the corresponding `firmware`
-copy. Run `check_release.py` before committing. No build flashes a Pico.
+When deliberately updating a committed image, use `-Publish` to verify the
+ELF/UF2/source match and refresh both filenames plus the matching manifest.
+Run `check_release.py` after both profiles are published. No build flashes a Pico.
 
 Tests and hardware limitations are in [validation/README.md](validation/README.md).
 `python tools/package_release.py` creates an archive of this standalone layout;
