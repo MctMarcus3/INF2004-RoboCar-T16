@@ -238,6 +238,13 @@ int main(void)
     assert(!robot_navigation_commit_locked(&old, &request, 501));
     assert(state->manual_override && !state->safety_stop && state->nav_state == 9);
     state->manual_override = 0;
+    state->auto_scan_enabled = 1;
+    RobotState fault = *state;
+    fault.nav_state = NAV_FAULT;
+    fault.is_running = 0;
+    fault.safety_stop = 1;
+    assert(robot_navigation_commit_locked(&fault, &request, 502));
+    assert(!state->auto_scan_enabled && state->auto_scan_state == AUTO_SCAN_OFF);
     state->ultrasonic_enabled = state->application_ready = state->motor_stopped = 1;
     state->motion_busy = 0;
     old = *state;

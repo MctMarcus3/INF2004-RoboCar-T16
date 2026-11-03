@@ -302,6 +302,11 @@ bool robot_navigation_commit_locked(const RobotState *snapshot, const MotionRequ
     {
         shared->safety_stop = 1;
     }
+    if (snapshot->nav_state == NAV_FAULT)
+    {
+        shared->auto_scan_enabled = 0;
+        shared->auto_scan_state = AUTO_SCAN_OFF;
+    }
     shared->nav_state = snapshot->nav_state;
     shared->current_action = snapshot->current_action;
     if (snapshot->scan_request_sequence != shared->scan_request_sequence)

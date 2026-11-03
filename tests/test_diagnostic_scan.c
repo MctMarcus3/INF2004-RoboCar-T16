@@ -6,6 +6,7 @@
 #include "ultrasonic.h"
 #include "obstacle_profile.h"
 #include "robot_diagnostics.h"
+#include "robot_protocol.h"
 #include <assert.h>
 #include <setjmp.h>
 #include <stdio.h>
@@ -284,6 +285,16 @@ int main(void)
         assert(s->scan_pwm_fault == (scenario == 12));
         printf("MODEL_COARSE scenario=%u duration_ms=%u rays=%u, exact five angles, center return, two-second stopped hold\n",
                scenario, s->scan_duration_ms, s->scan_valid_rays);
+        if (scenario <= 10)
+        {
+            buddy4_snapshot_t imu = {0};
+            uint8_t packet[ROBOT_FULL_BYTES];
+            assert(robot_full_encode(s, &imu, 0, 0x12345678, (uint16_t)scenario,
+                                     (uint32_t)(clock_us / 1000U), 200, packet));
+            printf("COARSE_PACKET ");
+            for (unsigned i = 0; i < sizeof(packet); ++i) printf("%02x", packet[i]);
+            puts("");
+        }
     }
     puts("Diagnostic scan: real acquisition task, complete/partial/no-echo/canceled scans, center "
          "return, coherent angle/readback, persistent/transient PWM fault rejection, stopped-only ownership "

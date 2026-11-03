@@ -240,8 +240,9 @@ class _ReturnCanvas(QWidget):
             # Foreground labels take priority if annotation space is limited.
             for xy, point, group_index in sorted(self._hits,
                     key=lambda hit: (hit[2] != analysis.foreground_index, abs(hit[1].index - 6))):
-                label = (f"#{point.index + 1} {point.angle_deg}° · {point.range_cm:g} cm"
-                         if mode == "ranges" else f"#{point.index + 1}")
+                number = point.index // 3 + 1 if coarse_scan(owner.data) else point.index + 1
+                label = (f"#{number} {point.angle_deg}° · {point.range_cm:g} cm"
+                         if mode == "ranges" else f"#{number}")
                 requests.append((xy, label, "#526b7c" if not analysis.current else "#08717e"))
         hidden_labels = self._annotate(painter, area, requests, occupied)
 
@@ -275,11 +276,13 @@ class _ReturnCanvas(QWidget):
         position = event.position()
         for xy, point, group_index in self._hits:
             if math.hypot(position.x() - xy.x(), position.y() - xy.y()) <= 10:
-                self.setToolTip(f"Return {point.index + 1}/13 · group {group_index + 1}\n"
+                coarse = coarse_scan(self.owner.data)
+                number = point.index // 3 + 1 if coarse else point.index + 1
+                self.setToolTip(f"Return {number}/{5 if coarse else 13} · group {group_index + 1}\n"
                                 f"Angle {point.angle_deg}° · slant range {point.range_cm:g} cm\n"
                                 f"Right {point.right_cm:.1f} cm · forward {point.forward_cm:.1f} cm\n"
                                 "Acoustic reflection, not a verified physical edge")
-                self.owner.point_readout.setText(f"#{point.index + 1} · {point.angle_deg}° · {point.range_cm:g} cm slant"
+                self.owner.point_readout.setText(f"#{number} · {point.angle_deg}° · {point.range_cm:g} cm slant"
                     f" · lateral {point.right_cm:.1f}, forward {point.forward_cm:.1f} cm")
                 return
         self.setToolTip("Top-down ultrasonic returns. Hover a point for angle, slant range and projected position.")
@@ -369,6 +372,8 @@ class ObstacleView(QWidget):
         self.fresh = bool(fresh)
         self.distances = list(self.data.get("scan_distances_cm") or [])
         coarse = coarse_scan(self.data)
+        self.labels_combo.setToolTip("Point IDs match the five coarse positions." if coarse else
+                                    "Point IDs match the thirteen commanded angle slots. Full labels show slant range, not physical edges.")
         scanning = bool(self.data.get("diagnostic_scan") or self.data.get("scan_status") in (1, 2))
         self.analysis = analyze_profile(self.distances, current=self.fresh,
             age_ms=self.data.get("profile_age_ms", 65535), ready=bool(self.data.get("profile_ready")),
