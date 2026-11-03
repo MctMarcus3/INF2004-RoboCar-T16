@@ -61,6 +61,11 @@ To test line following independently while sonar echoes fail, use the
 [five-second local line-test guide](docs/LINE_FOLLOW_TEST.md). The dashboard
 labels this image explicitly. Its buttons are local GP20/GP21, not MQTT arrows.
 
+After that short test, use the existing full-system image to test range stopping
+alongside line following. Follow the [combined line/ultrasonic guide](docs/LINE_AND_ULTRASONIC_TEST.md)
+with wheels raised first: full-system uses normal autonomous settings and has no
+five-second run limit.
+
 The matching `_v2.uf2` files are verified identical aliases. Use the canonical
 bench filename above for initial testing. The latest physical mapping is left
 motor M2/GP10–11 with encoder GP0–1, and right M1/GP8–9 with encoder GP26–27.

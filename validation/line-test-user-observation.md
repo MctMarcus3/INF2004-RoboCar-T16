@@ -26,3 +26,16 @@ C-generated frames verify both the action text and non-manual classification;
 the existing manual states retain their previous behaviour. No firmware wire
 bits, motor control, UF2 contents or time limits change for this correction.
 Reopen the matching dashboard; reflashing is unnecessary.
+
+## Later stationary ultrasonic target check
+
+The next supplied log (boot 1507665319, uptime 78508–94659 ms) still contained
+15 logged forward timeouts and no valid range. In the subsequent requested
+stationary test with a broad flat box 40–60 cm ahead, the user answered
+**"Shows roughly the correct distance."** This is a qualitative user observation
+that the sensor responds with that target; no exact reference error, continuous
+validity trace, moving test or electrical measurement was supplied. The older
+timeouts alone do not establish a wiring or driver defect, and the successful
+target check does not establish the cause of the earlier failures. The next
+combined check uses the already-integrated full-system image, with its existing
+range guards restored; see `docs/LINE_AND_ULTRASONIC_TEST.md`.
