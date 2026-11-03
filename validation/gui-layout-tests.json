@@ -1,5 +1,5 @@
 {
-  "executed_utc": "2026-10-28T06:22:58.544003+00:00",
+  "executed_utc": "2026-11-03T10:04:50.727399+00:00",
   "scope": "Measured offscreen Qt widget rectangles, scrolling and synthetic data; no monitor/robot/USB/MQTT I/O",
   "logical_window_sizes": [
     [
@@ -41,17 +41,17 @@
     {
       "qt_scale_factor": "1",
       "passed": true,
-      "output": "----------------------------------------------------------------------\nRan 26 tests in 4.067s\n\nOK\n"
+      "output": "----------------------------------------------------------------------\nRan 30 tests in 3.237s\n\nOK\n"
     },
     {
       "qt_scale_factor": "1.25",
       "passed": true,
-      "output": "----------------------------------------------------------------------\nRan 26 tests in 4.824s\n\nOK\n"
+      "output": "----------------------------------------------------------------------\nRan 30 tests in 3.797s\n\nOK\n"
     },
     {
       "qt_scale_factor": "1.5",
       "passed": true,
-      "output": "----------------------------------------------------------------------\nRan 26 tests in 4.127s\n\nOK\n"
+      "output": "----------------------------------------------------------------------\nRan 30 tests in 3.001s\n\nOK\n"
     }
   ],
   "all_passed": true

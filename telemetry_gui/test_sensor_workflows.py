@@ -113,6 +113,7 @@ class SensorWorkflowTests(unittest.TestCase):
         self.assertFalse(self.window.manual_start.isEnabled())
         self.assertFalse(self.window.manual_stop_button.isEnabled())
         self.assertIn("GP21", self.window.manual_stop_button.text())
+        self.assertNotIn("Hold a direction", self.window.manual_panel.hold_caption.text())
         self.assertIn("line-test", self.window.manual_status.toolTip())
         self.window.state.data.update(nav_state=14, start_blockers=4097)
         self.window.tick()

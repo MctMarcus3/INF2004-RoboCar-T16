@@ -1,314 +1,321 @@
 {
-  "utc": "2026-11-03T08:52:51.677802+00:00",
-  "native_programs": 39,
-  "python_programs": 7,
+  "utc": "2026-11-03T10:06:51.302345+00:00",
+  "native_programs": 40,
+  "python_programs": 8,
   "all_passed": true,
   "results": [
     {
       "test": "test_control_cadence",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.015,
       "output": "Timing: configured tick sustains modeled10ms/20ms releases across15 phases with3.5ms work; former10ms tick loses releases. Relative-delay model only, hardware timing unverified.\n",
       "passed": true
     },
     {
       "test": "test_oled_preemption",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.016,
       "output": "OLED: real frame transfer leaves dispatch enabled, permits simulated higher-priority releases during bytes, yields at all8 page boundaries; no hardware timing claim.\n",
       "passed": true
     },
     {
       "test": "test_lsm303_driver",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.031,
       "output": "LSM303 driver: real init/register writes, endian/axis/scaling, invalid magnetic output, I2C/short transfer failures and cleanup passed (I2C simulated).\n",
       "passed": true
     },
     {
       "test": "test_robot_diagnostics",
       "exit_code": 0,
-      "elapsed_seconds": 0.094,
+      "elapsed_seconds": 0.032,
       "output": "Diagnostics: C/Python golden, checked ranges, nonblocking trylock, bounded32-frame queue, stale/wrap handling, three concurrent sensor producers and saturating loss counters passed.\n",
       "passed": true
     },
     {
       "test": "test_diagnostic_scan",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.031,
       "output": "MODEL_SCAN scenario=0 duration_ms=4308 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=1 width_available=1\nMODEL_SCAN scenario=1 duration_ms=4432 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=1\nMODEL_SCAN scenario=2 duration_ms=6540 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=3 duration_ms=0 progress=1 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=4 duration_ms=4308 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=5 duration_ms=4308 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=1 width_available=1\nMODEL_SCAN scenario=6 duration_ms=4308 progress=18 elapsed_ms=0 pwm_status=3 scan_pwm_fault=1 profile_valid=0 width_available=0\nMODEL_SCAN scenario=7 duration_ms=4308 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=1 profile_valid=0 width_available=0\nDiagnostic scan: real acquisition task, complete/partial/no-echo/canceled scans, center return, coherent angle/readback, persistent/transient PWM fault rejection, stopped-only ownership and readiness masks passed (sensor I/O simulated).\n",
       "passed": true
     },
     {
       "test": "test_mqtt_manual",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.015,
       "output": "MQTT manual: C/Python golden, local permission, fixed directions, sequence/time wrap, stale/replayed/malformed/session rejection, STOP and sender-based 500ms lease passed.\n",
       "passed": true
     },
     {
       "test": "test_manual_assessment",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.032,
       "output": "Assessment firmware: manual MQTT command API disabled.\n",
       "passed": true
     },
     {
       "test": "test_sonar_gate",
       "exit_code": 0,
-      "elapsed_seconds": 0.079,
+      "elapsed_seconds": 0.015,
       "output": "Sonar gate: enabled disarmed boot/restart without USB, real echo, serialized concurrent revoke, canceled echo, 1000 denied admissions, stale rising/falling ISR rejection across revoke/re-enable and clean acquisition recovery passed (MMIO simulated).\n",
       "passed": true
     },
     {
       "test": "test_navigation_integration",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.032,
       "output": "Integrated navigation: encoder distance/turn/watchdog, packed13-ray profile, framed Code39, autonomous stop-scan-bypass-sweep-reacquisition, invalid-range safe hold passed (simulated). \n",
       "passed": true
     },
     {
       "test": "test_barcode_capture",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
-      "output": "Barcode IRQ/task ring: spatially normalised framed markers, overflow/recovery and concurrent producer/consumer passed (26 decoded, 275954 dropped edges).\n",
+      "elapsed_seconds": 0.031,
+      "output": "Barcode IRQ/task ring: spatially normalised framed markers, overflow/recovery and concurrent producer/consumer passed (17 decoded, 277162 dropped edges).\n",
       "passed": true
     },
     {
       "test": "test_terrain_height",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.015,
       "output": "Terrain height: known triangular hump, no level drift, stale/invalid odometry and incomplete recovery passed.\n",
       "passed": true
     },
     {
       "test": "test_config_record",
       "exit_code": 0,
-      "elapsed_seconds": 0.094,
+      "elapsed_seconds": 0.032,
       "output": "Config records: torn writes, bit corruption, generation wrap, binary zeros and bounded sizes passed.\n",
       "passed": true
     },
     {
       "test": "test_runtime_profile",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.015,
       "output": "Runtime profile: bounded transactional parsing, invalid inputs and credential preservation passed; profile=504 bytes.\n",
       "passed": true
     },
     {
       "test": "test_full_protocol",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.016,
       "output": "Full protocol: unchanged105-byte prefix, 1022-bit/128-byte feature golden, cross-core20ms age-skew, heartbeat and semantic range rejection passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy1_bridge",
       "exit_code": 0,
-      "elapsed_seconds": 0.094,
+      "elapsed_seconds": 0.031,
       "output": "Buddy1 bridge: saved boot profile, bounded USB, malformed/overflow recovery, binary zero, diagnostic ownership and concurrent snapshots passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy1_network",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.016,
       "output": "Buddy1 network: owner callbacks, binary LWT/telemetry, bounded commands, stale snapshots, bounded cross-core skew/preemption, heartbeat/full-frame pressure/retry, profile switch, DNS generation, timeout/backoff passed (mock transport).\n",
       "passed": true
     },
     {
       "test": "test_buddy1_network_manual",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.031,
       "output": "Buddy1 network: owner callbacks, binary LWT/telemetry, bounded commands, stale snapshots, bounded cross-core skew/preemption, heartbeat/full-frame pressure/retry, profile switch, DNS generation, timeout/backoff passed (mock transport).\n",
       "passed": true
     },
     {
       "test": "test_offline_test",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.031,
       "output": "Offline test: readiness/delay, timed stop, faults, no re-arm and clock wrap passed.\n",
       "passed": true
     },
     {
       "test": "test_wifi_retry",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.016,
       "output": "Wi-Fi retries: startup failure, DHCP timeout/late lease, link/lease loss, backoff and clock wrap passed.\n",
       "passed": true
     },
     {
       "test": "test_encoder",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.016,
       "output": "Encoder: x4 forward/reverse, polarity, invalid edges, wrap and calibrated speed passed.\n",
       "passed": true
     },
     {
       "test": "test_fixed_math",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.031,
       "output": "Fixed maths: 36001 angle references, max 0.00 centidegrees, trig error 0.00003059; integer sqrt passed.\n",
       "passed": true
     },
     {
       "test": "test_imu_numeric",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.031,
       "output": "IMU 3D references: 21420 orientations, max error pitch=6 roll=11 heading=21 centidegrees.\n",
       "passed": true
     },
     {
       "test": "test_robot_protocol",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.016,
       "output": "Vehicle protocol: golden202-bit legacy frame, all65536 two-byte words, 9901 rates, 273 mappings, 238 auto-scan settings and calibration opcode; RobotState=184 bytes.\n",
       "passed": true
     },
     {
       "test": "test_motion_feedback",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.031,
       "output": "Motion feedback: bounded noise tolerance, independent streaks, hard guards, stall and offline stop/recovery passed.\n",
       "passed": true
     },
     {
       "test": "test_speed_loop",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.016,
       "output": "Wheel regulation: unequal simulated motors converge to 15 cm/s using different PWM commands.\n",
       "passed": true
     },
     {
       "test": "test_mqtt_receive",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.015,
       "output": "MQTT receive: every split, coalesced packets, embedded-zero STOP and malformed lengths passed.\n",
       "passed": true
     },
     {
       "test": "test_pid",
       "exit_code": 0,
-      "elapsed_seconds": 0.062,
+      "elapsed_seconds": 0.031,
       "output": "Fixed PID: timing, small integral, saturation recovery, limits and overflow bounds passed.\n",
       "passed": true
     },
     {
       "test": "test_robot_state",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.016,
       "output": "Marcus shared state: stopped startup and coherent concurrent reads passed (host mutex model).\n",
       "passed": true
     },
     {
       "test": "test_imu_monitor",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.016,
       "output": "All imu_monitor tests passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy4_codec",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.015,
       "output": "Buddy4 codec: exhaustive pitch bounds, all byte codes, freshness and wire vectors passed.\n",
       "passed": true
     },
     {
       "test": "test_robot_shared",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.032,
       "output": "Shared state: four-thread stress, coherent snapshots, fault ownership and stale recovery passed (host mutex model).\n",
       "passed": true
     },
     {
       "test": "test_mqtt_publish",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.031,
       "output": "MQTT QoS0 framing: embedded zeros, two-byte lengths and bounds passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy4_runtime",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.015,
       "output": "Runtime: real processing + initialization retry, calibration rejection, read fault, recovery and overrun accounting passed (simulated sensor/kernel).\n",
       "passed": true
     },
     {
       "test": "buddy4_layout_report",
       "exit_code": 0,
-      "elapsed_seconds": 0.11,
+      "elapsed_seconds": 0.016,
       "output": "Host sizeof buddy4_report_t=40 snapshot=56 sample=24 monitor=88 runtime=184\nPitch/hump field=1 byte; dedicated IMU payload=8 bytes.\nRobotState=184 PIDController=8 PIDConfig=16 EncoderCounter=12; vehicle payload=26 bytes.\nHost ABI sizes are not RP2040 linked RAM; runtime adds stacks/mutex/diagnostics.\n",
       "passed": true
     },
     {
       "test": "test_imu_recalibration",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.031,
       "output": "IMU recalibration: queued/busy, 200-sample success, invalid publication/recovery, pose/spread/read/timeout failures, mid-read unsafe cancellation and retained old biases passed (simulated).\n",
       "passed": true
     },
     {
       "test": "test_manual_actuation",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.016,
       "output": "Manual actuator pipeline: binary ARM/all directions/HOLD/STOP, signed wheel targets, real PID-to-motor calls, stopped acknowledgement, lease/network/range-loss zero output passed (time/feedback/MMIO simulated; no robot).\n",
       "passed": true
     },
     {
       "test": "test_servo_output",
       "exit_code": 0,
-      "elapsed_seconds": 0.078,
+      "elapsed_seconds": 0.031,
       "output": "Servo: real GP12/PWM6 MMIO, 125MHz/50Hz setup, 1111..1777us corrected scan commands, angle/pulse bounds and mux/config/compare/pad failures passed; register evidence only, no physical PWM/servo measurement.\n",
       "passed": true
     },
     {
       "test": "test_scan_scheduler",
       "exit_code": 0,
-      "elapsed_seconds": 0.063,
+      "elapsed_seconds": 0.031,
       "output": "Auto scan scheduler: 2s default interval, bounded configuration, no overlap or catch-up queue, 600ms recenter/forward phase hold, all local ownership/readiness pauses, explicit disable and uint32 deadline wrap passed (synthetic clock only).\n",
       "passed": true
     },
     {
       "test": "test_motor_output",
       "exit_code": 0,
-      "elapsed_seconds": 0.093,
+      "elapsed_seconds": 0.016,
       "output": "Motor MMIO: disarmed initialization, physical left=M2/PWM5, right=M1/PWM4, encoder pairing, 58081 signed/saturated requests and STOP passed; no physical motion tested.\n",
+      "passed": true
+    },
+    {
+      "test": "test_line_follow_test",
+      "exit_code": 0,
+      "elapsed_seconds": 0.078,
+      "output": "Line test: local-only start, held-boot release, GP21 stop, one run/boot, five-second wrap-safe deadline, line loss, stale acquisition, IMU/encoder gates, real navigation->PID output cap and no sonar/network dependency passed (synthetic hardware).\n",
       "passed": true
     },
     {
       "test": "test_debug_protocol.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.5,
+      "elapsed_seconds": 0.36,
       "output": "Diagnostic protocol: twelve exact variable-length minimum-bit records,1800 round trips, C golden, range/padding/source routing rejection passed; independent of liveness.\nActual C snapshot cross-language decode: all nine sensor/system record kinds, signed PWM/orientation, uint32 encoders, freshness and width decisions passed.\nAll C diagnostic descriptor widths/ranges match the desktop schema.\n",
       "passed": true
     },
     {
       "test": "test_full_protocol.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.641,
+      "elapsed_seconds": 0.484,
       "output": "Full protocol: 1022-bit C golden, v3/v2 archived frames, all65536 command words, 238 auto-scan settings, 1000 extended round trips and reserved ranges/padding passed.\n",
       "passed": true
     },
     {
       "test": "test_robot_protocol.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.219,
+      "elapsed_seconds": 0.172,
       "output": "PC vehicle decoder: C golden frame, commands, mappings and padding validation passed.\n",
       "passed": true
     },
     {
       "test": "test_dashboard.py",
       "exit_code": 0,
-      "elapsed_seconds": 10.234,
-      "output": "ntrols.ManualTests.test_pending_arm_renews_only_hold_and_times_out_without_ack) ... ok\ntest_sender_clock_and_sequence_wrap (test_manual_controls.ManualTests.test_sender_clock_and_sequence_wrap) ... ok\ntest_stop_ack_requires_new_live_same_boot_frame (test_manual_controls.ManualTests.test_stop_ack_requires_new_live_same_boot_frame) ... ok\ntest_stopped_scan_failure_is_visible_and_never_retried (test_manual_controls.ManualTests.test_stopped_scan_failure_is_visible_and_never_retried) ... ok\ntest_stopped_scan_is_diagnostic_and_cannot_run_during_driving (test_manual_controls.ManualTests.test_stopped_scan_is_diagnostic_and_cannot_run_during_driving) ... ok\ntest_broad_wall_has_thirteen_echoes_but_no_bounded_width (test_obstacle_view.GeometryTests.test_broad_wall_has_thirteen_echoes_but_no_bounded_width) ... ok\ntest_equal_ranges_never_prove_servo_movement_or_physical_width (test_obstacle_view.GeometryTests.test_equal_ranges_never_prove_servo_movement_or_physical_width) ... ok\ntest_flat_box_face_uses_projected_depth_and_observed_background_edges (test_obstacle_view.GeometryTests.test_flat_box_face_uses_projected_depth_and_observed_background_edges) ... ok\ntest_internal_hole_splits_the_foreground_without_interpolation (test_obstacle_view.GeometryTests.test_internal_hole_splits_the_foreground_without_interpolation) ... ok\ntest_invalid_and_malformed_samples_do_not_invent_width (test_obstacle_view.GeometryTests.test_invalid_and_malformed_samples_do_not_invent_width) ... ok\ntest_missing_neighbour_is_not_treated_as_free_background (test_obstacle_view.GeometryTests.test_missing_neighbour_is_not_treated_as_free_background) ... ok\ntest_one_near_return_cannot_be_ignored_to_measure_the_far_wall (test_obstacle_view.GeometryTests.test_one_near_return_cannot_be_ignored_to_measure_the_far_wall) ... ok\ntest_sloped_face_does_not_require_a_constant_slant_range (test_obstacle_view.GeometryTests.test_sloped_face_does_not_require_a_constant_slant_range) ... ok\ntest_stale_disabled_unfinished_profiles_suppress_current_width (test_obstacle_view.GeometryTests.test_stale_disabled_unfinished_profiles_suppress_current_width) ... ok\ntest_two_objects_stay_separate_and_nearest_is_highlighted (test_obstacle_view.GeometryTests.test_two_objects_stay_separate_and_nearest_is_highlighted) ... ok\ntest_estimated_width_and_sampled_span_are_separate_visible_dimensions (test_obstacle_view.WidgetTests.test_estimated_width_and_sampled_span_are_separate_visible_dimensions) ... ok\ntest_legacy_api_and_zoom_controls_render (test_obstacle_view.WidgetTests.test_legacy_api_and_zoom_controls_render) ... ok\ntest_missing_rays_are_never_replaced_by_interpolated_hits (test_obstacle_view.WidgetTests.test_missing_rays_are_never_replaced_by_interpolated_hits) ... ok\ntest_partial_snapshot_can_show_supported_advisory_span (test_obstacle_view.WidgetTests.test_partial_snapshot_can_show_supported_advisory_span) ... ok\ntest_point_annotations_fit_without_overlapping_in_narrow_view (test_obstacle_view.WidgetTests.test_point_annotations_fit_without_overlapping_in_narrow_view) ... ok\ntest_stale_view_never_relabels_previous_span_as_current (test_obstacle_view.WidgetTests.test_stale_view_never_relabels_previous_span_as_current) ... ok\ntest_wide_or_fixed_sensor_pattern_has_a_specific_hint (test_obstacle_view.WidgetTests.test_wide_or_fixed_sensor_pattern_has_a_specific_hint) ... ok\ntest_all_sensor_snapshots_and_rate_limit (test_sensor_logging.LogTests.test_all_sensor_snapshots_and_rate_limit) ... ok\ntest_diagnostic_replay_retained_boot_and_old_timestamp_rejected (test_sensor_logging.LogTests.test_diagnostic_replay_retained_boot_and_old_timestamp_rejected) ... ok\ntest_diagnostics_never_refresh_liveness_or_telemetry (test_sensor_logging.LogTests.test_diagnostics_never_refresh_liveness_or_telemetry) ... ok\ntest_jsonl_csv_exports_are_bounded_parseable_snapshots (test_sensor_logging.LogTests.test_jsonl_csv_exports_are_bounded_parseable_snapshots) ... ok\ntest_memory_filter_and_secret_exclusion (test_sensor_logging.LogTests.test_memory_filter_and_secret_exclusion) ... ok\ntest_pause_only_freezes_view_not_collection (test_sensor_logging.LogTests.test_pause_only_freezes_view_not_collection) ... ok\ntest_bounded_box_has_separate_sampled_span_and_edge_estimate (test_sonar_estimate.WidthEstimateTests.test_bounded_box_has_separate_sampled_span_and_edge_estimate) ... ok\ntest_edge_brackets_retain_the_observed_neighbour_slots (test_sonar_estimate.WidthEstimateTests.test_edge_brackets_retain_the_observed_neighbour_slots) ... ok\ntest_equal_nearest_returns_prefer_central_object_like_firmware (test_sonar_estimate.WidthEstimateTests.test_equal_nearest_returns_prefer_central_object_like_firmware) ... ok\ntest_expired_equal_range_scan_keeps_both_freshness_and_motion_hint (test_sonar_estimate.WidthEstimateTests.test_expired_equal_range_scan_keeps_both_freshness_and_motion_hint) ... ok\ntest_missing_boundary_suppresses_estimate_even_with_foreground_points (test_sonar_estimate.WidthEstimateTests.test_missing_boundary_suppresses_estimate_even_with_foreground_points) ... ok\ntest_missing_ray_does_not_create_a_segment_or_invent_an_edge (test_sonar_estimate.WidthEstimateTests.test_missing_ray_does_not_create_a_segment_or_invent_an_edge) ... ok\ntest_noisy_angular_samples_never_create_negative_or_out_of_bracket_width (test_sonar_estimate.WidthEstimateTests.test_noisy_angular_samples_never_create_negative_or_out_of_bracket_width) ... ok\ntest_recovered_pwm_does_not_validate_angles_from_a_faulted_sweep (test_sonar_estimate.WidthEstimateTests.test_recovered_pwm_does_not_validate_angles_from_a_faulted_sweep) ... ok\ntest_small_equal_range_pattern_never_labels_projected_arc_as_width (test_sonar_estimate.WidthEstimateTests.test_small_equal_range_pattern_never_labels_projected_arc_as_width) ... ok\ntest_stale_or_scanning_profile_does_not_present_current_dimensions (test_sonar_estimate.WidthEstimateTests.test_stale_or_scanning_profile_does_not_present_current_dimensions) ... ok\ntest_translated_target_keeps_finite_edge_estimate (test_sonar_estimate.WidthEstimateTests.test_translated_target_keeps_finite_edge_estimate) ... ok\ntest_wide_wall_shows_observed_span_but_never_a_width (test_sonar_estimate.WidthEstimateTests.test_wide_wall_shows_observed_span_but_never_a_width) ... ok\ntest_1300ms_gap_holds_values_but_cannot_enable_manual_controls_or_scan (test_dashboard_layout.DashboardLayoutTests.test_1300ms_gap_holds_values_but_cannot_enable_manual_controls_or_scan) ... ok\ntest_invalid_imu_packet_keeps_number_and_marks_status_separately (test_dashboard_layout.DashboardLayoutTests.test_invalid_imu_packet_keeps_number_and_marks_status_separately) ... ok\ntest_no_hardware_confirmation_controls_or_serial_confirmation_method (test_dashboard_layout.DashboardLayoutTests.test_no_hardware_confirmation_controls_or_serial_confirmation_method) ... ok\ntest_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) ... ok\ntest_sensor_ages_advance_between_mqtt_snapshots_without_mutating_received_data (test_dashboard_layout.DashboardLayoutTests.test_sensor_ages_advance_between_mqtt_snapshots_without_mutating_received_data) ... ok\ntest_unbounded_object_has_reason_and_keeps_observed_span_separate (test_dashboard_layout.DashboardLayoutTests.test_unbounded_object_has_reason_and_keeps_observed_span_separate) ... ok\ntest_width_never_formats_a_missing_model_estimate_as_a_number (test_dashboard_layout.DashboardLayoutTests.test_width_never_formats_a_missing_model_estimate_as_a_number) ... ok\ntest_width_summary_separates_estimate_observation_and_physical_measurement (test_dashboard_layout.DashboardLayoutTests.test_width_summary_separates_estimate_observation_and_physical_measurement) ... ok\ntest_calibration_admission_rejects_movement_scan_legacy_and_auto_scan (test_sensor_workflows.SensorWorkflowTests.test_calibration_admission_rejects_movement_scan_legacy_and_auto_scan) ... ok\ntest_calibration_dialog_pages_remain_accessible_at_laptop_size (test_sensor_workflows.SensorWorkflowTests.test_calibration_dialog_pages_remain_accessible_at_laptop_size) ... ok\ntest_calibration_result_shows_progress_failure_and_preserved_previous_parameters (test_sensor_workflows.SensorWorkflowTests.test_calibration_result_shows_progress_failure_and_preserved_previous_parameters) ... ok\ntest_defaults_and_receiving_settings_never_publish (test_sensor_workflows.SensorWorkflowTests.test_defaults_and_receiving_settings_never_publish) ... ok\ntest_encoder_calculator_handles_wrap_and_never_drives (test_sensor_workflows.SensorWorkflowTests.test_encoder_calculator_handles_wrap_and_never_drives) ... ok\ntest_entire_sensor_overview_has_each_subsystem_and_no_fabricated_link_status (test_sensor_workflows.SensorWorkflowTests.test_entire_sensor_overview_has_each_subsystem_and_no_fabricated_link_status) ... ok\ntest_feature_rich_pages_fit_without_horizontal_overflow (test_sensor_workflows.SensorWorkflowTests.test_feature_rich_pages_fit_without_horizontal_overflow) ... ok\ntest_ir_capture_checks_each_surface_without_changing_thresholds (test_sensor_workflows.SensorWorkflowTests.test_ir_capture_checks_each_surface_without_changing_thresholds) ... ok\ntest_manual_rejection_requires_correlated_new_frame_and_preserves_actionable_reason (test_sensor_workflows.SensorWorkflowTests.test_manual_rejection_requires_correlated_new_frame_and_preserves_actionable_reason) ... ok\ntest_opening_calibration_does_not_publish_or_start_calibration (test_sensor_workflows.SensorWorkflowTests.test_opening_calibration_does_not_publish_or_start_calibration) ... ok\ntest_passive_capture_waits_for_a_new_fresh_packet_without_button_flicker (test_sensor_workflows.SensorWorkflowTests.test_passive_capture_waits_for_a_new_fresh_packet_without_button_flicker) ... ok\ntest_range_trial_ui_collects_fresh_samples_and_retains_report_on_failure (test_sensor_workflows.SensorWorkflowTests.test_range_trial_ui_collects_fresh_samples_and_retains_report_on_failure) ... ok\ntest_scan_pause_reasons_do_not_claim_2_second_completed_sweeps (test_sensor_workflows.SensorWorkflowTests.test_scan_pause_reasons_do_not_claim_2_second_completed_sweeps) ... ok\ntest_scan_setting_is_explicit_binary_and_acknowledged_only_by_new_same_boot_data (test_sensor_workflows.SensorWorkflowTests.test_scan_setting_is_explicit_binary_and_acknowledged_only_by_new_same_boot_data) ... ok\ntest_scan_setting_timeout_does_not_auto_retry_or_restore_after_reboot (test_sensor_workflows.SensorWorkflowTests.test_scan_setting_timeout_does_not_auto_retry_or_restore_after_reboot) ... ok\ntest_sensor_menu_selects_specific_workflow_without_starting_it (test_sensor_workflows.SensorWorkflowTests.test_sensor_menu_selects_specific_workflow_without_starting_it) ... ok\ntest_servo_register_failure_suppresses_width_without_claiming_physical_motion (test_sensor_workflows.SensorWorkflowTests.test_servo_register_failure_suppresses_width_without_claiming_physical_motion) ... ok\ntest_sonar_reference_compares_but_does_not_apply_unvalidated_offset (test_sensor_workflows.SensorWorkflowTests.test_sonar_reference_compares_but_does_not_apply_unvalidated_offset) ... ok\ntest_all_twelve_results_are_distinct_and_actionable (test_manual_outcomes.ManualOutcomeTests.test_all_twelve_results_are_distinct_and_actionable) ... ok\ntest_health_rejections_explain_current_independent_blockers (test_manual_outcomes.ManualOutcomeTests.test_health_rejections_explain_current_independent_blockers) ... ok\ntest_invalid_outcomes_never_look_accepted (test_manual_outcomes.ManualOutcomeTests.test_invalid_outcomes_never_look_accepted) ... ok\ntest_armed_indicator_distinguishes_ready_and_driving (test_drive_pad.DrivePadTests.test_armed_indicator_distinguishes_ready_and_driving) ... ok\ntest_button_disabled_by_controller_cancels_held_request (test_drive_pad.DrivePadTests.test_button_disabled_by_controller_cancels_held_request) ... ok\ntest_default_locked_stop_available_without_extra_checkbox (test_drive_pad.DrivePadTests.test_default_locked_stop_available_without_extra_checkbox) ... ok\ntest_disarming_cancels_held_request_once (test_drive_pad.DrivePadTests.test_disarming_cancels_held_request_once) ... ok\ntest_every_arrow_reports_hold_and_release_even_for_quick_click (test_drive_pad.DrivePadTests.test_every_arrow_reports_hold_and_release_even_for_quick_click) ... ok\ntest_hiding_cancels_held_request (test_drive_pad.DrivePadTests.test_hiding_cancels_held_request) ... ok\ntest_pointer_leaving_and_focus_loss_cancel_only_once (test_drive_pad.DrivePadTests.test_pointer_leaving_and_focus_loss_cancel_only_once) ... ok\ntest_start_reports_intent_without_setting_opt_in_or_moving (test_drive_pad.DrivePadTests.test_start_reports_intent_without_setting_opt_in_or_moving) ... ok\ntest_status_and_long_reason_do_not_expand_compact_layout (test_drive_pad.DrivePadTests.test_status_and_long_reason_do_not_expand_compact_layout) ... ok\ntest_stop_releases_hold_before_disarm_intent (test_drive_pad.DrivePadTests.test_stop_releases_hold_before_disarm_intent) ... ok\ntest_held_values_do_not_imply_live_link_or_calibrated_height (test_sensor_readouts.ImuReadoutTests.test_held_values_do_not_imply_live_link_or_calibrated_height) ... ok\ntest_invalid_packet_does_not_replace_or_refresh_last_valid_sample (test_sensor_readouts.ImuReadoutTests.test_invalid_packet_does_not_replace_or_refresh_last_valid_sample) ... ok\ntest_motion_and_hump_labels_hold_without_alternating_to_error_text (test_sensor_readouts.ImuReadoutTests.test_motion_and_hump_labels_hold_without_alternating_to_error_text) ... ok\ntest_new_boot_erases_history (test_sensor_readouts.ImuReadoutTests.test_new_boot_erases_history) ... ok\ntest_numbers_remain_while_age_crosses_control_deadline (test_sensor_readouts.ImuReadoutTests.test_numbers_remain_while_age_crosses_control_deadline) ... ok\ntest_source_age_and_nonfinite_samples_are_not_accepted (test_sensor_readouts.ImuReadoutTests.test_source_age_and_nonfinite_samples_are_not_accepted) ... ok\ntest_missing_suback_entry_is_a_failure_for_that_topic (test_dashboard_network.SubscriptionFeedbackTests.test_missing_suback_entry_is_a_failure_for_that_topic) ... ok\ntest_suback_rejection_explains_disabled_controls (test_dashboard_network.SubscriptionFeedbackTests.test_suback_rejection_explains_disabled_controls) ... ok\ntest_subscribe_enqueue_failure_does_not_claim_robot_connected (test_dashboard_network.SubscriptionFeedbackTests.test_subscribe_enqueue_failure_does_not_claim_robot_connected) ... ok\ntest_failed_or_restarted_range_trial_retains_previous_result (test_operator_feedback.PassiveModelTests.test_failed_or_restarted_range_trial_retains_previous_result) ... ok\ntest_held_cells_remain_numeric_during_13_second_gap (test_operator_feedback.PassiveModelTests.test_held_cells_remain_numeric_during_13_second_gap) ... ok\ntest_invalid_echo_keeps_history_without_claiming_validity (test_operator_feedback.PassiveModelTests.test_invalid_echo_keeps_history_without_claiming_validity) ... ok\ntest_ir_surface_results_check_each_sensor_and_boot_independently (test_operator_feedback.PassiveModelTests.test_ir_surface_results_check_each_sensor_and_boot_independently) ... ok\ntest_range_trial_counts_sensor_acquisitions_not_ui_ticks_or_republished_frames (test_operator_feedback.PassiveModelTests.test_range_trial_counts_sensor_acquisitions_not_ui_ticks_or_republished_frames) ... ok\ntest_request_waits_for_new_robot_data_and_reports_completed_profile (test_operator_feedback.ScanFeedbackTests.test_request_waits_for_new_robot_data_and_reports_completed_profile) ... ok\ntest_scan_rejection_timeout_and_reboot_are_visible_without_retry (test_operator_feedback.ScanFeedbackTests.test_scan_rejection_timeout_and_reboot_are_visible_without_retry) ... ok\ntest_short_clearance_does_not_block_a_stopped_diagnostic_scan (test_operator_feedback.ScanFeedbackTests.test_short_clearance_does_not_block_a_stopped_diagnostic_scan) ... ok\n\n----------------------------------------------------------------------\nRan 127 tests in 7.312s\n\nOK\n",
+      "elapsed_seconds": 8.984,
+      "output": "iew.GeometryTests.test_broad_wall_has_thirteen_echoes_but_no_bounded_width) ... ok\ntest_equal_ranges_never_prove_servo_movement_or_physical_width (test_obstacle_view.GeometryTests.test_equal_ranges_never_prove_servo_movement_or_physical_width) ... ok\ntest_flat_box_face_uses_projected_depth_and_observed_background_edges (test_obstacle_view.GeometryTests.test_flat_box_face_uses_projected_depth_and_observed_background_edges) ... ok\ntest_internal_hole_splits_the_foreground_without_interpolation (test_obstacle_view.GeometryTests.test_internal_hole_splits_the_foreground_without_interpolation) ... ok\ntest_invalid_and_malformed_samples_do_not_invent_width (test_obstacle_view.GeometryTests.test_invalid_and_malformed_samples_do_not_invent_width) ... ok\ntest_missing_neighbour_is_not_treated_as_free_background (test_obstacle_view.GeometryTests.test_missing_neighbour_is_not_treated_as_free_background) ... ok\ntest_one_near_return_cannot_be_ignored_to_measure_the_far_wall (test_obstacle_view.GeometryTests.test_one_near_return_cannot_be_ignored_to_measure_the_far_wall) ... ok\ntest_sloped_face_does_not_require_a_constant_slant_range (test_obstacle_view.GeometryTests.test_sloped_face_does_not_require_a_constant_slant_range) ... ok\ntest_stale_disabled_unfinished_profiles_suppress_current_width (test_obstacle_view.GeometryTests.test_stale_disabled_unfinished_profiles_suppress_current_width) ... ok\ntest_two_objects_stay_separate_and_nearest_is_highlighted (test_obstacle_view.GeometryTests.test_two_objects_stay_separate_and_nearest_is_highlighted) ... ok\ntest_estimated_width_and_sampled_span_are_separate_visible_dimensions (test_obstacle_view.WidgetTests.test_estimated_width_and_sampled_span_are_separate_visible_dimensions) ... ok\ntest_legacy_api_and_zoom_controls_render (test_obstacle_view.WidgetTests.test_legacy_api_and_zoom_controls_render) ... ok\ntest_missing_rays_are_never_replaced_by_interpolated_hits (test_obstacle_view.WidgetTests.test_missing_rays_are_never_replaced_by_interpolated_hits) ... ok\ntest_partial_snapshot_can_show_supported_advisory_span (test_obstacle_view.WidgetTests.test_partial_snapshot_can_show_supported_advisory_span) ... ok\ntest_point_annotations_fit_without_overlapping_in_narrow_view (test_obstacle_view.WidgetTests.test_point_annotations_fit_without_overlapping_in_narrow_view) ... ok\ntest_stale_view_never_relabels_previous_span_as_current (test_obstacle_view.WidgetTests.test_stale_view_never_relabels_previous_span_as_current) ... ok\ntest_wide_or_fixed_sensor_pattern_has_a_specific_hint (test_obstacle_view.WidgetTests.test_wide_or_fixed_sensor_pattern_has_a_specific_hint) ... ok\ntest_all_sensor_snapshots_and_rate_limit (test_sensor_logging.LogTests.test_all_sensor_snapshots_and_rate_limit) ... ok\ntest_diagnostic_replay_retained_boot_and_old_timestamp_rejected (test_sensor_logging.LogTests.test_diagnostic_replay_retained_boot_and_old_timestamp_rejected) ... ok\ntest_diagnostics_never_refresh_liveness_or_telemetry (test_sensor_logging.LogTests.test_diagnostics_never_refresh_liveness_or_telemetry) ... ok\ntest_jsonl_csv_exports_are_bounded_parseable_snapshots (test_sensor_logging.LogTests.test_jsonl_csv_exports_are_bounded_parseable_snapshots) ... ok\ntest_memory_filter_and_secret_exclusion (test_sensor_logging.LogTests.test_memory_filter_and_secret_exclusion) ... ok\ntest_pause_only_freezes_view_not_collection (test_sensor_logging.LogTests.test_pause_only_freezes_view_not_collection) ... ok\ntest_bounded_box_has_separate_sampled_span_and_edge_estimate (test_sonar_estimate.WidthEstimateTests.test_bounded_box_has_separate_sampled_span_and_edge_estimate) ... ok\ntest_edge_brackets_retain_the_observed_neighbour_slots (test_sonar_estimate.WidthEstimateTests.test_edge_brackets_retain_the_observed_neighbour_slots) ... ok\ntest_equal_nearest_returns_prefer_central_object_like_firmware (test_sonar_estimate.WidthEstimateTests.test_equal_nearest_returns_prefer_central_object_like_firmware) ... ok\ntest_expired_equal_range_scan_keeps_both_freshness_and_motion_hint (test_sonar_estimate.WidthEstimateTests.test_expired_equal_range_scan_keeps_both_freshness_and_motion_hint) ... ok\ntest_missing_boundary_suppresses_estimate_even_with_foreground_points (test_sonar_estimate.WidthEstimateTests.test_missing_boundary_suppresses_estimate_even_with_foreground_points) ... ok\ntest_missing_ray_does_not_create_a_segment_or_invent_an_edge (test_sonar_estimate.WidthEstimateTests.test_missing_ray_does_not_create_a_segment_or_invent_an_edge) ... ok\ntest_noisy_angular_samples_never_create_negative_or_out_of_bracket_width (test_sonar_estimate.WidthEstimateTests.test_noisy_angular_samples_never_create_negative_or_out_of_bracket_width) ... ok\ntest_recovered_pwm_does_not_validate_angles_from_a_faulted_sweep (test_sonar_estimate.WidthEstimateTests.test_recovered_pwm_does_not_validate_angles_from_a_faulted_sweep) ... ok\ntest_small_equal_range_pattern_never_labels_projected_arc_as_width (test_sonar_estimate.WidthEstimateTests.test_small_equal_range_pattern_never_labels_projected_arc_as_width) ... ok\ntest_stale_or_scanning_profile_does_not_present_current_dimensions (test_sonar_estimate.WidthEstimateTests.test_stale_or_scanning_profile_does_not_present_current_dimensions) ... ok\ntest_translated_target_keeps_finite_edge_estimate (test_sonar_estimate.WidthEstimateTests.test_translated_target_keeps_finite_edge_estimate) ... ok\ntest_wide_wall_shows_observed_span_but_never_a_width (test_sonar_estimate.WidthEstimateTests.test_wide_wall_shows_observed_span_but_never_a_width) ... ok\ntest_1300ms_gap_holds_values_but_cannot_enable_manual_controls_or_scan (test_dashboard_layout.DashboardLayoutTests.test_1300ms_gap_holds_values_but_cannot_enable_manual_controls_or_scan) ... ok\ntest_invalid_imu_packet_keeps_number_and_marks_status_separately (test_dashboard_layout.DashboardLayoutTests.test_invalid_imu_packet_keeps_number_and_marks_status_separately) ... ok\ntest_no_hardware_confirmation_controls_or_serial_confirmation_method (test_dashboard_layout.DashboardLayoutTests.test_no_hardware_confirmation_controls_or_serial_confirmation_method) ... ok\ntest_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) ... ok\ntest_sensor_ages_advance_between_mqtt_snapshots_without_mutating_received_data (test_dashboard_layout.DashboardLayoutTests.test_sensor_ages_advance_between_mqtt_snapshots_without_mutating_received_data) ... ok\ntest_unbounded_object_has_reason_and_keeps_observed_span_separate (test_dashboard_layout.DashboardLayoutTests.test_unbounded_object_has_reason_and_keeps_observed_span_separate) ... ok\ntest_width_never_formats_a_missing_model_estimate_as_a_number (test_dashboard_layout.DashboardLayoutTests.test_width_never_formats_a_missing_model_estimate_as_a_number) ... ok\ntest_width_summary_separates_estimate_observation_and_physical_measurement (test_dashboard_layout.DashboardLayoutTests.test_width_summary_separates_estimate_observation_and_physical_measurement) ... ok\ntest_autonomous_readiness_does_not_recommend_manual_firmware (test_sensor_workflows.SensorWorkflowTests.test_autonomous_readiness_does_not_recommend_manual_firmware) ... ok\ntest_calibration_admission_rejects_movement_scan_legacy_and_auto_scan (test_sensor_workflows.SensorWorkflowTests.test_calibration_admission_rejects_movement_scan_legacy_and_auto_scan) ... ok\ntest_calibration_dialog_pages_remain_accessible_at_laptop_size (test_sensor_workflows.SensorWorkflowTests.test_calibration_dialog_pages_remain_accessible_at_laptop_size) ... ok\ntest_calibration_result_shows_progress_failure_and_preserved_previous_parameters (test_sensor_workflows.SensorWorkflowTests.test_calibration_result_shows_progress_failure_and_preserved_previous_parameters) ... ok\ntest_defaults_and_receiving_settings_never_publish (test_sensor_workflows.SensorWorkflowTests.test_defaults_and_receiving_settings_never_publish) ... ok\ntest_encoder_calculator_handles_wrap_and_never_drives (test_sensor_workflows.SensorWorkflowTests.test_encoder_calculator_handles_wrap_and_never_drives) ... ok\ntest_entire_sensor_overview_has_each_subsystem_and_no_fabricated_link_status (test_sensor_workflows.SensorWorkflowTests.test_entire_sensor_overview_has_each_subsystem_and_no_fabricated_link_status) ... ok\ntest_feature_rich_pages_fit_without_horizontal_overflow (test_sensor_workflows.SensorWorkflowTests.test_feature_rich_pages_fit_without_horizontal_overflow) ... ok\ntest_ir_capture_checks_each_surface_without_changing_thresholds (test_sensor_workflows.SensorWorkflowTests.test_ir_capture_checks_each_surface_without_changing_thresholds) ... ok\ntest_line_profile_is_identified_without_fake_mqtt_controls (test_sensor_workflows.SensorWorkflowTests.test_line_profile_is_identified_without_fake_mqtt_controls) ... ok\ntest_line_profile_keeps_real_sensor_blockers_and_normal_controls_restore (test_sensor_workflows.SensorWorkflowTests.test_line_profile_keeps_real_sensor_blockers_and_normal_controls_restore) ... ok\ntest_manual_rejection_requires_correlated_new_frame_and_preserves_actionable_reason (test_sensor_workflows.SensorWorkflowTests.test_manual_rejection_requires_correlated_new_frame_and_preserves_actionable_reason) ... ok\ntest_opening_calibration_does_not_publish_or_start_calibration (test_sensor_workflows.SensorWorkflowTests.test_opening_calibration_does_not_publish_or_start_calibration) ... ok\ntest_passive_capture_waits_for_a_new_fresh_packet_without_button_flicker (test_sensor_workflows.SensorWorkflowTests.test_passive_capture_waits_for_a_new_fresh_packet_without_button_flicker) ... ok\ntest_range_trial_ui_collects_fresh_samples_and_retains_report_on_failure (test_sensor_workflows.SensorWorkflowTests.test_range_trial_ui_collects_fresh_samples_and_retains_report_on_failure) ... ok\ntest_readiness_keeps_manual_firmware_scope_and_running_state_explicit (test_sensor_workflows.SensorWorkflowTests.test_readiness_keeps_manual_firmware_scope_and_running_state_explicit) ... ok\ntest_scan_pause_reasons_do_not_claim_2_second_completed_sweeps (test_sensor_workflows.SensorWorkflowTests.test_scan_pause_reasons_do_not_claim_2_second_completed_sweeps) ... ok\ntest_scan_setting_is_explicit_binary_and_acknowledged_only_by_new_same_boot_data (test_sensor_workflows.SensorWorkflowTests.test_scan_setting_is_explicit_binary_and_acknowledged_only_by_new_same_boot_data) ... ok\ntest_scan_setting_timeout_does_not_auto_retry_or_restore_after_reboot (test_sensor_workflows.SensorWorkflowTests.test_scan_setting_timeout_does_not_auto_retry_or_restore_after_reboot) ... ok\ntest_sensor_menu_selects_specific_workflow_without_starting_it (test_sensor_workflows.SensorWorkflowTests.test_sensor_menu_selects_specific_workflow_without_starting_it) ... ok\ntest_servo_register_failure_suppresses_width_without_claiming_physical_motion (test_sensor_workflows.SensorWorkflowTests.test_servo_register_failure_suppresses_width_without_claiming_physical_motion) ... ok\ntest_sonar_reference_compares_but_does_not_apply_unvalidated_offset (test_sensor_workflows.SensorWorkflowTests.test_sonar_reference_compares_but_does_not_apply_unvalidated_offset) ... ok\ntest_all_twelve_results_are_distinct_and_actionable (test_manual_outcomes.ManualOutcomeTests.test_all_twelve_results_are_distinct_and_actionable) ... ok\ntest_health_rejections_explain_current_independent_blockers (test_manual_outcomes.ManualOutcomeTests.test_health_rejections_explain_current_independent_blockers) ... ok\ntest_invalid_outcomes_never_look_accepted (test_manual_outcomes.ManualOutcomeTests.test_invalid_outcomes_never_look_accepted) ... ok\ntest_armed_indicator_distinguishes_ready_and_driving (test_drive_pad.DrivePadTests.test_armed_indicator_distinguishes_ready_and_driving) ... ok\ntest_button_disabled_by_controller_cancels_held_request (test_drive_pad.DrivePadTests.test_button_disabled_by_controller_cancels_held_request) ... ok\ntest_default_locked_stop_available_without_extra_checkbox (test_drive_pad.DrivePadTests.test_default_locked_stop_available_without_extra_checkbox) ... ok\ntest_disarming_cancels_held_request_once (test_drive_pad.DrivePadTests.test_disarming_cancels_held_request_once) ... ok\ntest_every_arrow_reports_hold_and_release_even_for_quick_click (test_drive_pad.DrivePadTests.test_every_arrow_reports_hold_and_release_even_for_quick_click) ... ok\ntest_hiding_cancels_held_request (test_drive_pad.DrivePadTests.test_hiding_cancels_held_request) ... ok\ntest_pointer_leaving_and_focus_loss_cancel_only_once (test_drive_pad.DrivePadTests.test_pointer_leaving_and_focus_loss_cancel_only_once) ... ok\ntest_start_reports_intent_without_setting_opt_in_or_moving (test_drive_pad.DrivePadTests.test_start_reports_intent_without_setting_opt_in_or_moving) ... ok\ntest_status_and_long_reason_do_not_expand_compact_layout (test_drive_pad.DrivePadTests.test_status_and_long_reason_do_not_expand_compact_layout) ... ok\ntest_stop_releases_hold_before_disarm_intent (test_drive_pad.DrivePadTests.test_stop_releases_hold_before_disarm_intent) ... ok\ntest_held_values_do_not_imply_live_link_or_calibrated_height (test_sensor_readouts.ImuReadoutTests.test_held_values_do_not_imply_live_link_or_calibrated_height) ... ok\ntest_invalid_packet_does_not_replace_or_refresh_last_valid_sample (test_sensor_readouts.ImuReadoutTests.test_invalid_packet_does_not_replace_or_refresh_last_valid_sample) ... ok\ntest_motion_and_hump_labels_hold_without_alternating_to_error_text (test_sensor_readouts.ImuReadoutTests.test_motion_and_hump_labels_hold_without_alternating_to_error_text) ... ok\ntest_new_boot_erases_history (test_sensor_readouts.ImuReadoutTests.test_new_boot_erases_history) ... ok\ntest_numbers_remain_while_age_crosses_control_deadline (test_sensor_readouts.ImuReadoutTests.test_numbers_remain_while_age_crosses_control_deadline) ... ok\ntest_source_age_and_nonfinite_samples_are_not_accepted (test_sensor_readouts.ImuReadoutTests.test_source_age_and_nonfinite_samples_are_not_accepted) ... ok\ntest_missing_suback_entry_is_a_failure_for_that_topic (test_dashboard_network.SubscriptionFeedbackTests.test_missing_suback_entry_is_a_failure_for_that_topic) ... ok\ntest_suback_rejection_explains_disabled_controls (test_dashboard_network.SubscriptionFeedbackTests.test_suback_rejection_explains_disabled_controls) ... ok\ntest_subscribe_enqueue_failure_does_not_claim_robot_connected (test_dashboard_network.SubscriptionFeedbackTests.test_subscribe_enqueue_failure_does_not_claim_robot_connected) ... ok\ntest_failed_or_restarted_range_trial_retains_previous_result (test_operator_feedback.PassiveModelTests.test_failed_or_restarted_range_trial_retains_previous_result) ... ok\ntest_held_cells_remain_numeric_during_13_second_gap (test_operator_feedback.PassiveModelTests.test_held_cells_remain_numeric_during_13_second_gap) ... ok\ntest_invalid_echo_keeps_history_without_claiming_validity (test_operator_feedback.PassiveModelTests.test_invalid_echo_keeps_history_without_claiming_validity) ... ok\ntest_ir_surface_results_check_each_sensor_and_boot_independently (test_operator_feedback.PassiveModelTests.test_ir_surface_results_check_each_sensor_and_boot_independently) ... ok\ntest_range_trial_counts_sensor_acquisitions_not_ui_ticks_or_republished_frames (test_operator_feedback.PassiveModelTests.test_range_trial_counts_sensor_acquisitions_not_ui_ticks_or_republished_frames) ... ok\ntest_request_waits_for_new_robot_data_and_reports_completed_profile (test_operator_feedback.ScanFeedbackTests.test_request_waits_for_new_robot_data_and_reports_completed_profile) ... ok\ntest_scan_rejection_timeout_and_reboot_are_visible_without_retry (test_operator_feedback.ScanFeedbackTests.test_scan_rejection_timeout_and_reboot_are_visible_without_retry) ... ok\ntest_short_clearance_does_not_block_a_stopped_diagnostic_scan (test_operator_feedback.ScanFeedbackTests.test_short_clearance_does_not_block_a_stopped_diagnostic_scan) ... ok\n\n----------------------------------------------------------------------\nRan 131 tests in 6.874s\n\nOK\n",
       "passed": true
     },
     {
       "test": "test_decode_imu.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.219,
+      "elapsed_seconds": 0.172,
       "output": "PC decoder: all byte codes and malformed frame rejection passed.\n",
       "passed": true
     },
@@ -322,8 +329,15 @@
     {
       "test": "test_release.py",
       "exit_code": 0,
-      "elapsed_seconds": 1.063,
-      "output": "........\n----------------------------------------------------------------------\nRan 8 tests in 0.315s\n\nOK\n",
+      "elapsed_seconds": 0.938,
+      "output": "..........\n----------------------------------------------------------------------\nRan 10 tests in 0.470s\n\nOK\n",
+      "passed": true
+    },
+    {
+      "test": "test_line_protocol.py",
+      "exit_code": 0,
+      "elapsed_seconds": 0.219,
+      "output": "Three real C line-test state frames decoded in Python; unchanged 1022-bit/128-byte layout.\n",
       "passed": true
     }
   ],

@@ -2,7 +2,7 @@
   "method": "Cortex-M0+ compiler .size symbols of sizeof(type), no execution needed",
   "source_hash_encoding": "crlf_to_lf",
   "compiler": "arm-none-eabi-gcc.exe (Arm GNU Toolchain 15.2.Rel1 (Build arm-15.86)) 15.2.1 20251203",
-  "compiler_executable": "C:/Users/wongt/.pico-sdk/toolchain/15_2_Rel1/bin/arm-none-eabi-gcc.exe",
+  "compiler_executable": "C:\\Users\\wongt\\.pico-sdk\\toolchain\\15_2_Rel1\\bin\\arm-none-eabi-gcc.exe",
   "compiler_flags": [
     "-std=gnu11",
     "-mcpu=cortex-m0plus",
@@ -32,6 +32,7 @@
     "app_program/imu.h": "f98d6d82222901b6a6eb44cac500c4ee3cfbb3a5f022a2b82ad53de926399329",
     "app_program/imu_fault_bits.h": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "app_program/imu_monitor.h": "6dad484c1c01e9e04c2d2bc651964ad9f30a2a32648b9d6a907ba5a9b0913d33",
+    "app_program/line_follow_test.h": "57666b723b7462741b279429ccc9cb92493dd1b0cd6f3bb3b8db38e73b5881b5",
     "app_program/line_sensor.h": "7772313ee5631a24eb0627795d55054ff4a1fe1a0e916da17fb8973de32a458c",
     "app_program/lsm303dlhc_utk.h": "29200f367d2c2319f4b4e7c26831a0f2b2eb7cc75ba86a0728aef7830915d977",
     "app_program/lwip_raw.h": "3d7ca30088504e28b00cd14617888ec373b22d13244305b0d30633fe42700c7c",
@@ -52,10 +53,10 @@
     "app_program/robot_local_mission.h": "d4aab6ba3bb8eb332f1727ab258b5957f04f5164b65a72c45b08bf878b882c0f",
     "app_program/robot_navigation.h": "cc874a459204d9b17d560e8bc3f6a6d69bab232efbf89a934cc3bddd1e4fe58c",
     "app_program/robot_protocol.h": "3b0a65dc30b135175780d5fafc6524ec15e550829ad6ccc439e65ab5e8020926",
-    "app_program/robot_readiness.h": "9e3447530ebb1b13419f8b5736ce9901bdd71944b52c7cac373eca208741ea7a",
+    "app_program/robot_readiness.h": "5c37616c7621285442b3730280747a03a99b5ec42cef52773d3f17d4eff735c6",
     "app_program/robot_scan.h": "2c4cecb621496d79060b46dba07577bef09d7e361e7b9d1e39f39a45c9542b87",
     "app_program/robot_shared.h": "a22114f00fd84002c8eba7b64cdc6355f7e675c6bda751b741bd286079c3629e",
-    "app_program/robot_state.h": "6f08a005c2a8ff5d5d4c205a4746e82e6d58998fa66e5a4d83b31f318b84dc10",
+    "app_program/robot_state.h": "cdb1e2670c6d6d562861a06b9a4e27d8db425ffaba9a4d0a30e493680d547e3a",
     "app_program/robot_time.h": "a35e491d8ab0bf09219de639cd1f563fea9c8a1931e29c342fd82804240018ab",
     "app_program/robot_values.h": "7d15c6170d26d7e1f9d19a0d937cac34843c4b9c0c738b32cfee423dc82c6f8e",
     "app_program/runtime_profile.h": "068a3dd515039d9d276e8e2b8566b712fa7d5acd994a0b683f7ec8f8564443e2",
@@ -73,8 +74,8 @@
     "app_program/buddy1_kernel.c": "279b9f0925186ca4cb9ffa51bd184ad0770b6ee5da6c00f0a0dff4e6833c74e8",
     "app_program/buddy1_network.c": "76ee7bb50f230cbda11d30c2e8f83aa6d7c2b058f9657a5eaae66fff3e9d0233",
     "app_program/manual_test.c": "316b806cbc67cb6c4ca71314d493c23a5273ad1fe6c80057b9d1dd83e647aea6",
-    "app_program/robot_diagnostics.c": "cf3b7c0400f71403621cc9e95b2fc8e30f62c2d003182dcc2837bb25bc201bf0",
-    "app_program/robot_navigation.c": "a3e24ed0453d17d888463a9c35ec62a19dd3867bec10c5fa0bdaf968c4f89d4f",
+    "app_program/robot_diagnostics.c": "ca395eb84a1bdb7c010810c8820300fb964ae8bb88fc38d24681dfda8cd22f0e",
+    "app_program/robot_navigation.c": "621d4bc29ba2610bef0135acd359241b674c6e115d41b84a3c27c5d3c036ce57",
     "app_program/robot_shared.c": "8fabdb41212a788f98ddc0e5152dd7c6a7da78b005799f2f88cd1855b9d555dc",
     "app_program/task_perception.c": "e6585295bf0bd5bf4da6cff1eea3d95afb0a0cc784772004e4256a0e52b63f82"
   },
@@ -4543,13 +4544,13 @@
     "reference": "JSON object of identical ordered raw field/value pairs, separators=(',',':'); not a historical capture; MQTT topic/TCP/IP/link headers excluded"
   },
   "linked_firmware_snapshot": {
-    "verified_utc": "2026-10-28T06:30:49.253520+00:00",
-    "elf_sha256": "e3cb86d9f58be09f8241e73e3fe026bcc9b82283e873e0add272306b6a2a1d1e",
+    "verified_utc": "2026-11-03T10:03:17.166882+00:00",
+    "elf_sha256": "10390871962968f91be937ee92f51334c8937ff97445cfa37b761006cc24f026",
     "static_main_ram_bytes": 67060,
     "main_ram_bytes": 262144,
     "remaining_main_ram_for_kernel_allocations_bytes": 195084,
     "separate_core1_stack_sram_bytes": 8192,
-    "flash_image_bytes": 432916,
+    "flash_image_bytes": 432956,
     "reserved_config_bytes": 8192,
     "limitation": "Static allocation/link evidence only; not hardware stack high-water or timing measurements",
     "note": "Separate current-image measurement only; no equivalent whole-firmware scalar-reference build is claimed. Rerun after final link."
@@ -5444,7 +5445,7 @@
       "offset_bits": 110,
       "bits": 4,
       "minimum": 0,
-      "maximum": 11
+      "maximum": 14
     },
     {
       "kind": 5,

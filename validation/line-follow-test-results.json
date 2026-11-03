@@ -1,0 +1,55 @@
+{
+  "utc": "2026-11-03T10:08:35.101129+00:00",
+  "scope": "Software and linked ARM images only; no robot flashing, real GPIO, motors or sensors were accessed",
+  "host_native_programs": 40,
+  "host_python_programs": 8,
+  "host_all_passed": true,
+  "gui_unit_cases": 131,
+  "release_checks": 10,
+  "isolated_broker_checks": 40,
+  "line_layout_checks": 15,
+  "profiles": {
+    "assessment": {
+      "canonical_uf2": "robocar_full_system.uf2",
+      "uf2_sha256": "bb9c8f7e0ac6a4dc2beba33f81f0532d4ff7e3dd354f7fc1c845a27289ece116",
+      "uf2_bytes": 866304,
+      "uf2_blocks": 1692,
+      "static_main_ram_bytes": 67060,
+      "mqtt_manual_test_linked": false,
+      "line_follow_test_linked": false,
+      "source_commit": "0ca64cfaf3c403a14a5164bc8c735a761ed6524e",
+      "includes_local_source_changes": false
+    },
+    "mqtt_bench": {
+      "canonical_uf2": "robocar_mqtt_bench.uf2",
+      "uf2_sha256": "6784a0aa191903a0e296baf4ebc84f6a370472c69b80843b5fab054cf7f05c6c",
+      "uf2_bytes": 869376,
+      "uf2_blocks": 1698,
+      "static_main_ram_bytes": 67076,
+      "mqtt_manual_test_linked": true,
+      "line_follow_test_linked": false,
+      "source_commit": "0ca64cfaf3c403a14a5164bc8c735a761ed6524e",
+      "includes_local_source_changes": false
+    },
+    "line_test": {
+      "canonical_uf2": "robocar_line_follow_test.uf2",
+      "uf2_sha256": "77243148dfe6bfec15b355eb98b1fc7e3214a244a46ce22b74c4ea91ccb5597d",
+      "uf2_bytes": 862720,
+      "uf2_blocks": 1685,
+      "static_main_ram_bytes": 67060,
+      "mqtt_manual_test_linked": false,
+      "line_follow_test_linked": true,
+      "source_commit": "0ca64cfaf3c403a14a5164bc8c735a761ed6524e",
+      "includes_local_source_changes": false
+    }
+  },
+  "wire_bits": 1022,
+  "wire_bytes": 128,
+  "physical_behaviour_verified": false,
+  "remaining": [
+    "Raised-wheel direction and local GP21 stop check",
+    "IR black/white thresholds and mounting height",
+    "Actual speed/PID, five-second stop latency and floor tracking",
+    "Ultrasonic echo fault remains unresolved; this diagnostic intentionally omits obstacle protection"
+  ]
+}

@@ -848,6 +848,8 @@ class Dashboard(QMainWindow):
         self.manual_start.setText("GP20 · START LOCALLY" if line_test else "START / ENABLE")
         self.manual_stop_button.setText("GP21 · LOCAL STOP" if line_test else "■ STOP")
         self.manual_stop_button.setEnabled(not line_test)
+        self.manual_stop_button.setToolTip("Use the physical GP21 button on the robot. This image does not accept MQTT STOP." if line_test else "Stop motion and disarm the manual session.")
+        self.manual_panel.hold_caption.setText("Use physical GP20 to start;\nGP21 stops on the robot." if line_test else "Hold a direction to move;\nrelease stops.")
         self.manual_panel.steps_label.setText("GP20 starts · GP21 stops\nOne run per robot restart" if line_test else "1  Press local GP20\n2  ENABLE → hold an arrow")
         if line_test:
             self.manual_start.setEnabled(False)

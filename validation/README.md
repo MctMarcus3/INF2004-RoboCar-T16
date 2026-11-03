@@ -232,3 +232,38 @@ manual image and restart steps are in `docs/GUI_REFRESH_20261028.md`.
 The screenshot's 23 cm and 1.3 s values are user-provided observations. The
 backpressure reproducer uses mocked lwIP transport. No RF improvement, servo
 movement, calibration accuracy or wheel response is claimed as physically tested.
+# 3 November: separate local line-follow diagnostic
+
+Current results are in [line-follow-test-results.json](line-follow-test-results.json)
+and the three image manifests. These supersede historical counts and hashes below.
+
+- All **40 native programs / eight Python programs** pass, including **131 GUI
+  cases**, ten release checks and three C-produced line-state frames decoded by
+  Python. Strict native compilation/syntax checks also pass.
+- The real local-start, debounced button, navigation, motion/PID and telemetry
+  encoding functions are exercised with synthetic clock/GPIO/encoder feedback
+  and an actuator sink. Tests cover held GP20 at startup, GP21, no second run,
+  lost line, stale acquisition, IMU/encoder rejection, deadline wrapping, and a
+  deadline arriving between the motion snapshot and the final actuator check.
+- All **40 isolated MQTT broker checks** pass (13 general, eight manual, ten
+  diagnostic, nine feature). These use loopback brokers and synthetic Pico data;
+  they never connect to the LAN broker or physical robot.
+- Layout tests pass at 100%, 125% and 150% Qt scaling. The line profile additionally
+  passes all five pages at 800x600, 1024x768 and 1366x768 (15 checks). The labelled
+  [line-test preview](line-test-dashboard-synthetic.png) contains synthetic data.
+- All three ARM ELF/UF2 pairs are verified, including linked mode, RP2040 block
+  contents, source hashes and reserved configuration sectors. The line image is
+  **862,720 bytes / 1,685 blocks / 67,060 bytes static main RAM**. Its SHA256 is
+  `77243148dfe6bfec15b355eb98b1fc7e3214a244a46ce22b74c4ea91ccb5597d`.
+- The 40-record ARM ABI inventory measures `RobotState` at **184 bytes** versus
+  **400 bytes** for the controlled same-order scalar reference. Telemetry remains
+  **1022 meaningful bits / 128 bytes**. This is a record/linked-image comparison,
+  not a historical whole-program RAM saving or physical stack measurement.
+
+The new image is a local GP20-started, one-run-per-boot diagnostic with a five-second
+deadline, 4 cm/s straight target, wheel targets capped at 5 cm/s and 25% PWM cap.
+It has **no ultrasonic obstacle protection**. Assessment and MQTT bench guards
+remain in their own profiles. The ultrasonic echo fault itself is not fixed by
+this diagnostic. Physical direction, line thresholds, PID response, speed,
+stopping latency and course operation still require hardware testing. No tool
+flashed or actuated the robot. Follow [the manual guide](../docs/LINE_FOLLOW_TEST.md).

@@ -1,5 +1,5 @@
 {
-  "executed_utc": "2026-11-03T08:54:52.339358+00:00",
+  "executed_utc": "2026-11-03T10:02:07.888988+00:00",
   "all_passed": true,
   "scope": "Synthetic PC fixture, actual C golden vector, isolated127.0.0.1 Mosquitto and offscreen Qt; no physical robot, LAN, USB or actuator",
   "c_golden_sha256": "9060f95cc11fed826fc20c80e1d2eb4632d2cbf0c7e26c47efdd79023bb24e3f",
