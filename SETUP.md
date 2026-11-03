@@ -111,6 +111,38 @@ generated archives are ignored.
 For the updated build/readiness messages, manual button unlock steps and stopped
 ultrasonic scan workflow, see [GUI controls and scan testing](docs/GUI_CONTROL_AND_SCAN.md).
 
+### Robot moves briefly and then stops
+
+Use `firmware/robocar_full_system.uf2` for autonomous line following. The manual
+bench image is for GUI driving. **Local start readiness** now distinguishes these
+two modes; disabled manual buttons are expected with autonomous firmware.
+
+If **Range readout status** says **INVALID SAMPLE**, an amber distance is a held
+earlier reading, not current clearance. Invalid forward echoes stop autonomous
+motion; MQTT can remain connected throughout. `FAULT_NO_ECHO` (fault bit 3, value
+8) reports repeated failed pings. A stopped snapshot alone cannot prove which
+condition first caused the stop: capture logs before pressing GP20 as well.
+
+1. Press local GP21 to disarm and turn Auto scan OFF. Leave the sensor pointing
+   straight ahead. Keep the robot stopped for this check.
+2. Place a broad, flat box face 40–60 cm directly in front of the sensor, roughly
+   perpendicular to its beam. Check that **Range readout status** remains
+   **RECEIVING** and the displayed distance agrees approximately.
+3. If it remains invalid, switch robot power off before checking the sensor's
+   power, ground, TRIG GP16 and protected 3.3 V ECHO GP17 connections. Software
+   cannot establish electrical integrity, mounting alignment or echo strength.
+4. If readings are stable while stopped but fail as motors start, collect logs
+   across that transition; motor/servo power disturbance and loose connections
+   need physical checks. Do not bypass the range-validity stop to keep moving.
+5. Both IR sensors showing WHITE means the line is currently lost. Check their
+   response over black and white surfaces before another line-follow test.
+
+The 3 November supplied log covered 15.6 seconds after disarming: all 14 logged
+forward pings timed out, all 13 sonar snapshots had invalid range, and 16 of 20
+navigation health records reported `FAULT_NO_ECHO`. It did not include the
+running-to-stopped transition. This is hardware-run evidence of echo failure,
+not proof of its electrical cause or a successful navigation test.
+
 
 For the28 October top-down obstacle view, sensor log filters/exports, IMU fixes
 and always-visible manual MQTT panel, see [the updated sensor/debug guide](docs/SENSOR_DEBUG_AND_VISUALIZATION.md).

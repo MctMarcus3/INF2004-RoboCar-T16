@@ -59,6 +59,35 @@ class SensorWorkflowTests(unittest.TestCase):
         self.assertIn("4.90", self.window.auto_scan.status.text())
         self.assertIn("limited by acquisition", self.window.auto_scan.status.text())
 
+    def test_autonomous_readiness_does_not_recommend_manual_firmware(self):
+        # Actual reported mask: assessment build + invalid forward range.
+        data = dict(self.window.state.data, manual_test_enabled=0, running=0,
+                    start_blockers=129)
+        text = self.window.display_value("start_blockers", 129, data, True)
+        self.assertIn("Autonomous start blocked", text)
+        self.assertIn("forward range invalid or stale", text)
+        self.assertNotIn("flash", text)
+        self.assertNotIn("bench", text)
+        # A local autonomous start does not depend on a broker or the previous
+        # motion-fault latch. The encoder/IMU/clearance/freshness gates remain.
+        ignored = (1 << 0) | (1 << 2) | (1 << 12)
+        self.assertIn("ready", self.window.display_value("start_blockers", ignored, data, True))
+        for bit in (1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13):
+            self.assertIn("blocked", self.window.display_value(
+                "start_blockers", ignored | (1 << bit), data, True))
+        self.assertEqual(self.window.display_value("start_blockers", 129, data, False), "— unavailable")
+        self.window.client.publish.assert_not_called()
+
+    def test_readiness_keeps_manual_firmware_scope_and_running_state_explicit(self):
+        data = dict(self.window.state.data, manual_test_enabled=1, running=0)
+        self.assertIn("robocar_mqtt_bench.uf2", self.window.display_value(
+            "start_blockers", 129, data, True))
+        data.update(manual_test_enabled=0, running=1)
+        self.assertEqual(self.window.display_value("start_blockers", 513, data, True),
+                         "Autonomy active · GP21 stops")
+        self.assertIn("forward range invalid or stale", self.window.display_value(
+            "start_blockers", 641, data, True))
+
     def test_scan_setting_is_explicit_binary_and_acknowledged_only_by_new_same_boot_data(self):
         # Codec shape is asserted by root's independent C/Python round trips.
         with patch("dashboard.encode_command", return_value=b"\x0c\x01") as encode:

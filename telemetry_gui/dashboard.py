@@ -133,7 +133,7 @@ class Dashboard(QMainWindow):
             ("line_left", "Left IR"), ("line_right", "Right IR"), ("barcode", "Last barcode"),
             ("safety_stop", "Safety hold"), ("motor_stopped", "Motors stopped"),
             ("line_readout_status", "IR readout status"), ("line_age_ms", "Line reading age"), ("barcode_dropped_edges", "Barcode dropped edges"),
-            ("start_blockers", "Start blockers"))
+            ("start_blockers", "Local start readiness"))
         wheel_fields = (("left_speed", "Left speed"), ("right_speed", "Right speed"),
             ("left_distance_mm", "Left travel"), ("right_distance_mm", "Right travel"),
             ("left_count", "Left encoder"), ("right_count", "Right encoder"),
@@ -943,6 +943,19 @@ class Dashboard(QMainWindow):
             return ".".join(str((value >> shift) & 255) for shift in (24,16,8,0)) if value else "Not assigned"
         if name == "start_blockers":
             from manual_controls import BLOCK_REASONS
+            if data.get("manual_test_enabled") == 0:
+                # Match robot_local_mission_start(): assessment firmware starts
+                # autonomy locally without MQTT and can clear a motion fault.
+                # Those manual-only facts must not tell a line-follow operator
+                # to flash the bench image or connect an otherwise optional broker.
+                value &= ~((1 << 0) | (1 << 2) | (1 << 12))
+                if data.get("running"):
+                    value &= ~(1 << 9)  # already running, not an arming attempt
+                reasons = "; ".join(reason for bit, reason in enumerate(BLOCK_REASONS)
+                                    if value & (1 << bit))
+                if data.get("running"):
+                    return "Autonomy active" + ("; " + reasons if reasons else " · GP21 stops")
+                return "Autonomous start blocked: " + reasons if reasons else "Autonomous start ready · press local GP20"
             return "; ".join(reason for bit, reason in enumerate(BLOCK_REASONS) if value & (1 << bit)) or "None reported"
         if name == "manual_result":
             if not data.get("manual_result_valid"):
