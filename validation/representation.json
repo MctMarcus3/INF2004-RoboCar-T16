@@ -71,7 +71,7 @@
   "private_source_sha256": {
     "app_program/barcode.c": "b3c79f424db896eb22e339d08d0ae65482fe4f55803bb68a601f141722eb6302",
     "app_program/buddy1_kernel.c": "279b9f0925186ca4cb9ffa51bd184ad0770b6ee5da6c00f0a0dff4e6833c74e8",
-    "app_program/buddy1_network.c": "cc9dd62938eb21f9587eb2c1b03b12e46aa3a99269ab9265a476713c5051e25c",
+    "app_program/buddy1_network.c": "76ee7bb50f230cbda11d30c2e8f83aa6d7c2b058f9657a5eaae66fff3e9d0233",
     "app_program/manual_test.c": "316b806cbc67cb6c4ca71314d493c23a5273ad1fe6c80057b9d1dd83e647aea6",
     "app_program/robot_diagnostics.c": "cf3b7c0400f71403621cc9e95b2fc8e30f62c2d003182dcc2837bb25bc201bf0",
     "app_program/robot_navigation.c": "a3e24ed0453d17d888463a9c35ec62a19dd3867bec10c5fa0bdaf968c4f89d4f",
@@ -4543,13 +4543,13 @@
     "reference": "JSON object of identical ordered raw field/value pairs, separators=(',',':'); not a historical capture; MQTT topic/TCP/IP/link headers excluded"
   },
   "linked_firmware_snapshot": {
-    "verified_utc": "2026-10-28T06:24:31.302939+00:00",
-    "elf_sha256": "979a20de64b227ac2e6a62708a2d206aa4d90237f4be0aad29f2948764f69fae",
+    "verified_utc": "2026-10-28T06:30:49.253520+00:00",
+    "elf_sha256": "e3cb86d9f58be09f8241e73e3fe026bcc9b82283e873e0add272306b6a2a1d1e",
     "static_main_ram_bytes": 67060,
     "main_ram_bytes": 262144,
     "remaining_main_ram_for_kernel_allocations_bytes": 195084,
     "separate_core1_stack_sram_bytes": 8192,
-    "flash_image_bytes": 432900,
+    "flash_image_bytes": 432916,
     "reserved_config_bytes": 8192,
     "limitation": "Static allocation/link evidence only; not hardware stack high-water or timing measurements",
     "note": "Separate current-image measurement only; no equivalent whole-firmware scalar-reference build is claimed. Rerun after final link."

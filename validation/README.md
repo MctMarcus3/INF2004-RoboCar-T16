@@ -1,5 +1,46 @@
 # Software verification evidence, 27 October 2026
 
+## 3 November 2026 branch repair (current)
+
+Branch `fix/verified-motor-firmware` preserves the 2 November physical wheel
+swap: left M2/GP10–11 with encoder GP0–1 (9397 counts/metre), right M1/GP8–9
+with encoder GP26–27 (10300 counts/metre). These constants are retained team
+calibration values, not new physical measurements.
+
+- `host-tests.json`: **39 native programs, 7 Python programs**, including
+  **127 GUI cases** and 8 release-handoff regressions, pass. Native compilation
+  and syntax checks use `-Wall -Wextra -Wpedantic -Werror`.
+- **40 isolated broker/GUI checks pass:** 13 general, 8 manual, 10 diagnostic
+  and 9 feature checks. Synthetic fixtures use ephemeral loopback brokers,
+  exercise real button events and binary acknowledgements, and never publish to
+  the physical robot's topics or its broker.
+- `test_motor_output` executes the real driver with modeled registers: zero
+  output before GPIO mux selection, explicit PWM divide-by-one, both corrected
+  channels, 58,081 signed/clamped requests, atomic command readback and STOP.
+  An unexpected write to the servo or another peripheral fails the model.
+- `test_release.py` rejects a changed source, stale/missing v2 alias, unverified
+  extra UF2 and a changed post-verification image. A failed ELF verification
+  cannot replace the canonical image.
+- Both profiles are rebuilt and inspected against their actual ARM ELF and
+  source hashes. `motor_init`, `motor_set_speed` and `motor_stop` must be linked.
+  `uf2_aliases` lists the byte-identical compatibility name for each profile.
+  `python tools/check_release.py` verifies all four release filenames.
+  The manifests identify source commit `8cb25b0`, with no local application
+  changes. The subsequent evidence/image commit only records prepared outputs
+  and this verification note; it does not change the compiled application.
+- `-Publish` on the build helper runs `tools/publish_firmware.py`; plain build
+  outputs remain under `build_make`. Publication never discovers or writes a
+  Pico drive. Static main RAM remains 67,060 bytes assessment / 67,076 bench;
+  telemetry remains 1022 meaningful bits / 128 bytes.
+
+The matching GUI is in this checkout. The local ignored environment may reuse
+an existing Python installation; credentials/profiles remain outside Git.
+Historical dated batches below describe their own source/images. Current
+checksums and build scope come from the two manifests, not older inline hashes.
+No robot was flashed, actuated or physically retested in this repair. The first
+manual flash must be followed by raised-wheel direction, encoder-polarity,
+release/timeout/connection-loss and GP21 STOP checks before floor operation.
+
 The integrated firmware was built and inspected, **not flashed**. No integrated
 hardware result is claimed. Start with [the setup guide](../docs/INTEGRATED_SYSTEM.md)
 and [requirement status](../docs/REQUIREMENT_TRACEABILITY.md).

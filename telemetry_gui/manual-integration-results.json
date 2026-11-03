@@ -1,5 +1,5 @@
 {
-  "executed_utc": "2026-10-28T06:23:30.342350+00:00",
+  "executed_utc": "2026-11-03T08:54:51.667735+00:00",
   "scope": "PC fixture + real isolated loopback Mosquitto + Qt; no physical robot or USB",
   "manual_command_bits": 85,
   "manual_command_bytes": 11,

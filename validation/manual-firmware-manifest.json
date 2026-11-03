@@ -1,8 +1,8 @@
 {
-  "verified_utc": "2026-10-28T06:31:58.832435+00:00",
+  "verified_utc": "2026-11-03T09:02:00.140728+00:00",
   "target": "RP2040 / Pico W",
-  "uf2_sha256": "37009ac895d33e60275e324488a9f5afa10df36cdc92e76031355dfe5868c6ec",
-  "elf_sha256": "57a82426bd5398fa0cefd808ab9ff4d04d8c6076253c079c7fb6d62cabcde060",
+  "uf2_sha256": "b6b1605ff7ef798ff10cfba92c9d54fa011661d5749cad3ec74d2c23186a6ad1",
+  "elf_sha256": "cb9628b2f914b9332597f1c09edd1f9c042e2cf8355ae7d05cb8e636445699d9",
   "uf2_matches_elf": true,
   "build_configuration": {
     "SMP": 1,
@@ -22,7 +22,7 @@
   },
   "uf2_bytes": 869376,
   "uf2_blocks": 1698,
-  "flash_image_bytes": 434444,
+  "flash_image_bytes": 434484,
   "reserved_config_bytes": 8192,
   "static_main_ram_bytes": 67076,
   "main_ram_bytes": 262144,
@@ -56,6 +56,9 @@
     "flash_program_sector": "0x200000fc"
   },
   "linked_subsystems": [
+    "motor_init",
+    "motor_set_speed",
+    "motor_stop",
     "robot_diagnostics_snapshot",
     "robot_diagnostics_take",
     "usermain",
@@ -126,7 +129,7 @@
     "app_program/motion_feedback.h": "7b5398af1d6f6eb5508142e5ef02177503b25f856ff6f4cb2829f89949b3427c",
     "app_program/motion_plan.c": "2262004650fb8f334361aa630452e7f458db128716ce7045294970c9c5dad959",
     "app_program/motion_plan.h": "273b81abd7dd235dbf2cd3c14b03cfc56c9baf22052d3299feba505bef18e645",
-    "app_program/motor.c": "f0a3db4480e280ec003ca3ca696a3a255639350029f943fc7c6c7944bc386b50",
+    "app_program/motor.c": "86b041c1dc016485d5ae1f8613210ef6acdc64c7d490d9328c873a2176955589",
     "app_program/motor.h": "29275e8eaca65e0d4404817f6f3417825eb4fbc2e41346c4d3b19c1b96465cbb",
     "app_program/mqtt_client.c": "c783f81a9c9bd6afe1d983c0ddf36f510ab7d43d75ec498204f85c0922b2d927",
     "app_program/mqtt_client.h": "0e5db551badf1b931a73232a9da5ad0ae86a0a6c51c1758a8a0337b93edb4fca",
@@ -180,7 +183,7 @@
     "app_program/terrain_height.h": "bd1188f5bffcc154ab1ec9f14daa8f93461b50cacea2fec8eb18f2ffb4478824",
     "app_program/ultrasonic.c": "ab7ca829d244830b26a7f75c00122d8afbe74d5d72e96835badc110d64d638cb",
     "app_program/ultrasonic.h": "ea4241d47cf2f0c702a2caeddce682926315a65af9cdf179e669a2ddd88f3729",
-    "config/robot_hardware.h": "0f450edacfbde0ca52fad2e908c3f96dd4144a93f141be4040f1296dd781969f",
+    "config/robot_hardware.h": "7a98a3e8c4182415c8fd6d442aa52b67671cf0cbbe2e38339873f42efecabc90",
     "config/config.h": "721012ee04466ab18f5dbd45fcfdf8c6cb6b6a66bf37016934b7e233199fb20c",
     "build_make/pico_rp2040.mk": "66cb82242ec256b8e0c4769791a403c133b1c9561ed92e2b821cf182009fa7f6",
     "etc/linker/pico_rp2040/tkernel_map.ld": "eccab2d89ae8428a61fbad56dde0f388625981ea6667627ff0cb0ae9462dbbae",
@@ -190,6 +193,11 @@
   },
   "python_protocol_sha256": "72fd2430b806a832936f9ec6a9d72033779d112bba1d390714767e103c045338",
   "debug_protocol_sha256": "b106618680d529ab313723e4c04dd1508728f48bdab52ce53f1035c71f7d1450",
-  "source_commit": "b774bab63e74f262ae0dd5933eaa71bbb41c19bd",
-  "includes_local_source_changes": true
+  "source_commit": "8cb25b0a056c8ff69fa46f5509b6ec98eff2b0db",
+  "source_branch": "fix/verified-motor-firmware",
+  "includes_local_source_changes": false,
+  "uf2_aliases": [
+    "robocar_mqtt_bench_v2.uf2"
+  ],
+  "canonical_uf2": "robocar_mqtt_bench.uf2"
 }
