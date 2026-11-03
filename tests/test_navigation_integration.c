@@ -53,6 +53,68 @@ static void test_motion(void)
     motion_plan_update(&p, &r, 0, 0, 8000, true, 0, &l, &rr);
     assert(p.failed && !l && !rr);
 }
+static void test_obstacle_coarse_hold(void)
+{
+    NavigationCore n;
+    navigation_core_init(&n);
+    RobotState s = {0};
+    s.is_running = 1;
+    s.range_valid = 1;
+    s.front_distance_cm = 80;
+    s.line_state = LINE_ON_TRACK;
+    s.base_speed_dcms = 40;
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 0);
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 20);
+    assert(n.request.mode == MOTION_SPEED);
+    s.front_distance_cm = 24;
+    s.range_timestamp_ms = 40;
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 40);
+    assert(n.state == NAV_OBSTACLE_STOP && n.request.mode == MOTION_STOP);
+    unsigned stop_sequence = n.request.sequence;
+    s.motion_sequence = stop_sequence;
+    s.motion_busy = 1;
+    for (unsigned now = 60; now < 200; now += 20)
+    {
+        navigation_core_step(&n, &s, ACT_LINE_FOLLOW, now);
+        assert(n.state == NAV_OBSTACLE_STOP && !s.scan_request_sequence);
+    }
+    s.motor_stopped = 1;
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 200);
+    assert(n.state == NAV_OBSTACLE_STOP && !s.scan_request_sequence);
+    s.motion_busy = 0;
+    s.motion_sequence = stop_sequence - 1U;
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 220);
+    assert(n.state == NAV_OBSTACLE_STOP && !s.scan_request_sequence);
+    s.motion_sequence = stop_sequence;
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 240);
+    assert(n.state == NAV_SCAN && s.scan_request_sequence == 1);
+    for (unsigned now = 260; now < 500; now += 20)
+    {
+        navigation_core_step(&n, &s, ACT_LINE_FOLLOW, now);
+        assert(n.state == NAV_SCAN && s.scan_request_sequence == 1);
+    }
+    s.profile_ready = 1;
+    s.profile_sequence = 1;
+    s.scan_progress = 5;
+    s.profile_valid = 1; /* Even this cannot authorize a sparse-map bypass. */
+    s.left_clearance_cm = s.right_clearance_cm = 200;
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 500);
+    assert(n.state == NAV_DISARMED && !s.is_running && s.safety_stop);
+    assert(n.request.mode == MOTION_STOP);
+    for (unsigned now = 520; now < 2500; now += 20)
+    {
+        navigation_core_step(&n, &s, ACT_LINE_FOLLOW, now);
+        assert(!s.is_running && n.request.mode == MOTION_STOP && s.scan_request_sequence == 1);
+    }
+    navigation_core_init(&n);
+    s = (RobotState){0};
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 0);
+    assert(!s.scan_request_sequence); /* Operator stop/disarmed boot is not an obstacle. */
+    s.is_running = 1;
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 0);
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 20);
+    assert(n.state == NAV_FAULT && !s.scan_request_sequence); /* Invalid range is not a scan trigger. */
+}
 static void test_profile(void)
 {
     uint8_t rays[15] = {0};
@@ -269,6 +331,7 @@ static void test_scenario(void)
 int main(void)
 {
     test_motion();
+    test_obstacle_coarse_hold();
     test_profile();
     test_barcode();
     test_scenario();

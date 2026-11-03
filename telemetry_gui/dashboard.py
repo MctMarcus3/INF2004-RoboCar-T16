@@ -27,6 +27,7 @@ from debug_log_panel import DebugLogPanel
 from obstacle_view import ObstacleView as ScanPlot
 from dashboard_theme import STYLESHEET
 from drive_pad import DrivePad
+from sonar_profile import coarse_scan
 from operator_requests import StoppedScanRequest, scan_blocker
 from sensor_readouts import ImuReadouts, IMU_READOUTS, SensorReadouts, SENSOR_READOUTS, SENSOR_RULES
 from sensor_workflows import (AutoScanPanel, CalibrationDialog, AUTO_SCAN_STATES,
@@ -205,6 +206,8 @@ class Dashboard(QMainWindow):
             ("scan_phase", "Scan phase"), ("scan_status", "Scan result"),
             ("scan_valid_rays", "Valid profile rays"), ("profile_age_ms", "Profile age"),
             ("scan_progress", "Scan progress"), ("scan_elapsed_ms", "Current scan elapsed"),
+            ("scan_30_cm", "30° return"), ("scan_60_cm", "60° return"),
+            ("scan_90_cm", "90° return"), ("scan_120_cm", "120° return"), ("scan_150_cm", "150° return"),
             ("scan_duration_ms", "Last completed scan duration"), ("auto_scan_period_ms", "Auto scan minimum interval"),
             ("auto_scan_state", "Auto scan state"), ("servo_pwm_status", "Servo signal registers"),
             ("servo_pulse_us", "Servo pulse compare register"),
@@ -989,7 +992,15 @@ class Dashboard(QMainWindow):
         if name == "manual_result_sequence" and not data.get("manual_result_valid"):
             return "— no manual result"
         if name == "scan_progress":
-            return f"{value} / 18 filtered positions"
+            return f"{value} / {5 if coarse_scan(data) else 18} filtered positions"
+        if name in ("scan_30_cm", "scan_60_cm", "scan_90_cm", "scan_120_cm", "scan_150_cm"):
+            if not data.get("profile_ready"):
+                return "— no completed scan"
+            angle = int(name[5:-3])
+            ranges = data.get("scan_distances_cm", [])
+            cm = ranges[(angle - 30) // 10] if len(ranges) == 13 else 0
+            suffix = " · historical" if data.get("profile_age_ms", 65535) > 15000 else ""
+            return (f"{cm} cm" if cm else "— no valid echo") + suffix
         if name == "auto_scan_state":
             return label_enum(value, AUTO_SCAN_STATES)
         if name == "imu_calibration_status":
@@ -1040,8 +1051,11 @@ class Dashboard(QMainWindow):
                 return "— edges unresolved"
             if name != "apparent_width_cm" and not value:
                 return "— no valid returns"
-        if name == "scan_status": return self.enum_label(value, SCAN_STATUS)
-        if name == "scan_valid_rays": return f"{value} / 13"
+        if name == "scan_status":
+            if coarse_scan(data):
+                return "COARSE SCANNING" if value in (1, 2) else f"COARSE COMPLETE · {data.get('scan_valid_rays', 0)}/5 valid"
+            return self.enum_label(value, SCAN_STATUS)
+        if name == "scan_valid_rays": return f"{value} / {5 if coarse_scan(data) else 13}"
         if name == "ultrasonic_enabled":
             return "ENABLED" if value else "DISABLED"
         if name in ("left_speed", "right_speed", "left_target", "right_target"):
@@ -1063,6 +1077,8 @@ class Dashboard(QMainWindow):
         if name == "motion_event":
             return self.enum_label(value, MOTION_EVENTS)
         if name == "scan_phase":
+            if coarse_scan(data) and data.get("profile_ready") and value == 2:
+                return "RETURNING TO 90°"
             return self.enum_label(value, SCAN_PHASES)
         if name in ("line_left", "line_right"):
             return "LINE" if value else "WHITE"
@@ -1157,6 +1173,7 @@ class Dashboard(QMainWindow):
         for key in ("profile_age_ms", "imu_age_ms", "motion_age_ms", "line_age_ms", "range_age_ms"):
             if key in data: data[key] = min(65535, data[key] + max(0, int((age or 0)*1000)))
         normalized = dict(data)
+        normalized.update({f"scan_{angle}_cm": 1 for angle in (30, 60, 90, 120, 150)})
         normalized.update(imu_health=1, imu_calibration=1, imu_heading_source=1,
                           broker_state=1, robot_heartbeat=1, fault_labels=1,
                           telemetry_age_ms=65535 if age is None else min(65535, max(0, int(age * 1000))))
@@ -1169,6 +1186,8 @@ class Dashboard(QMainWindow):
         normalized.setdefault("network_age_ms", 65535)
         data["network_age_ms"] = normalized["network_age_ms"]
         normalized["state"] = self.enum_label(data.get("nav_state"), NAV_STATES) if "nav_state" in data else data.get("state")
+        if coarse_scan(data) and data.get("profile_ready") and not data.get("running"):
+            normalized["act"] = "COARSE SCAN COMPLETE · STOPPED"
         normalized["barcode"] = data.get("code", data.get("barcode"))
         normalized["line_left"], normalized["line_right"] = data.get("l"), data.get("r")
         for name, labels in self.value_mirrors.items():

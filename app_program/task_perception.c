@@ -352,7 +352,7 @@ void perception_task(INT code, void *arg)
         while (!found && scan.stage)
         {
             ++scan.index;
-            if (scan.stage == 1 && scan.index >= 5U)
+            if (scan.stage == 1 && scan.index >= 5U && s.diagnostic_scan)
             {
                 scan.stage = 3;
                 scan.index = 0;
@@ -364,10 +364,11 @@ void perception_task(INT code, void *arg)
                 scan.stage = 2;
                 scan.index = 0;
             }
-            else if (scan.stage == 2 && scan.index >= 5U)
+            else if ((scan.stage == 1 || scan.stage == 2) && scan.index >= 5U)
             {
-                /* Decision immediately follows targeted 5-degree fine scan;
-                 * there is no additional acquisition between fine and report. */
+                /* A mission obstacle stop ends after the five coarse positions.
+                 * Explicit stopped diagnostics retain full/fine acquisition. */
+                bool coarse_only = scan.stage == 1;
                 ObstacleProfile profile = obstacle_profile_analyze(rays);
                 bool all_valid = true;
                 unsigned valid_rays = 0;
@@ -375,14 +376,14 @@ void perception_task(INT code, void *arg)
                 {
                     if (!obstacle_distance_get(rays, i))
                     {
-                        all_valid = false;
+                        if (!coarse_only || i % 3U == 0U) all_valid = false;
                     }
                     else
                     {
                         ++valid_rays;
                     }
                 }
-                for (unsigned i = 0; i < 5U; ++i)
+                for (unsigned i = 0; !coarse_only && i < 5U; ++i)
                 {
                     unsigned distance = fine_get(fine, i), a = fine_angle(fine_center, i);
                     if (!distance)
@@ -424,20 +425,29 @@ void perception_task(INT code, void *arg)
                 memcpy(out->scan_distances, rays, sizeof(rays));
                 out->closest_distance_cm = profile.closest_cm;
                 out->closest_angle_deg = profile.closest_angle;
-                out->apparent_width_cm = profile.apparent_width_cm;
-                out->left_clearance_cm = profile.left_clearance_cm;
-                out->right_clearance_cm = profile.right_clearance_cm;
+                out->apparent_width_cm = coarse_only ? 0U : profile.apparent_width_cm;
+                out->left_clearance_cm = coarse_only ? 0U : profile.left_clearance_cm;
+                out->right_clearance_cm = coarse_only ? 0U : profile.right_clearance_cm;
                 out->profile_valid =
-                    current && profile.valid && all_valid && !profile.boundary_open &&
+                    !coarse_only && current && profile.valid && all_valid && !profile.boundary_open &&
                     out->servo_pwm_status == 1U && !scan.pwm_fault;
                 out->width_valid = 0;
-                out->apparent_width_available = profile.apparent_width_available &&
+                out->apparent_width_available = !coarse_only && profile.apparent_width_available &&
                                                  out->servo_pwm_status == 1U && !scan.pwm_fault;
                 out->scan_pwm_fault = scan.pwm_fault;
                 out->scan_valid_rays = valid_rays;
-                out->scan_status = !valid_rays          ? SCAN_NO_RETURNS
-                                   : out->profile_valid ? SCAN_COMPLETE
-                                                        : SCAN_PARTIAL;
+                bool complete_coarse = coarse_only && all_valid &&
+                                       out->servo_pwm_status == 1U && !scan.pwm_fault;
+                out->scan_status = !valid_rays ? SCAN_NO_RETURNS
+                                   : out->profile_valid || complete_coarse ? SCAN_COMPLETE
+                                                                          : SCAN_PARTIAL;
+                if (coarse_only)
+                {
+                    /* This is a one-shot stop/inspect workflow. No additional
+                     * automatic diagnostic sweep may start after this result. */
+                    out->auto_scan_enabled = 0;
+                    out->auto_scan_state = AUTO_SCAN_OFF;
+                }
                 out->diagnostic_scan = 0;
                 out->profile_timestamp_ms = now;
                 uint32_t duration = now - out->scan_started_ms;
@@ -482,13 +492,14 @@ void perception_task(INT code, void *arg)
         {
             unsigned next = scan.stage == 2 ? fine_angle(fine_center, scan.index) : 30U + ray * 10U;
             unsigned delta = next > angle ? next - angle : angle - next;
-            angle = next;
 
             ready_ms = now + 60U + 2U * delta;
             robot_state_lock();
             RobotState *out = robot_state_get();
-            if (out->ultrasonic_enabled && authorization == ultrasonic_authorization_generation())
+            if (robot_scan_owned(out, request_sequence) &&
+                authorization == ultrasonic_authorization_generation())
             {
+                angle = next;
                 out->scan_phase = scan.stage;
                 servo_publish_locked(out, angle);
                 if (out->servo_pwm_status != 1U) scan.pwm_fault = 1;

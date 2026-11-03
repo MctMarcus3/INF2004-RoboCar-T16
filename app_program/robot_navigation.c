@@ -70,6 +70,8 @@ void robot_local_mission_stop(void)
     }
     s->diagnostic_scan = 0;
     s->is_running = 0;
+    s->auto_scan_enabled = 0;
+    s->auto_scan_state = AUTO_SCAN_OFF;
     robot_manual_stop_locked(s);
     s->manual_override = 0;
     s->safety_stop = 1;

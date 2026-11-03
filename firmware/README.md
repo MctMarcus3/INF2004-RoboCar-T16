@@ -38,7 +38,14 @@ python tools/check_release.py
 
 `-Publish` runs ELF/UF2/source verification before refreshing the canonical copy,
 its `_v2` alias and manifest. It never flashes a device.
-# Separate local line-follow diagnostic
+# Current full-system obstacle workflow
+
+The current **robocar_full_system.uf2** follows the line, stops on an obstacle,
+waits for stationary wheel acknowledgement, scans **30/60/90/120/150 degrees**,
+recenters and stays disarmed for inspection. It does not automatically detour
+after this mission scan. See [the coarse-scan guide](../docs/OBSTACLE_COARSE_SCAN.md).
+
+## Separate local line-follow diagnostic
 
 `robocar_line_follow_test.uf2` is the local-only, five-second line test requested
 for diagnosing IR tracking independently of ultrasonic echo failures. **It has

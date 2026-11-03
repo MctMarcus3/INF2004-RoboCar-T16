@@ -11,7 +11,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
                               QSizePolicy, QVBoxLayout, QWidget)
 
-from sonar_profile import ANGLES, MAX_PROFILE_AGE_MS, analyze_profile
+from sonar_profile import ANGLES, MAX_PROFILE_AGE_MS, analyze_profile, coarse_scan
 
 SCAN_RESULTS = ("IDLE", "QUEUED", "SCANNING", "COMPLETE", "PARTIAL", "NO RETURNS", "DISABLED", "ABORTED")
 GROUP_COLORS = ("#087f8c", "#cf7b12", "#7b61a8", "#328052", "#b6506b")
@@ -368,18 +368,21 @@ class ObstacleView(QWidget):
         self.data = dict(data or {})
         self.fresh = bool(fresh)
         self.distances = list(self.data.get("scan_distances_cm") or [])
+        coarse = coarse_scan(self.data)
         scanning = bool(self.data.get("diagnostic_scan") or self.data.get("scan_status") in (1, 2))
         self.analysis = analyze_profile(self.distances, current=self.fresh,
             age_ms=self.data.get("profile_age_ms", 65535), ready=bool(self.data.get("profile_ready")),
             scanning=scanning, hardware_enabled=bool(self.data.get("ultrasonic_enabled", True)),
-            servo_pwm_status=self.data.get("servo_pwm_status", 0), scan_pwm_fault=bool(self.data.get("scan_pwm_fault")))
+            servo_pwm_status=self.data.get("servo_pwm_status", 0), scan_pwm_fault=bool(self.data.get("scan_pwm_fault")), coarse=coarse)
         result = self.data.get("scan_status", 0)
         result_label = SCAN_RESULTS[result] if isinstance(result, int) and 0 <= result < len(SCAN_RESULTS) else "UNKNOWN"
         count = self.data.get("scan_valid_rays", len(self.analysis.points))
         age = self.data.get("profile_age_ms", 65535)
         age_label = f"{age / 1000:.1f} s" if isinstance(age, (int, float)) and age < 65535 else "unknown"
         current_label = "current" if self.analysis.current else "not current"
-        self.status.setText(f"{result_label} · {count}/13 valid angle samples · profile age {age_label} · {current_label}")
+        if coarse:
+            result_label = "COARSE SCANNING" if scanning else "COARSE COMPLETE"
+        self.status.setText(f"{result_label} · {count}/{5 if coarse else 13} valid angle samples · profile age {age_label} · {current_label}")
         if self.analysis.width_available:
             lower, upper = self.analysis.sampling_span_interval_cm
             estimate = self.analysis.estimated_width_cm

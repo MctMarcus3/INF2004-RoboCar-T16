@@ -66,6 +66,10 @@ alongside line following. Follow the [combined line/ultrasonic guide](docs/LINE_
 with wheels raised first: full-system uses normal autonomous settings and has no
 five-second run limit.
 
+Latest obstacle workflow: after the verified wheel stop, perform exactly
+**30°, 60°, 90°, 120°, 150°**, recenter and remain stopped for inspection.
+See [the coarse obstacle scan guide](docs/OBSTACLE_COARSE_SCAN.md).
+
 The matching `_v2.uf2` files are verified identical aliases. Use the canonical
 bench filename above for initial testing. The latest physical mapping is left
 motor M2/GP10–11 with encoder GP0–1, and right M1/GP8–9 with encoder GP26–27.

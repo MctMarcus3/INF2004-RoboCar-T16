@@ -114,8 +114,21 @@ def _point(index, value):
     return ReturnPoint(index, angle, value, value * math.cos(radians), value * math.sin(radians))
 
 
+def coarse_scan(data):
+    """Mission SCAN is state 5; only mission acquisition ends at progress 5.
+
+    Stopped detailed diagnostics always finish at 18 and clear ready on start.
+    These existing fields identify the sparse result without extra wire bits.
+    """
+    if data.get("feature_revision", 0) < 1:
+        return False
+    return bool((data.get("profile_ready") and data.get("scan_progress") == 5) or
+                (data.get("running") and data.get("nav_state") == 5 and not data.get("diagnostic_scan")
+                 and not data.get("profile_ready") and data.get("scan_progress", 0) <= 5))
+
+
 def analyze_profile(distances, *, current=True, age_ms=0, ready=True, scanning=False,
-                    hardware_enabled=True, servo_pwm_status=0, scan_pwm_fault=False):
+                    hardware_enabled=True, servo_pwm_status=0, scan_pwm_fault=False, coarse=False):
     """Return a bounded interpretation of exactly thirteen filtered ranges.
 
     Missing/invalid rays split groups and never count as observed free space.
@@ -126,9 +139,10 @@ def analyze_profile(distances, *, current=True, age_ms=0, ready=True, scanning=F
     values = list(distances or [])
     shape_ok = len(values) == len(ANGLES)
     values = (values + [0] * len(ANGLES))[:len(ANGLES)]
-    indexed = tuple(_point(i, value) for i, value in enumerate(values))
+    indexed = tuple(_point(i, value) if not coarse or i % 3 == 0 else None
+                    for i, value in enumerate(values))
     points = tuple(point for point in indexed if point is not None)
-    invalid = tuple(i for i, point in enumerate(indexed) if point is None)
+    invalid = tuple(i for i, point in enumerate(indexed) if point is None and (not coarse or i % 3 == 0))
     group_points = []
     for point in points:
         previous = group_points[-1][-1] if group_points else None
@@ -216,6 +230,12 @@ def analyze_profile(distances, *, current=True, age_ms=0, ready=True, scanning=F
                 codes.append("edge_model_inconsistent")
     if equal_ranges:
         codes.append("nearly_equal_slant_ranges")
+    if coarse:
+        # Five separated samples do not establish adjacent physical boundaries.
+        span = interval = estimated_width = observed_span = None
+        edges = []
+        boundaries = []
+        codes.append("coarse_only")
     width_available = span is not None
     if "servo_signal_fault" in codes:
         reason = "Servo signal registers do not match the requested output; projected width is unavailable."
@@ -241,6 +261,9 @@ def analyze_profile(distances, *, current=True, age_ms=0, ready=True, scanning=F
     elif "no_valid_returns" in codes:
         reason = "No usable echo returns were received."
         suggestion = "Check sensor wiring, power, the ECHO gate, target distance and target material."
+    elif coarse:
+        reason = "Five-point coarse sweep only; object width and side clearance are not established."
+        suggestion = "Inspect the five returns. Use Scan while stopped for a separate detailed profile if needed."
     elif width_available:
         reason = ("Both transitions were observed, but an angled/noisy face does not support the flat-face width model."
                   if "edge_model_inconsistent" in codes else

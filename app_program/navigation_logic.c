@@ -232,6 +232,17 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
         case NAV_SCAN:
             if (s->profile_ready && s->profile_sequence != n->profile_sequence)
             {
+                if (s->scan_progress == 5U)
+                {
+                    /* Five-angle mission scan is for inspection, not a sparse
+                     * clearance map. Stay stopped until a new local start. */
+                    emit(n, MOTION_STOP, 0, 0, 0);
+                    s->is_running = 0;
+                    s->safety_stop = 1;
+                    s->current_action = ACT_STOP;
+                    enter(n, NAV_DISARMED, now);
+                    break;
+                }
                 unsigned clearance = ROBOT_BODY_WIDTH_MM / 10U + 15U;
                 if (!s->profile_valid ||
                     (s->left_clearance_cm < clearance && s->right_clearance_cm < clearance))

@@ -225,9 +225,12 @@ int main(void)
     robot_state_lock();
     RobotState old = *state;
     MotionRequest request = {0};
+    state->auto_scan_enabled = 1;
+    state->auto_scan_state = AUTO_SCAN_WAITING;
     robot_state_unlock();
     robot_local_mission_stop();
     robot_state_lock();
+    assert(!state->auto_scan_enabled && state->auto_scan_state == AUTO_SCAN_OFF);
     assert(!robot_navigation_commit_locked(&old, &request, 500));
     state->manual_override = 1;
     state->safety_stop = 0;

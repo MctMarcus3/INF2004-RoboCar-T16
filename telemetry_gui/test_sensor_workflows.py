@@ -120,6 +120,48 @@ class SensorWorkflowTests(unittest.TestCase):
         self.assertIn("restart robot", self.window.values["start_blockers"].text())
         self.window.client.publish.assert_not_called()
 
+    def test_mission_coarse_progress_and_five_readings_do_not_claim_width(self):
+        self.window.state.data.update(nav_state=5, running=1, diagnostic_scan=0,
+            profile_ready=0, scan_status=2, scan_progress=2, scan_valid_rays=2)
+        self.window.tick()
+        self.assertIn("2 / 5", self.window.values["scan_progress"].text())
+        self.assertEqual(self.window.auto_scan.progress.maximum(), 5)
+        self.assertIn("COARSE SCANNING", self.window.values["scan_status"].text())
+        self.assertIn("no completed scan", self.window.values["scan_30_cm"].text())
+        ranges = [0]*13
+        for i,cm in zip((0,3,6,9,12),(100,80,24,70,110)): ranges[i]=cm
+        self.window.state.data.update(nav_state=0, running=0, safety_stop=1,
+            profile_ready=1, profile_valid=0, profile_age_ms=0, scan_status=3,
+            scan_progress=5, scan_valid_rays=5, scan_distances_cm=ranges)
+        self.window.tick()
+        self.assertIn("5/5 valid", self.window.values["scan_status"].text())
+        self.assertIn("5 / 5", self.window.values["scan_progress"].text())
+        self.assertEqual(self.window.values["scan_90_cm"].text(), "24 cm")
+        self.assertIn("COARSE SCAN COMPLETE", self.window.values["act"].text())
+        self.assertEqual(len(self.window.scan_plot.analysis.points),5)
+        self.assertEqual(self.window.scan_plot.analysis.invalid_indices,())
+        self.assertFalse(self.window.scan_plot.analysis.width_available)
+        self.assertIn("Five-point",self.window.scan_plot.analysis.reason)
+        self.assertIn("5/5",self.window.scan_plot.status.text())
+        self.window.client.publish.assert_not_called()
+
+    def test_coarse_failed_echo_and_detailed_scan_restore_correct_counts(self):
+        ranges=[0]*13
+        for i in (0,6,9,12): ranges[i]=50
+        self.window.state.data.update(nav_state=0,running=0,diagnostic_scan=0,
+            profile_ready=1,profile_age_ms=0,scan_status=4,scan_progress=5,
+            scan_valid_rays=4,scan_distances_cm=ranges)
+        self.window.tick()
+        self.assertIn("4/5 valid",self.window.values["scan_status"].text())
+        self.assertIn("no valid echo",self.window.values["scan_60_cm"].text())
+        self.assertEqual(self.window.scan_plot.analysis.invalid_indices,(3,))
+        self.window.state.data.update(scan_progress=18,scan_valid_rays=13,
+                                      scan_distances_cm=[50]*13)
+        self.window.tick()
+        self.assertEqual(self.window.auto_scan.progress.maximum(),18)
+        self.assertIn("13 / 13",self.window.values["scan_valid_rays"].text())
+        self.assertNotIn("Five-point",self.window.scan_plot.analysis.reason)
+
     def test_line_profile_keeps_real_sensor_blockers_and_normal_controls_restore(self):
         data = dict(self.window.state.data, nav_state=12, manual_test_enabled=0)
         text = self.window.display_value("start_blockers", 2049, data, True)

@@ -4,14 +4,37 @@
 #include "robot_shared.h"
 #include "servo.h"
 #include "ultrasonic.h"
+#include "obstacle_profile.h"
+#include "robot_diagnostics.h"
 #include <assert.h>
 #include <setjmp.h>
 #include <stdio.h>
 static uint64_t clock_us;
 static unsigned scenario, polls, delays;
 static unsigned readback_calls, last_readback_pulse;
+static unsigned trace[10], trace_count, completed_at;
+static bool mission;
+static NavigationCore mission_core;
 static int angle;
 static jmp_buf finished;
+void robot_diagnostics_sonar_raw(uint32_t now, unsigned a, unsigned phase, int cm, unsigned attempt)
+{
+    (void)now; (void)a; (void)phase; (void)cm; (void)attempt;
+}
+void robot_diagnostics_sonar_ray(uint32_t now, unsigned a, unsigned phase, unsigned cm,
+                                unsigned count, unsigned attempts)
+{
+    (void)now; (void)phase; (void)cm; (void)count; (void)attempts;
+    if (scenario == 13 && a == 30U)
+    {
+        /* Local stop after the filtered sample but before the next servo write. */
+        RobotState *s = robot_state_get();
+        s->is_running = 0;
+        s->safety_stop = 1;
+        s->auto_scan_enabled = 0;
+        ++s->control_epoch;
+    }
+}
 uint64_t buddy4_time_us(void)
 {
     return clock_us;
@@ -21,6 +44,12 @@ void servo_init(void)
 }
 void servo_set_angle(INT value)
 {
+    if (mission && value - ROBOT_SERVO_OFFSET_DEG != angle)
+    {
+        assert(trace_count < 10U);
+        trace[trace_count++] = (unsigned)(value - ROBOT_SERVO_OFFSET_DEG);
+        assert(robot_state_get()->motor_stopped && !robot_state_get()->motion_busy);
+    }
     angle = value - ROBOT_SERVO_OFFSET_DEG;
 }
 unsigned servo_read_pwm_status(INT value, unsigned *pulse)
@@ -29,7 +58,7 @@ unsigned servo_read_pwm_status(INT value, unsigned *pulse)
     ++readback_calls;
     *pulse = 1000U + (unsigned)value * 1000U / 180U;
     last_readback_pulse = *pulse;
-    return scenario == 6 || (scenario == 7 && value == 60 + ROBOT_SERVO_OFFSET_DEG) ? 3U : 1U;
+    return scenario == 6 || ((scenario == 7 || scenario == 12) && value == 60 + ROBOT_SERVO_OFFSET_DEG) ? 3U : 1U;
 }
 void ultrasonic_init(void)
 {
@@ -50,7 +79,8 @@ bool ultrasonic_poll(uint32_t now, INT *cm)
 {
     (void)now;
     ++polls;
-    *cm = scenario == 2 || (scenario == 1 && angle == 30) ? -1
+    *cm = scenario == 2 || scenario == 10 || (scenario == 1 && angle == 30) ||
+          (scenario == 9 && angle == 60) ? -1
           : angle >= 80 && angle <= 100                   ? 80
                                                           : 200;
     if (scenario == 4)
@@ -74,6 +104,14 @@ bool ultrasonic_poll(uint32_t now, INT *cm)
         s->scan_status = SCAN_QUEUED;
         robot_state_unlock();
     }
+    if (scenario == 11 && polls == 5)
+    {
+        RobotState *s = robot_state_get();
+        s->is_running = 0;
+        s->safety_stop = 1;
+        s->auto_scan_enabled = 0;
+        ++s->control_epoch;
+    }
     return true;
 }
 bool robot_shared_update_fault(uint8_t owned, bool active)
@@ -87,7 +125,7 @@ ER tk_dly_tsk(RELTIM ms)
     clock_us += (uint64_t)ms * 1000U;
     assert(++delays < 20000U);
     RobotState *s = robot_state_get();
-    assert(s->servo_pwm_status == (scenario == 6 || (scenario == 7 && angle == 60) ? 3U : 1U));
+    assert(s->servo_pwm_status == (scenario == 6 || ((scenario == 7 || scenario == 12) && angle == 60) ? 3U : 1U));
     assert(s->servo_pulse_us == last_readback_pulse);
     if (s->scan_angle_deg != (unsigned)angle)
         fprintf(stderr, "ANGLE_MISMATCH scenario=%u delays=%u requested=%u actual_stub=%d pulse=%u last_readback=%u\n",
@@ -95,6 +133,17 @@ ER tk_dly_tsk(RELTIM ms)
     assert(s->scan_angle_deg == (unsigned)angle);
     assert(s->servo_pulse_us == 1000U +
         (unsigned)(angle + ROBOT_SERVO_OFFSET_DEG) * 1000U / 180U);
+    if (mission && s->profile_ready)
+    {
+        if (!completed_at)
+        {
+            completed_at = (unsigned)(clock_us / 1000U);
+            navigation_core_step(&mission_core, s, ACT_LINE_FOLLOW, completed_at);
+            assert(!s->is_running && s->safety_stop && mission_core.request.mode == MOTION_STOP);
+        }
+        assert(s->motor_stopped && !s->is_running && !s->manual_override);
+        if (clock_us / 1000U - completed_at < 2000U) return E_OK;
+    }
     if ((!s->diagnostic_scan && s->profile_ready) || s->scan_status == SCAN_ABORTED)
     {
         longjmp(finished, 1);
@@ -197,6 +246,44 @@ int main(void)
             assert(s->profile_ready && s->scan_valid_rays == 13 && !s->apparent_width_available &&
                    !s->profile_valid && s->scan_status == SCAN_PARTIAL);
         }
+    }
+    for (scenario = 8; scenario <= 13; ++scenario)
+    {
+        *s = (RobotState){0};
+        s->application_ready = s->ultrasonic_enabled = s->motor_stopped = s->is_running = 1;
+        s->nav_state = NAV_SCAN;
+        s->scan_request_sequence = 1;
+        s->auto_scan_enabled = 1; /* Mission completion must not launch more sweeps. */
+        navigation_core_init(&mission_core);
+        mission_core.state = NAV_SCAN;
+        mission = true;
+        trace_count = completed_at = 0;
+        angle = -1;
+        clock_us = 1000000;
+        polls = delays = readback_calls = 0;
+        if (!setjmp(finished)) perception_task(0, NULL);
+        assert(angle == 90 && !s->is_running && s->motor_stopped && !s->auto_scan_enabled);
+        if (scenario == 11 || scenario == 13)
+        {
+            assert(s->scan_status == SCAN_ABORTED && !s->profile_ready);
+            if (scenario == 13)
+                assert(trace_count == 3 && trace[0] == 90 && trace[1] == 30 && trace[2] == 90);
+            continue;
+        }
+        const unsigned expected[] = {90, 30, 60, 90, 120, 150, 90};
+        assert(trace_count == sizeof(expected) / sizeof(expected[0]));
+        for (unsigned i = 0; i < trace_count; ++i) assert(trace[i] == expected[i]);
+        assert(s->scan_progress == 5 && s->profile_ready && s->profile_sequence == 1);
+        assert(!s->profile_valid && !s->width_valid && !s->apparent_width_available);
+        assert(!s->apparent_width_cm && !s->left_clearance_cm && !s->right_clearance_cm);
+        for (unsigned i = 0; i < 13; ++i)
+            if (i % 3U) assert(!obstacle_distance_get(s->scan_distances, i));
+        assert(s->scan_valid_rays == (scenario == 10 ? 0U : scenario == 9 ? 4U : 5U));
+        assert(s->scan_status == (scenario == 10 ? SCAN_NO_RETURNS :
+                                  scenario == 9 || scenario == 12 ? SCAN_PARTIAL : SCAN_COMPLETE));
+        assert(s->scan_pwm_fault == (scenario == 12));
+        printf("MODEL_COARSE scenario=%u duration_ms=%u rays=%u, exact five angles, center return, two-second stopped hold\n",
+               scenario, s->scan_duration_ms, s->scan_valid_rays);
     }
     puts("Diagnostic scan: real acquisition task, complete/partial/no-echo/canceled scans, center "
          "return, coherent angle/readback, persistent/transient PWM fault rejection, stopped-only ownership "

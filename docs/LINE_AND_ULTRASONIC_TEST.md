@@ -29,9 +29,10 @@ while moving, nor accurate obstacle width.
    valid encoders, fresh line/range readings and **Autonomous start ready**. Keep
    the box 40–60 cm ahead and Auto scan OFF.
 5. Press/release physical **GP20**. Wheel targets should become nonzero. Move the
-   box to approximately **20 cm** in front and check that wheel targets and
-   outputs drop to zero. Navigation may show **OBSTACLE STOP / SCAN** and the
-   servo may start the mission's own scan. Press **GP21** after observing the stop.
+   box to approximately **23–24 cm** in front and check that wheel targets and
+   outputs drop to zero. Let the mission's five-point coarse scan finish:
+   **30°, 60°, 90°, 120°, 150°**, then return to **90°**. The robot disarms and
+   stays stopped. Press **GP21** if you need to cancel the scan.
 6. Confirm **Motors stopped: YES**, zero wheel targets and a disarmed state.
    Verify local GP21 stopping before a floor test. Do not infer successful
    obstacle bypass from a stopped-wheel test or a plotted acoustic span.
@@ -52,9 +53,13 @@ while moving, nor accurate obstacle width.
 - A mission requests its own obstacle scan. The GUI's optional Auto scan setting
   is for stopped diagnostic sweeps and pauses during autonomous navigation; it
   does not need enabling for obstacle handling.
-- Full-system can search for a lost line, execute barcode actions and attempt a
-  configured detour. These behaviours were omitted from the five-second image
-  and have not been established by the user's short line-follow observation.
+- Full-system can search for a lost line and execute barcode actions. The current
+  obstacle workflow stops after its coarse scan for inspection; it does not
+  automatically attempt a detour. These other behaviours were omitted from the
+  five-second image and are not established by the short line-follow observation.
+
+See [the current coarse-scan workflow](OBSTACLE_COARSE_SCAN.md) for progress,
+per-angle returns, cancellation and restarting after inspection.
 
 If the distance disappears when the box is removed, first provide a suitable
 reflecting surface in range; the current sensor cannot prove a clear path from

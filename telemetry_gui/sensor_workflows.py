@@ -7,6 +7,7 @@ import time
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from sonar_profile import coarse_scan
 from calibration_checks import RangeTrial, IrSurfaceTrial
 
 from PySide6.QtCore import Signal
@@ -116,7 +117,10 @@ class AutoScanPanel(QGroupBox):
         now = time.monotonic() if now is None else now
         supported = data.get("feature_revision", 0) >= 1
         self.apply.setEnabled(bool(fresh and supported and data.get("source") == "pico"))
-        self.progress.setValue(min(18, max(0, int(data.get("scan_progress", 0)))))
+        total = 5 if coarse_scan(data) else 18
+        self.progress.setRange(0, total)
+        self.progress.setFormat(f"%v / {total} filtered scan positions")
+        self.progress.setValue(min(total, max(0, int(data.get("scan_progress", 0)))))
         if not supported:
             self.status.setText("Flash the matching new firmware to configure automatic scans.")
             return

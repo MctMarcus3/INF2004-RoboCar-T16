@@ -135,7 +135,7 @@ if __name__ == "__main__":
     tick_ms = int(re.search(r"#define\s+CNF_TIMER_PERIOD\s+(\d+)", tick_source).group(1))
     result["build_configuration"]["CNF_TIMER_PERIOD"] = tick_ms
     result["build_configuration"]["EXE_FILE"] = args.elf.stem
-    result["motion_scope"] = "MQTT bench controls, local enable required" if args.manual_test else "Autonomous assessment; diagnostic MQTT only"
+    result["motion_scope"] = "MQTT bench controls, local enable required" if args.manual_test else "Autonomous line following; obstacle coarse scan then disarm; diagnostic MQTT only"
     if args.line_follow_test:
         result["motion_scope"] = "Local GP20 line test: one run/boot, <=5s, <=5cm/s targets, <=25% PWM; NO obstacle protection"
     root = Path(__file__).resolve().parents[1]
