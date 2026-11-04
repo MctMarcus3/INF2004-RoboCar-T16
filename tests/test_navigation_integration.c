@@ -2,6 +2,7 @@
 #include "navigation_logic.h"
 #include "obstacle_profile.h"
 #include "barcode_decode.h"
+#include "robot_range_policy.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -60,13 +61,15 @@ static void test_obstacle_coarse_hold(void)
     RobotState s = {0};
     s.is_running = 1;
     s.range_valid = 1;
-    s.front_distance_cm = 80;
+    s.ultrasonic_enabled = s.servo_pwm_status = 1;
+    s.forward_range_status = RANGE_VALID;
+    s.front_distance_cm = s.forward_sample_cm = 80;
     s.line_state = LINE_ON_TRACK;
     s.base_speed_dcms = 40;
     navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 0);
     navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 20);
     assert(n.request.mode == MOTION_SPEED);
-    s.front_distance_cm = 24;
+    s.front_distance_cm = s.forward_sample_cm = 24;
     s.range_timestamp_ms = 40;
     navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 40);
     assert(n.state == NAV_OBSTACLE_STOP && n.request.mode == MOTION_STOP);
@@ -240,7 +243,9 @@ static void test_legacy_full_map_scenario(void)
     RobotState s = {0};
     s.is_running = 1;
     s.range_valid = 1;
-    s.front_distance_cm = 100;
+    s.ultrasonic_enabled = s.servo_pwm_status = 1;
+    s.forward_range_status = RANGE_VALID;
+    s.front_distance_cm = s.forward_sample_cm = 100;
     s.line_state = LINE_ON_TRACK;
     s.encoder_valid = 1;
     s.encoder_calibrated = 1;
@@ -253,10 +258,10 @@ static void test_legacy_full_map_scenario(void)
     uint16_t last_seq = 0;
     for (uint32_t now = 0; now < 30000U; now += 20U)
     {
-        s.range_timestamp_ms = now;
+        s.range_timestamp_ms = s.forward_acquisition_ms = now;
         if (!obstacle && now >= 400U)
         {
-            s.front_distance_cm = 20;
+            s.front_distance_cm = s.forward_sample_cm = 20;
             obstacle = true;
         }
         if (n.state == NAV_SCAN && !profile)
@@ -271,7 +276,7 @@ static void test_legacy_full_map_scenario(void)
             s.profile_sequence++;
             s.left_clearance_cm = 100;
             s.right_clearance_cm = 50;
-            s.front_distance_cm = 100;
+            s.front_distance_cm = s.forward_sample_cm = 100;
             profile = true;
         }
         if (n.state == NAV_BYPASS || n.state == NAV_RECOVERY)
@@ -325,7 +330,9 @@ static void test_legacy_full_map_scenario(void)
     memset(&s, 0, sizeof(s));
     s.is_running = 1;
     s.range_valid = 1;
-    s.front_distance_cm = 100;
+    s.ultrasonic_enabled = s.servo_pwm_status = 1;
+    s.forward_range_status = RANGE_VALID;
+    s.front_distance_cm = s.forward_sample_cm = 100;
     s.line_state = LINE_ON_TRACK;
     s.base_speed_dcms = 100;
     s.range_timestamp_ms = 0;
@@ -334,8 +341,49 @@ static void test_legacy_full_map_scenario(void)
     navigation_core_step(&n, &s, ACT_TURN_LEFT, 0);
     assert(n.state == NAV_BARCODE && n.request.angle_ddeg == 900);
 }
+static void test_no_echo_follow(void)
+{
+    NavigationCore n;
+    navigation_core_init(&n);
+    RobotState s = {0};
+    s.is_running = s.ultrasonic_enabled = s.servo_pwm_status = 1;
+    s.line_state = LINE_ON_TRACK;
+    s.base_speed_dcms = 100;
+    s.forward_range_status = RANGE_NO_ECHO;
+    for (uint32_t now = 0; now <= 1000; now += 20)
+    {
+        s.forward_acquisition_ms = now;
+        navigation_core_step(&n, &s, ACT_LINE_FOLLOW, now);
+        assert(n.state == NAV_FOLLOW && s.is_running);
+        if (now) assert(n.request.mode == MOTION_SPEED);
+    }
+    /* Stale no echo stops the mission. */
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 1301);
+    assert(n.state == NAV_FAULT && n.request.mode == MOTION_STOP);
+
+    navigation_core_init(&n);
+    s.is_running = 1;
+    s.safety_stop = 0;
+    s.forward_acquisition_ms = 2000;
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 2000);
+    s.forward_range_status = RANGE_VALID;
+    s.forward_sample_cm = 25;
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 2020);
+    assert(n.state == NAV_OBSTACLE_STOP && n.request.mode == MOTION_STOP);
+    s.forward_range_status = RANGE_NO_ECHO;
+    s.forward_sample_cm = 0;
+    s.forward_acquisition_ms = 2040;
+    s.motor_stopped = 1;
+    s.motion_sequence = n.request.sequence;
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 2040);
+    assert(n.state == NAV_SCAN && s.scan_request_sequence == 1);
+    navigation_core_step(&n, &s, ACT_LINE_FOLLOW, 2060);
+    assert(n.state == NAV_SCAN && n.request.mode == MOTION_STOP);
+}
+
 int main(void)
 {
+    test_no_echo_follow();
     test_motion();
     test_obstacle_coarse_hold();
     test_profile();

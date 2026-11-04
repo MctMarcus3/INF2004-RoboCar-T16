@@ -15,6 +15,13 @@
 #error "Ultrasonic GPIO conflicts with an IR line sensor"
 #endif
 
+typedef enum {
+    RANGE_UNAVAILABLE = 0, /* Disabled, canceled, or no completed result */
+    RANGE_VALID,           /* Usable distance measurement */
+    RANGE_NO_ECHO,         /* Timed out without an ECHO rising edge */
+    RANGE_BAD_ECHO         /* Malformed, incomplete, or out-of-range pulse */
+} RangeStatus;
+
 void ultrasonic_init(void);
 INT ultrasonic_read_cm(void);
 /* Task context: startup/session enable via robot_hardware_confirm, under the
@@ -25,6 +32,9 @@ uint32_t ultrasonic_authorization_generation(void);
 /* Single perception owner; cancel without changing electrical authorization. */
 void ultrasonic_cancel(void);
 bool ultrasonic_begin(uint32_t now_us);
+bool ultrasonic_poll_result(uint32_t now_us,
+                            INT *distance_cm,
+                            RangeStatus *status);
 /* false = pending; true = complete, distance -1 = invalid/timeout. */
 bool ultrasonic_poll(uint32_t now_us, INT *distance_cm);
 void ultrasonic_echo_edge(uint32_t now_us, bool high);

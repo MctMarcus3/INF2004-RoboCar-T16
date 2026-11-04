@@ -3,7 +3,7 @@ CC ?= cc
 PYTHON ?= python3
 CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -Werror -O2
 CPPFLAGS += -I../app_program -I../config
-TARGETS = test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
+TARGETS = test_forward_motion test_range_policy_manual test_range_policy test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
 ifneq ($(strip $(PICO_SDK_PATH)),)
 TARGETS += test_buddy1_network
 TARGETS += test_buddy1_network_manual
@@ -102,6 +102,9 @@ syntax:
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DROBOT_WHEEL_SPEED_TEST=0 -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/task_motion.c ../app_program/task_display.c
 # Execute independently so a failing binary stops make immediately.
 test: all syntax
+	./test_forward_motion
+	./test_range_policy_manual
+	./test_range_policy
 	./test_motor_output
 	./test_mqtt_manual
 	./test_manual_assessment
@@ -183,3 +186,12 @@ test_servo_output: test_servo_output.c ../app_program/servo.c
 
 test_scan_scheduler: test_scan_scheduler.c fake_kernel.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
+
+test_range_policy: test_range_policy.c ../app_program/robot_range_policy.h ../app_program/robot_state.h ../app_program/robot_time.h ../app_program/ultrasonic.h
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $< -o $@
+
+test_forward_motion: test_forward_motion.c fake_kernel.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c ../app_program/robot_state.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
+
+test_range_policy_manual: test_range_policy.c ../app_program/robot_range_policy.h ../app_program/robot_readiness.h
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_MQTT_MANUAL_TEST=1 $< -o $@

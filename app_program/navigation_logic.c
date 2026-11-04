@@ -1,5 +1,6 @@
 #include "navigation_logic.h"
 #include "robot_time.h"
+#include "robot_range_policy.h"
 #include "robot_hardware.h"
 #include "line_follow_test.h"
 #include "offline_test.h"
@@ -156,13 +157,14 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             break;
         case NAV_FOLLOW:
         {
-            if (!s->range_valid || robot_sample_age_ms(now, s->range_timestamp_ms) > 300U)
+            ForwardRangeDecision range = robot_forward_range_decision(s, now);
+            if (range == FORWARD_UNKNOWN)
             {
                 enter(n, NAV_FAULT, now);
                 emit(n, MOTION_STOP, 0, 0, 0);
                 break;
             }
-            if (s->front_distance_cm <= 25U)
+            if (range == FORWARD_OBSTACLE)
             {
                 enter(n, NAV_OBSTACLE_STOP, now);
                 emit(n, MOTION_STOP, 0, 0, 0);

@@ -131,6 +131,9 @@ void perception_task(INT code, void *arg)
             robot_state_lock();
             RobotState *out = robot_state_get();
             out->range_valid = out->profile_valid = out->profile_ready = 0;
+            out->forward_range_status = RANGE_UNAVAILABLE;
+            out->forward_acquisition_ms = 0;
+            out->forward_sample_cm = 0;
             out->apparent_width_available = out->diagnostic_scan = 0;
             out->scan_status = s.ultrasonic_enabled ? SCAN_IDLE : SCAN_DISABLED;
             out->scan_valid_rays = 0;
@@ -148,6 +151,9 @@ void perception_task(INT code, void *arg)
             robot_state_lock();
             RobotState *out = robot_state_get();
             out->range_valid = 0;
+            out->forward_range_status = RANGE_UNAVAILABLE;
+            out->forward_acquisition_ms = 0;
+            out->forward_sample_cm = 0;
             out->front_distance_cm = 0;
             out->scan_phase = 0;
             servo_publish_locked(out, 90);
@@ -171,6 +177,9 @@ void perception_task(INT code, void *arg)
             servo_publish_locked(out, 90);
             out->scan_phase = 0;
             out->range_valid = 0;
+            out->forward_range_status = RANGE_UNAVAILABLE;
+            out->forward_acquisition_ms = 0;
+            out->forward_sample_cm = 0;
             if ((int32_t)(out->auto_scan_next_ms - now) < 600)
                 out->auto_scan_next_ms = now + 600U;
             if (out->scan_request_sequence == request_sequence)
@@ -204,6 +213,9 @@ void perception_task(INT code, void *arg)
                 authorization == ultrasonic_authorization_generation())
             {
                 out->range_valid = out->profile_ready = out->profile_valid = 0;
+                out->forward_range_status = RANGE_UNAVAILABLE;
+                out->forward_acquisition_ms = 0;
+                out->forward_sample_cm = 0;
                 out->scan_valid_rays = out->apparent_width_available = 0;
                 out->scan_status = SCAN_ACQUIRING;
                 out->scan_started_ms = now;
@@ -225,10 +237,12 @@ void perception_task(INT code, void *arg)
             continue;
         }
         INT cm = -1;
+        RangeStatus result_status = RANGE_UNAVAILABLE;
         bool complete = false;
         if (scan.waiting)
         {
-            complete = ultrasonic_poll((uint32_t)us, &cm);
+            complete = ultrasonic_poll_result((uint32_t)us, &cm,
+                                  &result_status);
         }
         else if (robot_ultrasonic_begin((uint32_t)us))
         {
@@ -280,6 +294,31 @@ void perception_task(INT code, void *arg)
             out->front_distance_cm = median;
             out->obstacle_detected = median != 0 && median <= 25U;
             out->range_timestamp_ms = now;
+            /* Raw acquisition status, separate from the filtered distance. */
+            out->forward_range_status =
+                current ? result_status : RANGE_UNAVAILABLE;
+            if (!out->is_running)
+            {
+                out->forward_obstacle_latched = 0;
+            }
+            else if (current && result_status == RANGE_VALID && cm >= 1 && cm <= 25)
+            {
+                out->forward_obstacle_latched = 1;
+            }
+            out->forward_sample_cm =
+                (current && result_status == RANGE_VALID &&
+                cm >= 1 && cm <= 400)
+                ? (unsigned)cm
+                : 0U;
+
+            if (current && result_status != RANGE_UNAVAILABLE)
+            {
+                out->forward_acquisition_ms = now;
+            }
+            else
+            {
+                out->forward_acquisition_ms = 0;
+            }
             servo_publish_locked(out, 90);
             if (current && (median || !scan.centering ||
                 robot_sample_age_ms(now, out->profile_timestamp_ms) >= 1000U))
@@ -433,6 +472,9 @@ void perception_task(INT code, void *arg)
                     servo_publish_locked(out, 90);
                     out->scan_phase = 0;
                     out->range_valid = 0;
+                    out->forward_range_status = RANGE_UNAVAILABLE;
+                    out->forward_acquisition_ms = 0;
+                    out->forward_sample_cm = 0;
                     out->scan_elapsed_ms = 0;
                     if ((int32_t)(out->auto_scan_next_ms - now) < 600)
                         out->auto_scan_next_ms = now + 600U;
@@ -495,6 +537,9 @@ void perception_task(INT code, void *arg)
                     out->scan_status = valid_rays ? SCAN_PARTIAL : SCAN_NO_RETURNS;
                 }
                 out->range_valid = 0;
+                out->forward_range_status = RANGE_UNAVAILABLE;
+                out->forward_acquisition_ms = 0;
+                out->forward_sample_cm = 0;
                 robot_state_unlock();
                 scan.stage = 0;
                 scan.centering = 1;

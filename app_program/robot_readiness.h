@@ -6,6 +6,7 @@
 #include "robot_time.h"
 #include "line_follow_test.h"
 #include "navigation_logic.h"
+#include "robot_range_policy.h"
 /* Each independent arming prerequisite occupies one bit. This diagnostic mask
  * reports facts; receiving it never grants local permission or moves motors. */
 enum
@@ -55,6 +56,7 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
     {
         flags |= BLOCK_SONAR_GATE;
     }
+#if ROBOT_MQTT_MANUAL_TEST
     if (!s->range_valid || robot_sample_age_ms(now, s->range_timestamp_ms) > 300U)
     {
         flags |= BLOCK_RANGE;
@@ -63,6 +65,11 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
     {
         flags |= BLOCK_CLEARANCE;
     }
+#else
+    ForwardRangeDecision range = robot_forward_range_decision(s, now);
+    if (range == FORWARD_UNKNOWN) flags |= BLOCK_RANGE;
+    if (range == FORWARD_OBSTACLE) flags |= BLOCK_CLEARANCE;
+#endif
 #endif
     if (!s->motor_stopped || s->motion_busy || s->is_running)
     {
