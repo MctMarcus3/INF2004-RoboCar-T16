@@ -115,41 +115,98 @@ bool ultrasonic_begin(uint32_t now)
     out_w(UINT32_C(0xd0000018), 1U << ULTRASONIC_TRIG_PIN);
     return true;
 }
-bool ultrasonic_poll(uint32_t now, INT *cm)
+bool ultrasonic_poll_result(uint32_t now, INT *cm,
+                            RangeStatus *status)
 {
-    uint32_t generation = atomic_load(&request_generation);
-    uint32_t authorization = atomic_load(&request_authorization);
-    unsigned state = atomic_load(&phase);
-    if (!state || !cm)
+    if (!cm || !status)
     {
         return false;
     }
-    if (!atomic_load(&authorized) || authorization != atomic_load(&authorization_generation) ||
-        (state == 2U && atomic_load(&rise_generation) != generation) ||
-        (state == 3U && atomic_load(&result_generation) != generation))
+
+    /* Default: never leave an old distance looking valid. */
+    *cm = -1;
+    *status = RANGE_UNAVAILABLE;
+
+    uint32_t generation = atomic_load(&request_generation);
+    uint32_t authorization = atomic_load(&request_authorization);
+    unsigned state = atomic_load(&phase);
+
+    if (!state)
+    {
+        return false;
+    }
+
+    /* Reject canceled, unauthorized or obsolete acquisitions. */
+    if (!atomic_load(&authorized) ||
+        authorization != atomic_load(&authorization_generation) ||
+        (state == 2U &&
+         atomic_load(&rise_generation) != generation) ||
+        (state == 3U &&
+         atomic_load(&result_generation) != generation))
     {
         atomic_store(&phase, 0);
-        *cm = -1;
-        return true;
+        return true; /* RANGE_UNAVAILABLE */
     }
+
+    /* Both edges arrived: inspect the completed pulse. */
     if (state == 3U)
     {
         uint32_t width = atomic_load(&pulse_us);
         atomic_store(&phase, 0);
+
         unsigned distance = (width + 29U) / 58U;
-        bool current = atomic_load(&authorized) &&
-                       authorization == atomic_load(&authorization_generation) &&
-                       generation == atomic_load(&request_generation);
-        *cm = current && width >= 58U && distance <= 400U ? (INT)distance : -1;
+
+        bool current =
+            atomic_load(&authorized) &&
+            authorization == atomic_load(&authorization_generation) &&
+            generation == atomic_load(&request_generation);
+
+        if (!current)
+        {
+            return true; /* RANGE_UNAVAILABLE */
+        }
+
+        if (width >= 58U && distance <= 400U)
+        {
+            *cm = (INT)distance;
+            *status = RANGE_VALID;
+        }
+        else
+        {
+            *status = RANGE_BAD_ECHO;
+        }
+
         return true;
     }
+
+    /* Acquisition timed out before receiving a complete pulse. */
     if ((uint32_t)(now - atomic_load(&ping_started_us)) >= 30000U)
     {
         atomic_store(&phase, 0);
-        *cm = -1;
+
+        bool current =
+            atomic_load(&authorized) &&
+            authorization == atomic_load(&authorization_generation) &&
+            generation == atomic_load(&request_generation);
+
+        if (current)
+        {
+            *status = state == 1U
+                ? RANGE_NO_ECHO
+                : RANGE_BAD_ECHO;
+        }
+
         return true;
     }
-    return false;
+
+    return false; /* Still waiting; not a completed no-echo result. */
+}
+
+/* Preserve the existing interface for current callers. */
+bool ultrasonic_poll(uint32_t now, INT *cm)
+{
+    RangeStatus status;
+    return ultrasonic_poll_result(now, cm, &status);
 }
 INT ultrasonic_read_cm(void)
 {

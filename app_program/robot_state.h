@@ -79,6 +79,10 @@ typedef struct
     unsigned int motor_stopped : 1;
     unsigned int ultrasonic_enabled : 1; /* acquisition enabled; not measured wiring verification */
     unsigned int range_valid : 1;
+    /* Latest forward acquisition result; values from RangeStatus. */
+    unsigned int forward_range_status : 2;
+    unsigned int forward_obstacle_latched : 1; /* close echo retained during active mission */
+    unsigned int forward_sample_cm : 9;
     unsigned int profile_ready : 1;
     unsigned int profile_valid : 1;
     unsigned int width_valid : 1;     /* physical width calibrated: false for raw acoustic span */
@@ -105,6 +109,7 @@ typedef struct
     uint64_t odometry_timestamp_us;
     int32_t left_distance_mm, right_distance_mm; /* signed boot-relative, saturating */
     uint32_t range_timestamp_ms, profile_timestamp_ms, line_timestamp_ms;
+    uint32_t forward_acquisition_ms;
     uint32_t motion_timestamp_ms;
     uint32_t navigation_timestamp_ms;
     uint32_t control_epoch;         /* wrapping ownership generation; mutex protected */
