@@ -2,15 +2,20 @@
 #include "buddy4_utk.h"
 #include "robot_state.h"
 #include "robot_time.h"
-#include "terrain_height.h"
+#include <stdatomic.h>
 
 #include <string.h>
 #include <tm/tmonitor.h>
+_Static_assert(IMU_READ_FAILURE_LIMIT > 0U && IMU_READ_FAILURE_LIMIT <= 15U,
+               "read-failure persistence must fit the four-bit counter");
 #define TIMER_HI (*(volatile const uint32_t *)0x40054024U)
 #define TIMER_LO (*(volatile const uint32_t *)0x40054028U)
 static buddy4_t imu;
 static buddy4_snapshot_t snapshot;
-static TerrainHeight geometric_height;
+static ID imu_release_flag;
+static _Atomic uint32_t imu_release_version, imu_release_stamp;
+static uint32_t imu_consumed_version;
+
 static imu_accel_calibration_t candidate;
 static uint32_t calibration_started_ms;
 static bool calibration_runtime_ready; /* RobotState mutex protected */
@@ -70,6 +75,36 @@ static void calibration_finish_locked(RobotState *s, unsigned status, unsigned r
     s->imu_calibration_bias_x = imu.monitor.accel_bias_x_mg;
     s->imu_calibration_bias_y = imu.monitor.accel_bias_y_mg;
     s->imu_calibration_bias_z = imu.monitor.accel_bias_z_mg;
+}
+
+/* Section 6.4 ERROR recovery: no automatic restart after a latched failure.
+ * The operator fixes the fault and intentionally restarts the board. This
+ * also clears RAM-only history and runs initialization/calibration again.
+ * No sensor I/O, motor command or console logging occurs in this hold loop. */
+static _Noreturn void imu_latch_fault(uint8_t error)
+{
+    imu_monitor_abort_hump(&imu.monitor, HUMP_REASON_SENSOR_GAP);
+    imu.monitor.hump_state = IMU_HUMP_IDLE;
+    imu.monitor.initialized = false;
+    snapshot.hump_result = imu.monitor.hump_result;
+    snapshot.hump_active = snapshot.height_valid = 0U;
+    snapshot.current_height_mm = snapshot.current_peak_height_mm = 0;
+    snapshot.state = 0U;
+    snapshot.flags = (snapshot.flags & (uint8_t)~IMU_VALID) | error;
+    if (error & IMU_CAL_ERROR) snapshot.flags &= (uint8_t)~IMU_CALIBRATED;
+    snapshot.fault_latched = 1U;
+    robot_state_lock();
+    calibration_runtime_ready = false;
+    RobotState *s = robot_state_get();
+    if ((error & IMU_CAL_ERROR) && s->imu_calibration_status != BUDDY4_CAL_FAILED)
+        calibration_finish_locked(s, BUDDY4_CAL_FAILED, BUDDY4_CAL_REASON_NOT_READY);
+    s->imu_calibrating = 0U;
+    robot_state_unlock();
+    if (imu.sensor.initialized) lsm303dlhc_close(&imu.sensor);
+    for (;;) {
+        (void)robot_shared_publish_imu(&snapshot);
+        (void)tk_dly_tsk(1000);
+    }
 }
 
 /* Exactly one candidate read per acquisition release. No extra sleeping, I/O
@@ -157,14 +192,98 @@ static uint32_t bounded_u32(uint64_t value)
 {
     return value > UINT32_MAX ? UINT32_MAX : (uint32_t)value;
 }
-static void sleep_until(uint64_t deadline)
+static void imu_release_handler(void *exinf)
 {
-    uint64_t now = buddy4_time_us();
-    if (deadline > now)
-    {
-        (void)tk_dly_tsk((RELTIM)((deadline - now + 999U) / 1000U));
+    (void)exinf;
+
+    uint32_t version = atomic_load(&imu_release_version);
+
+    /* Odd version means the timestamp is being updated. */
+    atomic_store(&imu_release_version, version + 1U);
+    atomic_store(&imu_release_stamp, (uint32_t)buddy4_time_us());
+    atomic_store(&imu_release_version, version + 2U);
+
+    (void)tk_set_flg(imu_release_flag, 1U);
+}
+
+static bool imu_start_releases(void)
+{
+    T_CFLG flag = {0};
+    T_CCYC cycle = {0};
+
+    atomic_store(&imu_release_version, 0U);
+    atomic_store(&imu_release_stamp, 0U);
+    imu_consumed_version = 0U;
+
+    imu_release_flag = tk_cre_flg(&flag);
+    if (imu_release_flag < E_OK)
+        return false;
+
+    cycle.cycatr = TA_HLNG | TA_STA;
+
+#if TK_SUPPORT_SMP
+    /* Current app_main assigns Buddy 4 to processor 2. */
+    cycle.cycatr |= TA_ASSPRC;
+    cycle.assprc = 2U;
+#endif
+
+    cycle.cychdr = (FP)imu_release_handler;
+    cycle.cyctim = IMU_PERIOD_MS;
+    cycle.cycphs = IMU_PERIOD_MS;
+
+    if (tk_cre_cyc(&cycle) < E_OK) {
+        (void)tk_del_flg(imu_release_flag);
+        return false;
+    }
+
+    return true;
+}
+
+static ER imu_wait_release(uint64_t *release_us, uint32_t *skipped)
+{
+    for (;;) {
+        UINT pattern;
+
+        ER error = tk_wai_flg(
+            imu_release_flag,
+            1U,
+            TWF_ORW | TWF_CLR,
+            &pattern,
+            TMO_FEVR);
+
+        if (error < E_OK)
+            return error;
+
+        uint32_t before, after, stamp;
+
+        /* Read a consistent release version and timestamp. */
+        do {
+            before = atomic_load(&imu_release_version);
+            stamp = atomic_load(&imu_release_stamp);
+            after = atomic_load(&imu_release_version);
+        } while ((before & 1U) || before != after);
+
+        if (after == imu_consumed_version)
+            continue;
+
+        *skipped =
+            (uint32_t)(after - imu_consumed_version) / 2U - 1U;
+
+        imu_consumed_version = after;
+
+        uint64_t now = buddy4_time_us();
+
+        /*
+         * Modular subtraction handles the 32-bit microsecond wrap.
+         * A pending release must be consumed within one wrap
+         * (approximately 71 minutes).
+         */
+        *release_us = now - (uint32_t)((uint32_t)now - stamp);
+
+        return E_OK;
     }
 }
+
 bool buddy4_startup_ready(void)
 {
     buddy4_snapshot_t s;
@@ -174,13 +293,14 @@ bool buddy4_startup_ready(void)
 }
 void buddy4_task(INT stacd, void *exinf)
 {
-    uint64_t next;
+    uint64_t release_us;
     struct
     {
         unsigned int healthy : 2;
         unsigned int previous_impact : 1;
         unsigned int gap : 1;
         unsigned int overrun : 1;
+        unsigned int failed_reads : 4; /* 0..10; independent of healthy recovery. */
     } history = {0};
     (void)stacd;
     (void)exinf;
@@ -195,28 +315,12 @@ void buddy4_task(INT stacd, void *exinf)
     calibration_state->imu_calibration_sequence = 0U;
     robot_state_unlock();
     memset(&snapshot, 0, sizeof(snapshot));
-    terrain_height_init(&geometric_height);
+    snapshot.height_source = 1U;
     snapshot.flags = IMU_HEIGHT_EXPERIMENTAL;
-    for (;;)
-    {
-        snapshot.flags = IMU_HEIGHT_EXPERIMENTAL;
-        (void)robot_shared_publish_imu(&snapshot);
-        if (!buddy4_init(&imu))
-        {
-            snapshot.flags |= IMU_INIT_ERROR;
-        }
-        else if (!buddy4_calibrate_stationary(&imu, BUDDY4_CALIBRATION_SAMPLES, IMU_PERIOD_MS))
-        {
-            snapshot.flags |= IMU_CAL_ERROR;
-            lsm303dlhc_close(&imu.sensor);
-        }
-        else
-        {
-            break;
-        }
-        (void)robot_shared_publish_imu(&snapshot);
-        (void)tk_dly_tsk(1000); /* retry while startup motion gate remains closed */
-    }
+    (void)robot_shared_publish_imu(&snapshot);
+    if (!buddy4_init(&imu)) imu_latch_fault(IMU_INIT_ERROR);
+    if (!buddy4_calibrate_stationary(&imu, BUDDY4_CALIBRATION_SAMPLES, IMU_PERIOD_MS))
+        imu_latch_fault(IMU_CAL_ERROR);
     robot_state_lock();
     calibration_runtime_ready = true;
     calibration_state = robot_state_get();
@@ -224,14 +328,21 @@ void buddy4_task(INT stacd, void *exinf)
     calibration_finish_locked(calibration_state, BUDDY4_CAL_SUCCEEDED, BUDDY4_CAL_REASON_NONE);
     robot_state_unlock();
     snapshot.flags = IMU_CALIBRATED | IMU_HEIGHT_EXPERIMENTAL;
-    next = buddy4_time_us();
+    if (!imu_start_releases()) imu_latch_fault(IMU_INIT_ERROR);
     for (;;)
     {
         uint64_t start, finish, elapsed, late;
         const buddy4_report_t *r;
-        sleep_until(next);
+        uint32_t skipped;
+        /* Only a fresh, valid report may advertise an active crossing. */
+        snapshot.hump_active = 0U;
+        if (imu_wait_release(&release_us, &skipped) < E_OK) {
+            imu_latch_fault(IMU_INIT_ERROR);
+        }
+        snapshot.deadline_misses = bounded_u32((uint64_t)snapshot.deadline_misses + skipped);
+        if (skipped) history.overrun = true;
         start = buddy4_time_us();
-        late = start > next ? start - next : 0U;
+        late = start > release_us ? start - release_us : 0U;
         if (late > snapshot.max_release_lateness_us)
         {
             snapshot.max_release_lateness_us = bounded_u32(late);
@@ -247,6 +358,10 @@ void buddy4_task(INT stacd, void *exinf)
         {
             /* Retain calibration and historical hump totals, discard the
              * incomplete sequence and stale velocity BEFORE new processing. */
+            imu_monitor_abort_hump(&imu.monitor, HUMP_REASON_SENSOR_GAP);
+            imu.monitor.hump_completed = 0;
+            snapshot.state &= 63U;
+            snapshot.hump_result = imu.monitor.hump_result;
             imu.monitor.initialized = false;
             imu.monitor.hump_state = IMU_HUMP_IDLE;
             imu.monitor.hump_sequence_active = false;
@@ -258,7 +373,7 @@ void buddy4_task(INT stacd, void *exinf)
             history.healthy = 0;
             history.previous_impact = false;
             history.gap = false;
-            terrain_height_invalidate(&geometric_height);
+
             snapshot.height_valid = 0U;
         }
         if (calibration_cycle((uint32_t)(start / 1000U)))
@@ -270,17 +385,29 @@ void buddy4_task(INT stacd, void *exinf)
             history.previous_impact = false;
             history.gap = true;
             snapshot.height_valid = 0U;
+            Buddy4CalibrationStatus cal;
+            buddy4_calibration_read(&cal);
+            if (cal.status == BUDDY4_CAL_FAILED) imu_latch_fault(IMU_CAL_ERROR);
         }
         else if (!buddy4_update(&imu))
         {
+            imu_monitor_abort_hump(&imu.monitor, HUMP_REASON_SENSOR_GAP);
+            imu.monitor.hump_completed = 0;
+            snapshot.hump_result = imu.monitor.hump_result;
+            snapshot.state &= 63U;
+            snapshot.current_height_mm = 0;
+            snapshot.current_peak_height_mm = 0;
             snapshot.flags |= IMU_READ_ERROR;
             snapshot.read_errors++;
             history.healthy = 0;
             history.gap = true;
             snapshot.height_valid = 0U;
+            if (++history.failed_reads >= IMU_READ_FAILURE_LIMIT)
+                imu_latch_fault(IMU_READ_ERROR);
         }
         else
         {
+            history.failed_reads = 0U;
             r = buddy4_get_report(&imu);
             if (history.healthy < IMU_RECOVERY_SAMPLES)
             {
@@ -308,31 +435,13 @@ void buddy4_task(INT stacd, void *exinf)
             snapshot.state =
                 (uint8_t)((unsigned)r->hump_state | ((unsigned)r->motion_event << 2U) |
                           (r->collision_detected ? 32U : 0U) | (r->hump_completed ? 64U : 0U));
-#ifndef BUDDY4_HOST_TEST
-            /* Consume a coherent processed odometry snapshot, not raw encoder
-             * or motor hardware. No I/O occurs under the state mutex. */
-            robot_state_lock();
-            const RobotState *motion = robot_state_get();
-            int32_t distance_mm =
-                (int32_t)(((int64_t)motion->left_distance_mm + motion->right_distance_mm) / 2);
-            uint64_t odometry_us = motion->odometry_timestamp_us;
-            bool encoder_valid = motion->encoder_valid;
-            robot_state_unlock();
-            terrain_height_fuse(&geometric_height, r->timestamp_us, buddy4_time_us(), odometry_us,
-                                distance_mm, r->pitch_cd, r->hump_state, encoder_valid);
-            snapshot.height_source = 1U;
-            snapshot.height_valid = geometric_height.valid && (snapshot.flags & IMU_VALID);
-            snapshot.current_height_mm = geometric_height.height_um / 1000;
-            snapshot.last_height_mm = geometric_height.last_height_mm;
-            snapshot.maximum_height_mm = geometric_height.maximum_height_mm;
-            snapshot.completed_humps = geometric_height.completed_count;
-            snapshot.state = (snapshot.state & 63U) | (geometric_height.completed ? 64U : 0U);
-            if (geometric_height.incomplete && !r->collision_detected)
-            {
-                snapshot.state = (snapshot.state & 0x63U) | (IMU_EVENT_HUMP_INCOMPLETE << 2U);
-                geometric_height.incomplete = 0U; /* one publication, not a permanent override */
-            }
-#endif
+            snapshot.hump_result = r->hump_result;
+            snapshot.hump_active = r->hump_active && (snapshot.flags & IMU_VALID);
+            snapshot.height_valid = r->height_valid && (snapshot.flags & IMU_VALID);
+            snapshot.last_height_valid = r->last_height_valid;
+            snapshot.maximum_height_valid = r->maximum_height_valid;
+            snapshot.current_peak_height_mm = r->current_peak_height_mm;
+
             if (r->collision_detected && !history.previous_impact)
             {
                 snapshot.impact_count++;
@@ -348,93 +457,217 @@ void buddy4_task(INT stacd, void *exinf)
         {
             snapshot.max_execution_us = bounded_u32(elapsed);
         }
-        next += IMU_PERIOD_US;
-        if (finish > next)
-        {
-            uint64_t missed = (finish - next) / IMU_PERIOD_US + 1U;
-            snapshot.deadline_misses = bounded_u32((uint64_t)snapshot.deadline_misses + missed);
+        if (finish - release_us > IMU_PERIOD_US) {
+            snapshot.deadline_misses = bounded_u32((uint64_t)snapshot.deadline_misses + 1U);
             history.overrun = true;
-            next += missed * IMU_PERIOD_US;
         }
         /* No console or networking in the acquisition task. */
     }
 }
-static void imu_print_decimal(const char *label, int value, unsigned scale, unsigned decimals)
+static void imu_print_decimal(
+    const char *label,
+    int value,
+    unsigned scale,
+    unsigned decimals)
 {
     unsigned mag = (unsigned)(value < 0 ? -value : value);
-    tm_printf((UB *)"%s=%s%u.", label, value < 0 ? "-" : "", mag / scale);
+
+    tm_printf(
+        (UB *)"%s=%s%u.",
+        label,
+        value < 0 ? "-" : "",
+        mag / scale);
+
     if (decimals == 2U)
-    {
         tm_printf((UB *)"%02u", mag % scale);
-    }
     else if (decimals == 3U)
-    {
         tm_printf((UB *)"%03u", mag % scale);
-    }
     else
-    {
         tm_printf((UB *)"%u", mag % scale);
-    }
 }
+
 void buddy4_diagnostics_task(INT stacd, void *exinf)
 {
+    uint32_t last_result_sequence = 0;
+    int previous_calibration_status = -1;
+
     (void)stacd;
     (void)exinf;
-    for (;;)
-    {
+
+    for (;;) {
         buddy4_snapshot_t s;
         uint8_t faults;
-        if (robot_shared_read_imu(buddy4_time_us(), &s, &faults))
-        {
-            bool valid = (s.flags & IMU_VALID) && !(s.flags & IMU_STALE);
-            tm_printf((UB *)"\n--- IMU sample %u ---\n", (unsigned)s.sequence);
-            if (valid)
-            {
+
+        if (robot_shared_read_imu(buddy4_time_us(), &s, &faults)) {
+            int status =
+                s.fault_latched ? 4 :
+                (s.flags & IMU_INIT_ERROR) ? 1 :
+                (s.flags & IMU_CAL_ERROR) ? 2 :
+                (s.flags & IMU_CALIBRATED) ? 3 : 0;
+
+            if (status != previous_calibration_status) {
+                static const char *const messages[] = {
+                    "[CALIBRATING] Keep the car flat and still...\n",
+                    "[ERROR] Sensor initialization failed.\n",
+                    "[ERROR] Calibration failed. Keep the car flat "
+                    "and still.\n",
+                    "\n[READY] Calibration complete. "
+                    "You can start testing.\n",
+                    "[ERROR LATCHED] IMU unavailable. Fix the fault, then "
+                    "restart the board with the car flat and still.\n"
+                };
+
+                tm_printf((UB *)"%s", messages[status]);
+                if (s.fault_latched) {
+                    tm_printf((UB *)"Cause: %s\n",
+                        (s.flags & IMU_CAL_ERROR) ? "calibration failed" :
+                        (s.flags & IMU_READ_ERROR) ? "persistent sensor read failure" :
+                        "sensor initialization or scheduling failure");
+                }
+                previous_calibration_status = status;
+            }
+
+            if (s.hump_result.sequence != last_result_sequence) {
+                uint32_t delta =
+                    s.hump_result.sequence - last_result_sequence;
+
+                if (delta > 1U) {
+                    tm_printf(
+                        (UB *)"%s: %u new results; showing latest only\n",
+                        "TERRAIN", (unsigned)delta);
+                }
+
+                if (s.hump_result.kind == HUMP_RESULT_COMPLETED &&
+                    s.last_height_valid) {
+                    tm_printf(
+                        (UB *)"%s COMPLETED: height=%u mm "
+                              "[experimental]\n",
+                        "TERRAIN",
+                        (unsigned)s.last_height_mm);
+                } else if (s.hump_result.kind == HUMP_RESULT_COMPLETED) {
+                    tm_printf(
+                        (UB *)"%s COMPLETED: height unavailable "
+                              "(estimate unconfirmed)\n",
+                        "TERRAIN");
+                } else if (s.hump_result.kind == HUMP_RESULT_INCOMPLETE) {
+                    tm_printf(
+                        (UB *)"%s INCOMPLETE: %s\n",
+                        "TERRAIN",
+                        imu_hump_reason_name(s.hump_result.reason));
+                }
+
+                last_result_sequence = s.hump_result.sequence;
+            }
+
+            if (s.fault_latched || !(s.flags & IMU_CALIBRATED)) {
+                (void)tk_dly_tsk(500);
+                continue;
+            }
+
+            tm_printf((UB *)"incomplete humps=%u\n",
+                      (unsigned)s.hump_result.incomplete_count);
+
+            bool valid =
+                (s.flags & IMU_VALID) && !(s.flags & IMU_STALE);
+
+            tm_printf(
+                (UB *)"\n--- IMU sample %u ---\n",
+                (unsigned)s.sequence);
+
+            if (valid) {
                 imu_print_decimal("pitch", s.pitch_cd, 100U, 2U);
                 tm_printf((UB *)" deg | ");
+
                 imu_print_decimal("roll", s.roll_cd, 100U, 2U);
                 tm_printf((UB *)" deg | ");
+
                 imu_print_decimal("heading", s.heading_cd, 100U, 2U);
                 tm_printf((UB *)" deg\n");
+
                 imu_print_decimal("turn", s.turn_ddps, 10U, 1U);
                 tm_printf((UB *)" deg/s | ");
+
                 imu_print_decimal("acc", s.acceleration_mg, 1000U, 3U);
-                tm_printf((UB *)" g\nstate=%s | event=%s\n",
-                          imu_hump_state_name((imu_hump_state_t)(s.state & 3U)),
-                          imu_motion_event_name((imu_motion_event_t)((s.state >> 2U) & 7U)));
-                tm_printf((UB *)"height [experimental]: current=%d mm | last=%d mm | max=%d mm\n",
-                          (int)s.current_height_mm, (int)s.last_height_mm,
-                          (int)s.maximum_height_mm);
+
+                tm_printf(
+                    (UB *)" g\nstate=%s | event=%s | hump=%s\n",
+                    imu_hump_state_name(
+                        (imu_hump_state_t)(s.state & 3U)),
+                    imu_motion_event_name(
+                        (imu_motion_event_t)((s.state >> 2U) & 7U)),
+                    s.hump_active ? "active" : "inactive");
+
+                tm_printf(
+                    (UB *)"height method: pitch + encoder "
+                          "[experimental]\n");
+
+                if (s.height_valid) {
+                    tm_printf(
+                        (UB *)"current=%d mm | current peak=%u mm\n",
+                        (int)s.current_height_mm,
+                        (unsigned)s.current_peak_height_mm);
+                } else {
+                    tm_printf(
+                        (UB *)"current height unavailable "
+                              "(inactive or invalid encoder path)\n");
+                }
+
+                if (s.last_height_valid)
+                    tm_printf(
+                        (UB *)"last=%u mm\n",
+                        (unsigned)s.last_height_mm);
+                else
+                    tm_printf((UB *)"last height unavailable\n");
+
+                if (s.maximum_height_valid)
+                    tm_printf(
+                        (UB *)"max completed=%u mm\n",
+                        (unsigned)s.maximum_height_mm);
+                else
+                    tm_printf((UB *)"max completed unavailable\n");
+            } else {
+                tm_printf(
+                    (UB *)"Readings unavailable: %s\n",
+                    (s.flags & IMU_STALE)
+                        ? "stale or no samples yet"
+                        : "invalid");
             }
-            else
-            {
-                tm_printf((UB *)"Readings unavailable: %s\n",
-                          (s.flags & IMU_STALE) ? "stale or no samples yet" : "invalid");
-            }
-            tm_printf((UB *)"sensor=%s | calibrated=%s | timing=%s\n",
-                      (faults & FAULT_IMU_FAIL) ? "FAULT" : (valid ? "OK" : "WAITING"),
-                      (s.flags & IMU_CALIBRATED) ? "yes" : "no",
-                      (s.flags & IMU_OVERRUN) ? "OVERRUN" : "OK");
-            if (s.flags & IMU_INIT_ERROR)
-            {
-                tm_printf((UB *)"Fault: sensor initialization failed\n");
-            }
-            if (s.flags & IMU_READ_ERROR)
-            {
-                tm_printf((UB *)"Fault: sensor read failed\n");
-            }
-            if (s.flags & IMU_CAL_ERROR)
-            {
-                tm_printf((UB *)"Fault: calibration failed; keep car level and still\n");
-            }
-            tm_printf((UB *)"totals: impacts=%u | completed humps=%u | read errors=%u\n",
-                      (unsigned)s.impact_count, (unsigned)s.completed_humps,
-                      (unsigned)s.read_errors);
+
             tm_printf(
-                (UB *)"timing: max execution=%u us | max lateness=%u us | missed releases=%u\n",
-                (unsigned)s.max_execution_us, (unsigned)s.max_release_lateness_us,
+                (UB *)"sensor=%s | calibrated=%s | timing=%s\n",
+                (faults & FAULT_IMU_FAIL)
+                    ? "FAULT"
+                    : (valid ? "OK" : "WAITING"),
+                (s.flags & IMU_CALIBRATED) ? "yes" : "no",
+                (s.flags & IMU_OVERRUN) ? "OVERRUN" : "OK");
+
+            if (s.flags & IMU_INIT_ERROR)
+                tm_printf((UB *)"Fault: sensor initialization failed\n");
+
+            if (s.flags & IMU_READ_ERROR)
+                tm_printf((UB *)"Fault: sensor read failed\n");
+
+            if (s.flags & IMU_CAL_ERROR)
+                tm_printf(
+                    (UB *)"Fault: calibration failed; "
+                          "keep car level and still\n");
+
+            tm_printf(
+                (UB *)"totals: impacts=%u | %s=%u | "
+                      "read errors=%u\n",
+                (unsigned)s.impact_count,
+                "crossings",
+                (unsigned)s.completed_humps,
+                (unsigned)s.read_errors);
+
+            tm_printf(
+                (UB *)"timing: max execution=%u us | "
+                      "max lateness=%u us | missed releases=%u\n",
+                (unsigned)s.max_execution_us,
+                (unsigned)s.max_release_lateness_us,
                 (unsigned)s.deadline_misses);
         }
+
         (void)tk_dly_tsk(500);
     }
 }

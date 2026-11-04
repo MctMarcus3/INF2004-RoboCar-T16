@@ -3,13 +3,17 @@
 #include "buddy4_runtime.h"
 #include "lsm303dlhc_utk.h"
 #include <assert.h>
+#include "fake_cyclic.h"
 #include <setjmp.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 static uint64_t clock_us = 1000000U;
 static unsigned startup_reads, normal_reads, active_case, completed_cases;
 static bool awaiting_result, awaiting_recovery, timeout_injected;
+static unsigned requested_case, request_sequence, latched_holds;
 static jmp_buf finished;
 
 uint64_t buddy4_test_time_us(void) { return clock_us; }
@@ -82,7 +86,8 @@ static void request_next(void)
     assert(!buddy4_calibration_request_locked(s, (uint32_t)(clock_us / 1000U)));
     assert(s->imu_calibration_progress == 0U); /* duplicate does not restart it */
     robot_state_unlock();
-    ++active_case;
+    active_case = completed_cases ? requested_case : 1U;
+    ++request_sequence;
     awaiting_result = true;
     awaiting_recovery = false;
     normal_reads = 0U;
@@ -105,11 +110,11 @@ ER tk_dly_tsk(RELTIM milliseconds)
     {
         assert(!(sample.flags & IMU_VALID));
         assert(!sample.height_valid && (faults & FAULT_IMU_FAIL));
-        assert(status.sequence == active_case && status.progress < 200U);
+        assert(status.sequence == request_sequence && status.progress < 200U);
     }
     if (awaiting_result && !robot_state_get()->imu_calibrating)
     {
-        assert(status.sequence == active_case);
+        assert(status.sequence == request_sequence);
         assert(!(sample.flags & IMU_VALID));
         if (active_case == 1U)
         {
@@ -152,10 +157,23 @@ ER tk_dly_tsk(RELTIM milliseconds)
         awaiting_recovery = true;
         normal_reads = 0U;
     }
+    if (sample.fault_latched)
+    {
+        assert(active_case != 1U && active_case != 4U);
+        assert(status.status == BUDDY4_CAL_FAILED && (sample.flags & IMU_CAL_ERROR));
+        assert(!(sample.flags & IMU_VALID) && (faults & FAULT_IMU_FAIL));
+        assert(!buddy4_startup_ready() && normal_reads == 0U);
+        assert(!sample.height_valid && !sample.hump_active);
+        robot_state_lock();
+        assert(!buddy4_calibration_request_locked(robot_state_get(), (uint32_t)(clock_us / 1000U)));
+        robot_state_unlock();
+        if (++latched_holds == 3U) longjmp(finished, 1);
+        return E_OK;
+    }
     if (!awaiting_result && normal_reads >= 3U)
     {
         assert((sample.flags & IMU_VALID) && buddy4_startup_ready());
-        if (completed_cases == 6U)
+        if (completed_cases == 2U)
         {
             longjmp(finished, 1);
         }
@@ -228,9 +246,12 @@ bool lsm303dlhc_read(lsm303dlhc_t *sensor, lsm303dlhc_sample_t *sample)
     return true;
 }
 
-int main(void)
+static void release(void) { (void)tk_dly_tsk(10); fake_cyclic_fire(); }
+static void run_case(unsigned which)
 {
+    requested_case = which;
     assert(robot_state_init() && robot_shared_init());
+    fake_cyclic_set_wait_hook(release);
     RobotState *s = robot_state_get();
     s->application_ready = 1U;
     s->motor_stopped = 1U;
@@ -242,9 +263,22 @@ int main(void)
     {
         buddy4_task(0, NULL);
     }
-    assert(completed_cases == 6U);
+    assert(completed_cases == 2U);
+    assert(latched_holds == (which == 4U ? 0U : 3U));
+}
+int main(void)
+{
+    for (unsigned which = 2U; which <= 6U; ++which) {
+        fflush(NULL);
+        pid_t child = fork();
+        assert(child >= 0);
+        if (!child) { run_case(which); _exit(0); }
+        int status;
+        assert(waitpid(child, &status, 0) == child);
+        assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    }
     puts("IMU recalibration: queued/busy, 200-sample success, invalid publication/recovery, "
-         "pose/spread/read/timeout failures, mid-read unsafe cancellation and retained old biases "
+         "latched pose/spread/read/timeout failures, recoverable unsafe cancellation and retained old biases "
          "passed (simulated).");
     return 0;
 }

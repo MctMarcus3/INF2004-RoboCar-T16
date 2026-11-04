@@ -2,6 +2,7 @@
 #define BUDDY4_DATA_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "hump_result.h"
 /* Local status byte: software validity, not a measured accuracy guarantee. */
 #define IMU_VALID UINT8_C(0x01)
 #define IMU_CALIBRATED UINT8_C(0x02)
@@ -21,6 +22,9 @@
 #define IMU_PERIOD_US UINT64_C(10000)
 #define IMU_PERIOD_MS 10U
 #define IMU_RECOVERY_SAMPLES 3U
+/* Initial persistence policy: ten failed acquisition attempts, nominally
+ * 100 ms at 100 Hz. A healthy attempt resets the consecutive-failure count. */
+#define IMU_READ_FAILURE_LIMIT 10U
 /* Explicitly packed state byte: hump [1:0], motion [4:2], impact [5],
  * completion pulse [6]; bit 7 reserved. No compiler bitfield layout on wire. */
 typedef struct
@@ -44,6 +48,12 @@ typedef struct
     unsigned int state : 7;
     unsigned int height_valid : 1;  /* separate from orientation validity */
     unsigned int height_source : 1; /* 0 acceleration, 1 pitch + encoders */
+    unsigned int last_height_valid : 1;
+    unsigned int maximum_height_valid : 1;
+    unsigned int current_peak_height_mm : 10;
+    unsigned int hump_active : 1; /* Local diagnostics only; no wire field. */
+    unsigned int fault_latched : 1; /* Requires intentional board restart; local only. */
+    hump_result_t hump_result;
     uint8_t flags;
 } buddy4_snapshot_t;
 /* Copy and evaluate freshness; invalid snapshots never encode as level/idle. */
