@@ -51,8 +51,11 @@ static uint64_t monotonic_time_us(void)
 static bool write_register(lsm303dlhc_t *device, uint8_t address, uint8_t reg, uint8_t value)
 {
     ER result = i2c_write_reg(device->i2c_device_id, (UW)address, (UW)reg, (UB)value);
-    /* Caller publishes bounded structured error counters. Never print from the
-     * acquisition path: console implementations may mask interrupts or block. */
+    device->last_i2c_address = address;
+    device->last_register = reg;
+    device->last_io_result = (int32_t)result;
+    device->last_transfer_size = 0;
+    /* Never print from the acquisition path: console I/O may block. */
     return result >= E_OK;
 }
 
@@ -77,6 +80,10 @@ static bool read_registers(lsm303dlhc_t *device, uint8_t address, uint8_t first_
 
     result = tk_swri_dev(device->i2c_device_id, TDN_I2C_EXEC, &transaction, (SZ)sizeof(transaction),
                          &actual_size);
+    device->last_i2c_address = address;
+    device->last_register = first_reg;
+    device->last_io_result = (int32_t)result;
+    device->last_transfer_size = (int32_t)actual_size;
 
     return (result >= E_OK) && (actual_size == (SZ)sizeof(transaction));
 }
@@ -99,24 +106,38 @@ bool lsm303dlhc_init(lsm303dlhc_t *device, const UB *i2c_device_name)
     }
 
     device->initialized = false;
+    device->last_failure_stage = LSM303_FAILURE_OPEN;
+    device->last_io_result = 0;
+    device->last_transfer_size = 0;
+    device->last_i2c_address = 0;
+    device->last_register = 0;
+    device->identification[0] = device->identification[1] = device->identification[2] = 0;
     device->i2c_device_id = tk_opn_dev(i2c_device_name, TD_UPDATE | TD_EXCL);
     if (device->i2c_device_id < E_OK)
     {
+        device->last_io_result = (int32_t)device->i2c_device_id;
+        device->i2c_device_id = 0;
         return false;
     }
 
+    device->last_failure_stage = LSM303_FAILURE_IDENTIFICATION_READ;
     if (!read_registers(device, LSM303DLHC_MAG_ADDRESS, IRA_REG_M, identification,
                         (SZ)sizeof(identification)))
     {
         return close_failed_initialization(device);
     }
 
+    device->identification[0] = identification[0];
+    device->identification[1] = identification[1];
+    device->identification[2] = identification[2];
     if ((identification[0] != (uint8_t)'H') || (identification[1] != (uint8_t)'4') ||
         (identification[2] != (uint8_t)'3'))
     {
+        device->last_failure_stage = LSM303_FAILURE_IDENTIFICATION_MISMATCH;
         return close_failed_initialization(device);
     }
 
+    device->last_failure_stage = LSM303_FAILURE_CONFIGURE;
     if (!write_register(device, LSM303DLHC_ACCEL_ADDRESS, CTRL_REG1_A, ACCEL_CTRL1_100HZ_XYZ) ||
         !write_register(device, LSM303DLHC_ACCEL_ADDRESS, CTRL_REG4_A, ACCEL_CTRL4_BDU_HR_4G) ||
         !write_register(device, LSM303DLHC_MAG_ADDRESS, CRA_REG_M, MAG_CRA_75HZ) ||
@@ -128,6 +149,7 @@ bool lsm303dlhc_init(lsm303dlhc_t *device, const UB *i2c_device_name)
 
     (void)tk_dly_tsk(10);
     device->initialized = true;
+    device->last_failure_stage = LSM303_FAILURE_NONE;
     return true;
 }
 
@@ -145,11 +167,13 @@ bool lsm303dlhc_read_accelerometer(lsm303dlhc_t *device, int16_t *ax_mg, int16_t
         return false;
     }
 
+    device->last_failure_stage = LSM303_FAILURE_ACCELEROMETER_READ;
     if (!read_registers(device, LSM303DLHC_ACCEL_ADDRESS, (uint8_t)(OUT_X_L_A | ACCEL_AUTO_INC),
                         data, (SZ)sizeof(data)))
     {
         return false;
     }
+    device->last_failure_stage = LSM303_FAILURE_NONE;
 
     raw_x = (int16_t)(((uint16_t)data[1] << 8U) | data[0]);
     raw_y = (int16_t)(((uint16_t)data[3] << 8U) | data[2]);
@@ -179,6 +203,7 @@ bool lsm303dlhc_read_magnetometer(lsm303dlhc_t *device, int32_t *mx_mgauss, int3
         return false;
     }
 
+    device->last_failure_stage = LSM303_FAILURE_MAGNETOMETER_READ;
     if (!read_registers(device, LSM303DLHC_MAG_ADDRESS, OUT_X_H_M, data, (SZ)sizeof(data)))
     {
         return false;
@@ -194,8 +219,10 @@ bool lsm303dlhc_read_magnetometer(lsm303dlhc_t *device, int32_t *mx_mgauss, int3
     if (raw_x < -2048 || raw_x > 2047 || raw_y < -2048 || raw_y > 2047 || raw_z < -2048 ||
         raw_z > 2047)
     {
+        device->last_failure_stage = LSM303_FAILURE_MAGNETOMETER_RANGE;
         return false;
     }
+    device->last_failure_stage = LSM303_FAILURE_NONE;
 
     *mx_mgauss = (int32_t)raw_x * 1000 / 1100;
     *my_mgauss = (int32_t)raw_y * 1000 / 1100;

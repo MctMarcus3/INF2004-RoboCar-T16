@@ -97,7 +97,8 @@ static _Noreturn void imu_latch_fault(uint8_t error)
     calibration_runtime_ready = false;
     RobotState *s = robot_state_get();
     if ((error & IMU_CAL_ERROR) && s->imu_calibration_status != BUDDY4_CAL_FAILED)
-        calibration_finish_locked(s, BUDDY4_CAL_FAILED, BUDDY4_CAL_REASON_NOT_READY);
+        calibration_finish_locked(s, BUDDY4_CAL_FAILED,
+            imu.startup_cal_reason ? imu.startup_cal_reason : BUDDY4_CAL_REASON_NOT_READY);
     s->imu_calibrating = 0U;
     robot_state_unlock();
     if (imu.sensor.initialized) lsm303dlhc_close(&imu.sensor);
@@ -523,6 +524,32 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
                         (s.flags & IMU_CAL_ERROR) ? "calibration failed" :
                         (s.flags & IMU_READ_ERROR) ? "persistent sensor read failure" :
                         "sensor initialization or scheduling failure");
+                    /* This task runs outside the 10 ms sensor acquisition path.
+                     * Details are stable once the owner task has latched. */
+                    if (s.flags & IMU_INIT_ERROR)
+                        tm_printf((UB *)"IMU initialization attempts: %u\n",
+                                  (unsigned)imu.init_attempts);
+                    if ((s.flags & IMU_CAL_ERROR) && !imu.calibrated) {
+                        tm_printf((UB *)"Startup calibration: attempt=%u, accepted=%u/%u, reason=%u\n",
+                            (unsigned)imu.startup_cal_attempts,
+                            (unsigned)imu.startup_cal_accepted,
+                            (unsigned)BUDDY4_CALIBRATION_SAMPLES,
+                            (unsigned)imu.startup_cal_reason);
+                        if (imu.startup_cal_reason == 3U)
+                            tm_printf((UB *)"Rejected calibration sample (mg): x=%d y=%d z=%d\n",
+                                (int)imu.startup_cal_ax_mg, (int)imu.startup_cal_ay_mg,
+                                (int)imu.startup_cal_az_mg);
+                    }
+                    if (imu.sensor.last_failure_stage != LSM303_FAILURE_NONE)
+                        tm_printf((UB *)"Sensor driver: stage=%u, I2C addr=%u reg=%u, kernel=%d, transfer=%d, ID=[%u,%u,%u]\n",
+                            (unsigned)imu.sensor.last_failure_stage,
+                            (unsigned)imu.sensor.last_i2c_address,
+                            (unsigned)imu.sensor.last_register,
+                            (int)imu.sensor.last_io_result,
+                            (int)imu.sensor.last_transfer_size,
+                            (unsigned)imu.sensor.identification[0],
+                            (unsigned)imu.sensor.identification[1],
+                            (unsigned)imu.sensor.identification[2]);
                 }
                 previous_calibration_status = status;
             }

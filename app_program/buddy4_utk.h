@@ -13,6 +13,9 @@
 #define BUDDY4_DEFAULT_SDA_PIN       (4U)
 #define BUDDY4_DEFAULT_SCL_PIN       (5U)
 #define BUDDY4_CALIBRATION_SAMPLES   (200U)
+/* Startup-only; completed before the 10 ms acquisition cyclic starts. */
+#define BUDDY4_INIT_MAX_ATTEMPTS         (3U)
+#define BUDDY4_STARTUP_CAL_MAX_ATTEMPTS  (2U)
 
 typedef struct
 {
@@ -50,6 +53,14 @@ typedef struct
 #endif
     bool initialized : 1;
     bool calibrated : 1;
+    /* Failure details retained for the non-realtime diagnostics task. */
+    uint8_t init_attempts;
+    uint8_t startup_cal_attempts;
+    uint8_t startup_cal_reason; /* 2=read, 3=not level/invalid, 4=spread. */
+    uint16_t startup_cal_accepted;
+    int16_t startup_cal_ax_mg;
+    int16_t startup_cal_ay_mg;
+    int16_t startup_cal_az_mg;
 } buddy4_t;
 
 bool buddy4_init(buddy4_t *buddy);

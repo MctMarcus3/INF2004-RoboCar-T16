@@ -95,14 +95,28 @@ bool buddy4_init(buddy4_t *buddy)
 #endif
     buddy->initialized = false;
     buddy->calibrated = false;
+    buddy->init_attempts = 0;
+    buddy->startup_cal_attempts = 0;
+    buddy->startup_cal_reason = 0;
+    buddy->startup_cal_accepted = 0;
+    buddy->startup_cal_ax_mg = 0;
+    buddy->startup_cal_ay_mg = 0;
+    buddy->startup_cal_az_mg = 0;
 
-    if (!lsm303dlhc_init(&buddy->sensor, BUDDY4_I2C_DEVICE_NAME))
+    /* Only at boot, before the periodic IMU release handler is created.
+     * Every failed driver attempt closes its I2C handle before retrying. */
+    for (unsigned attempt = 0; attempt < BUDDY4_INIT_MAX_ATTEMPTS; ++attempt)
     {
-        return false;
+        buddy->init_attempts = (uint8_t)(attempt + 1U);
+        if (lsm303dlhc_init(&buddy->sensor, BUDDY4_I2C_DEVICE_NAME))
+        {
+            buddy->initialized = true;
+            return true;
+        }
+        if (attempt + 1U < BUDDY4_INIT_MAX_ATTEMPTS)
+            (void)tk_dly_tsk(50);
     }
-
-    buddy->initialized = true;
-    return true;
+    return false;
 }
 
 bool buddy4_calibrate_stationary(buddy4_t *buddy, uint32_t sample_count, uint32_t sample_period_ms)
@@ -116,17 +130,38 @@ bool buddy4_calibrate_stationary(buddy4_t *buddy, uint32_t sample_count, uint32_
         return false;
     }
 
-    imu_accel_calibration_begin(&calibration);
-    for (index = 0U; index < sample_count; index++)
+    /* Retry the entire 200-sample window, never the failing sample alone.
+     * Strict level/spread checks remain unchanged; an incomplete window is
+     * discarded, not used as calibration. Only runs before the cyclic starts. */
+    buddy->startup_cal_attempts = 0;
+    buddy->startup_cal_reason = 0;
+    buddy->startup_cal_accepted = 0;
+    for (unsigned attempt = 0; attempt < BUDDY4_STARTUP_CAL_MAX_ATTEMPTS; ++attempt)
     {
-        if (!buddy4_calibration_collect(buddy, &calibration, NULL))
+        uint8_t reason = 0;
+        buddy->startup_cal_attempts = (uint8_t)(attempt + 1U);
+        imu_accel_calibration_begin(&calibration);
+        for (index = 0U; index < sample_count; ++index)
         {
-            return false;
+            if (!buddy4_calibration_collect(buddy, &calibration, &reason))
+                break;
+            (void)tk_dly_tsk((TMO)sample_period_ms);
         }
-        (void)tk_dly_tsk((TMO)sample_period_ms);
+        buddy->startup_cal_accepted = calibration.sample_count;
+        if (index == sample_count)
+        {
+            if (buddy4_calibration_commit(buddy, &calibration))
+            {
+                buddy->startup_cal_reason = 0;
+                return true;
+            }
+            reason = 4U; /* Spread / final calibration validation. */
+        }
+        buddy->startup_cal_reason = reason;
+        if (attempt + 1U < BUDDY4_STARTUP_CAL_MAX_ATTEMPTS)
+            (void)tk_dly_tsk(100);
     }
-
-    return buddy4_calibration_commit(buddy, &calibration);
+    return false;
 }
 
 bool buddy4_calibration_collect(buddy4_t *buddy, imu_accel_calibration_t *candidate,
@@ -144,6 +179,9 @@ bool buddy4_calibration_collect(buddy4_t *buddy, imu_accel_calibration_t *candid
         return false;
     }
     convert_sample(&sensor_sample, &monitor_sample);
+    buddy->startup_cal_ax_mg = (int16_t)monitor_sample.ax_mg;
+    buddy->startup_cal_ay_mg = (int16_t)monitor_sample.ay_mg;
+    buddy->startup_cal_az_mg = (int16_t)monitor_sample.az_mg;
     /* Known-level, stationary one-pose calibration. Candidate bounds do not
      * independently prove a stationary chassis; runtime also checks odometry. */
     if (reason)
