@@ -1,5 +1,12 @@
 # Flashable images
 
+The images in this directory retain their assessment, MQTT bench and local
+line-test roles. The separate HC-SR04 body-scan diagnostics are built with
+`tools/build_width_estimation.sh`; they do not replace the canonical images.
+See [body-scan setup and validation](../docs/WIDTH_BODY_SCAN.md). The short
+coupled floor test has completed; wider scanning and physical width accuracy
+still need validation. In the assessment image, GP20 starts autonomy.
+
 Verified copies of the two full-system build outputs are included so a GitHub
 clone can be flashed without installing the ARM compiler/SDK first.
 

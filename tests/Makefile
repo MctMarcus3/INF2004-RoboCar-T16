@@ -3,6 +3,13 @@ CC ?= cc
 PYTHON ?= python3
 CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -Werror -O2
 CPPFLAGS += -I../app_program -I../config
+ifeq ($(shell uname -s),Darwin)
+HOST_GC_SECTIONS = -Wl,-dead_strip
+# Apple Clang warns about compile-time encoder capability constants in &&.
+CFLAGS += -Wno-constant-logical-operand
+else
+HOST_GC_SECTIONS = -Wl,--gc-sections
+endif
 TARGETS = test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
 ifneq ($(strip $(PICO_SDK_PATH)),)
 TARGETS += test_buddy1_network
@@ -18,13 +25,42 @@ endif
 TARGETS += test_imu_recalibration test_manual_actuation
 TARGETS += test_motor_output
 TARGETS += test_line_follow_test
+TARGETS += test_body_scan test_body_scan_wide
+TARGETS += test_body_scan_local
+TARGETS += test_body_scan_floor
+TARGETS += test_body_scan_wide_floor
+test_body_scan_wide_floor: test_body_scan.c ../app_program/body_scan.c ../app_program/body_scan_perception.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_BODY_SCAN=2 -DROBOT_SERVO_RESTRICTED_TRIAL=1 -DROBOT_BODY_SCAN_PWM_LIMIT=35 $^ -o $@
+test_body_scan_floor: test_body_scan.c ../app_program/body_scan.c ../app_program/body_scan_perception.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_BODY_SCAN=1 -DROBOT_SERVO_RESTRICTED_TRIAL=1 -DROBOT_BODY_SCAN_PWM_LIMIT=35 $^ -o $@
+test_body_scan_local: test_body_scan_local.c fake_kernel.c ../app_program/body_scan.c ../app_program/robot_navigation.c ../app_program/robot_state.c ../app_program/robot_protocol.c ../app_program/navigation_logic.c ../app_program/robot_values.c ../app_program/robot_actions.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_BODY_SCAN=1 -DROBOT_SERVO_RESTRICTED_TRIAL=1 -include stubs/sonar_mmio.h -ffunction-sections -fdata-sections $^ $(HOST_GC_SECTIONS) -pthread -o $@
+test_body_scan: test_body_scan.c ../app_program/body_scan.c ../app_program/body_scan_perception.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_BODY_SCAN=1 -DROBOT_SERVO_RESTRICTED_TRIAL=1 $^ -o $@
+test_body_scan_wide: test_body_scan.c ../app_program/body_scan.c ../app_program/body_scan_perception.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_BODY_SCAN=2 -DROBOT_SERVO_RESTRICTED_TRIAL=1 $^ -o $@
 all: $(TARGETS)
 
 test_line_follow_test: test_line_follow_test.c fake_kernel.c ../app_program/line_follow_test.c ../app_program/robot_navigation.c ../app_program/navigation_logic.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c ../app_program/robot_state.c ../app_program/robot_protocol.c ../app_program/robot_values.c ../app_program/robot_actions.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_LINE_FOLLOW_TEST=1 -include stubs/sonar_mmio.h -ffunction-sections -fdata-sections $^ -Wl,--gc-sections -pthread -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_LINE_FOLLOW_TEST=1 -include stubs/sonar_mmio.h -ffunction-sections -fdata-sections $^ $(HOST_GC_SECTIONS) -pthread -o $@
 
 test_motor_output: test_motor_output.c ../app_program/motor.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -include stubs/motor_mmio.h $^ -o $@
+
+TARGETS += test_servo_wide
+all: test_servo_wide
+test_servo_wide: test_servo_output.c ../app_program/servo.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_SERVO_WIDE_TRIAL=1 -include stubs/servo_mmio.h $^ -o $@
+
+TARGETS += test_servo_restricted
+all: test_servo_restricted
+test_servo_restricted: test_servo_output.c ../app_program/servo.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_SERVO_RESTRICTED_TRIAL=1 -include stubs/servo_mmio.h $^ -o $@
+
+TARGETS += test_edge_focus
+all: test_edge_focus
+test_edge_focus: test_edge_focus.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -o $@
 
 test_manual_actuation: test_manual_actuation.c fake_kernel.c ../app_program/manual_test.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_MQTT_MANUAL_TEST=1 $^ -pthread -o $@
@@ -154,6 +190,11 @@ test_imu_recalibration: test_imu_recalibration.c fake_kernel.c ../app_program/te
 
 test_diagnostic_scan: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config $^ -pthread -o $@
+
+TARGETS += test_diagnostic_scan_settled
+all: test_diagnostic_scan_settled
+test_diagnostic_scan_settled: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DTEST_STOPPED_SETTLE_MS=1000 $^ -pthread -o $@
 
 
 test_lsm303_driver: test_lsm303_driver.c ../app_program/lsm303dlhc_utk.c

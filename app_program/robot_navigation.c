@@ -12,6 +12,7 @@
 #include "robot_scan.h"
 #include "line_follow_test.h"
 #include "offline_test.h"
+#include "body_scan.h"
 #include <stdlib.h>
 static MotionRequest latest_request;
 void robot_motion_read(MotionRequest *out)
@@ -78,6 +79,8 @@ void robot_local_mission_stop(void)
     s->current_action = ACT_STOP;
 #if ROBOT_LINE_FOLLOW_TEST
     robot_line_test_stop_locked(s, OFFLINE_STOP_ACTION);
+#elif ROBOT_BODY_SCAN
+    robot_body_scan_stop_locked(s, BODY_LOCAL_STOP);
 #endif
     robot_state_unlock();
 }
@@ -91,6 +94,9 @@ void robot_local_mission_start(void)
     uint32_t ms = (uint32_t)(now / 1000U);
     robot_state_lock();
     RobotState *s = robot_state_get();
+#if ROBOT_BODY_SCAN
+    if (imu_ready) (void)robot_body_scan_start_locked(s, &imu, ms);
+#else
     unsigned blockers = robot_start_blockers(s, &imu, ms);
     unsigned ignored =
         ROBOT_MQTT_MANUAL_TEST ? 0U : BLOCK_ASSESSMENT | BLOCK_NETWORK | BLOCK_MOTION;
@@ -112,6 +118,7 @@ void robot_local_mission_start(void)
         s->current_action = ACT_LINE_FOLLOW;
 #endif
     }
+#endif
     robot_state_unlock();
 }
 void line_barcode_task(INT code, void *arg)
@@ -202,7 +209,7 @@ void safety_task(INT code, void *arg)
         unsigned int start_held : 1;
         unsigned int stop_held : 1;
     } buttons = {0};
-#if ROBOT_LINE_FOLLOW_TEST
+#if ROBOT_LINE_FOLLOW_TEST || ROBOT_BODY_SCAN
     /* A button held during power-up must be released before it can start. */
     buttons.start_held = 1;
 #endif
@@ -266,6 +273,18 @@ void safety_task(INT code, void *arg)
                                                !valid ? OFFLINE_STOP_IMU : OFFLINE_STOP_ACTION);
             robot_state_unlock();
         }
+#elif ROBOT_BODY_SCAN
+        (void)scanning;
+        if (robot_body_scan_active(&s) &&
+            (!valid || s.imu_calibrating || !s.ultrasonic_enabled || s.servo_pwm_status != 1U ||
+             !s.encoder_valid || !s.encoder_calibrated || !s.wifi_connected || !s.mqtt_connected ||
+             robot_sample_age_ms(ms, s.motion_timestamp_ms) > 100U ||
+             robot_sample_age_ms(ms, s.navigation_timestamp_ms) > 100U))
+        {
+            robot_state_lock();
+            robot_body_scan_stop_locked(robot_state_get(), !valid ? BODY_IMU : BODY_CONTROL);
+            robot_state_unlock();
+        }
 #else
         if ((s.is_running || s.manual_override) &&
             (!valid || s.imu_calibrating || !s.ultrasonic_enabled || s.servo_pwm_status >= 2U || !s.encoder_valid || !s.encoder_calibrated ||
@@ -326,6 +345,18 @@ void navigation_task(INT code, void *arg)
     for (;;)
     {
         uint32_t now = (uint32_t)(buddy4_time_us() / 1000U);
+#if ROBOT_BODY_SCAN
+        buddy4_snapshot_t imu = {0};
+        uint8_t faults;
+        (void)robot_shared_read_imu(buddy4_time_us(), &imu, &faults);
+        robot_state_lock();
+        RobotState *body_state = robot_state_get();
+        robot_body_scan_step_locked(body_state, &imu, now, &latest_request);
+        body_state->navigation_timestamp_ms = now;
+        robot_state_unlock();
+        (void)tk_dly_tsk(20);
+        continue;
+#endif
         robot_state_lock();
         RobotState *manual = robot_state_get();
         if (manual->manual_override)

@@ -1,10 +1,39 @@
 #include "buddy1.h"
+#include "ultrasonic.h"
+#include "robot_state.h"
+#include "servo.h"
+const ServoPulseProfile servo_pulse_profile = {0, 0, 1000, 1000, 180, 500, 2500};
+const uint16_t servo_stopped_settle_ms = 0;
 #include <tk/tkernel.h>
 #include <pthread.h>
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdarg.h>
+uint64_t buddy4_time_us(void) { return 1000000U; }
+bool ultrasonic_last_observation(UltrasonicObservation *out)
+{
+    *out=(UltrasonicObservation){.status=ECHO_OUT_OF_RANGE,.pulse_us=64000U,
+                                .elapsed_us=65000U,.timestamp_us=900000U};
+    return true;
+}
+int tm_printf(UB *format, ...)
+{
+    char message[160];
+    va_list args;
+    va_start(args,format);
+    int result=vsnprintf(message,sizeof(message),(const char *)format,args);
+    va_end(args);
+    assert(result > 0 && result < (int)sizeof(message));
+    extern int tm_putstring(const UB *text);
+    return tm_putstring((const UB *)message);
+}
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+static RobotState state;
+static pthread_mutex_t state_mutex = PTHREAD_MUTEX_INITIALIZER;
+void robot_state_lock(void) { assert(!pthread_mutex_lock(&state_mutex)); }
+void robot_state_unlock(void) { assert(!pthread_mutex_unlock(&state_mutex)); }
+RobotState *robot_state_get(void) { return &state; }
 static char output[4096];
 static size_t output_used;
 static RuntimeProfile saved;
@@ -125,6 +154,20 @@ int main(void)
     assert(sonar == 0);
     console("ROBOHW AUTO_START");
     assert(strstr(output, "ROBOCMD ERROR"));
+    console("ROBOECHO");
+    assert(strstr(output,"ROBOECHO status=3 pulse_us=64000 elapsed_us=65000 age_ms=100"));
+    console("ROBOSERVO");
+    assert(strstr(output,"ROBOSERVO profile=0 origin_deg=0 origin_us=1000 span_us=1000 span_deg=180 min_us=500 max_us=2500"));
+    console("ROBOPAN 30");
+    assert(!state.servo_hold_active && strstr(output, "ROBOPAN ERROR"));
+    state.application_ready = state.ultrasonic_enabled = state.motor_stopped = 1;
+    console("ROBOPAN 150");
+    assert(state.servo_hold_active && state.servo_hold_angle == 150 &&
+           state.servo_hold_deadline_ms == 46000 && strstr(output, "ROBOPAN OK HOLD"));
+    console("ROBOPAN RELEASE");
+    assert(state.servo_hold_deadline_ms == 1000 && strstr(output, "ROBOPAN OK RELEASE"));
+    console("ROBOPAN 180");
+    assert(state.servo_hold_angle == 150);
     uint8_t stop = 0, received[2];
     assert(buddy1_command_queue(&stop, 1));
     assert(!buddy1_command_queue(&stop, 1));

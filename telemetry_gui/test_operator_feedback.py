@@ -115,6 +115,20 @@ class ScanFeedbackTests(unittest.TestCase):
         request.update(sample(session_id=2),True,11,11)
         self.assertIn("restarted",request.message)
 
+    def test_settled_scan_can_complete_after_twenty_seconds_but_stays_bounded(self):
+        request=StoppedScanRequest()
+        request.queued(sample(),10,10)
+        request.update(sample(scan_status=2,diagnostic_scan=1,scan_progress=1),True,10.3,10.3)
+        request.update(sample(scan_status=2,diagnostic_scan=1,scan_progress=15),True,35,35)
+        self.assertEqual(request.phase,"SCANNING")
+        request.update(sample(profile_sequence=2),True,38,38)
+        self.assertEqual(request.phase,"COMPLETE")
+        request.queued(sample(),50,50)
+        request.update(sample(scan_status=2,diagnostic_scan=1),True,50.2,50.2)
+        request.update(sample(scan_status=2,diagnostic_scan=1),True,91,91)
+        self.assertEqual(request.phase,"TIMED OUT")
+        self.assertIn("40 seconds",request.message)
+
 
 if __name__ == '__main__':
     unittest.main()

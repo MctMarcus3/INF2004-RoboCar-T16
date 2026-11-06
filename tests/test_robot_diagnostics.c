@@ -60,6 +60,28 @@ static void *produce(void *context)
 }
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "--body-vectors"))
+    {
+        uint8_t out[ROBOT_DIAGNOSTIC_BYTES];
+        int64_t rays[][9] = {{1,0,-750,95,-95,35999,401,0,5}, {1,15,0,0,0,100,100,3,3},
+            {1,30,750,-95,95,0,0,2,5}};
+        for (unsigned i=0; i<3; ++i)
+        {
+            size_t size = robot_diagnostics_encode(DIAG_BODY_RAY, DIAG_INFO, 123, i, 1000+i, 0, rays[i], 9, out);
+            assert(size);
+            for (size_t j=0; j<size; ++j) printf("%02x",out[j]);
+            puts("");
+        }
+        for (unsigned mode=1; mode<=2; ++mode)
+        {
+            int64_t values[] = {mode,6,0,1,mode==1?5:31,mode==1?5:31,145,mode==1?100:750,30000};
+            size_t size = robot_diagnostics_encode(DIAG_BODY_STATE, DIAG_INFO, 123, 3+mode, 40000, 0, values, 9, out);
+            assert(size);
+            for (size_t j=0; j<size; ++j) printf("%02x",out[j]);
+            puts("");
+        }
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "--vectors"))
     {
         assert(robot_diagnostics_init());

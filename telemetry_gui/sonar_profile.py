@@ -2,8 +2,8 @@
 
 The sensor reports slant range, not a Cartesian obstacle boundary. This module
 groups adjacent returns by forward-depth continuity so a flat face is not split
-merely because its edge rays travel farther. An acoustic span is shown only
-when both sides of that group have valid, farther neighbouring returns.
+merely because its edge rays travel farther. Width can use measured background
+edges or tentative repeated no-return transitions, with an explicit confidence label.
 Ultrasonic beam spread and 10-degree sampling still prevent a physical-width
 accuracy claim. All floating-point arithmetic here runs on the PC only.
 """
@@ -41,6 +41,13 @@ class ReturnGroup:
 
 
 @dataclass(frozen=True)
+class SampleAngle:
+    """A commanded no-return slot; it is not a measured point in space."""
+    index: int
+    angle_deg: int
+
+
+@dataclass(frozen=True)
 class BoundaryEvidence:
     """Observed depth transition, not a measured physical edge.
 
@@ -50,20 +57,30 @@ class BoundaryEvidence:
     """
     side: str
     inner: ReturnPoint
-    outer: ReturnPoint
+    outer: ReturnPoint | SampleAngle
     depth_cm: float
+    inferred: bool = False
+    corrected_angle_interval: tuple | None = None
+    corrected_lateral_interval: tuple | None = None
+    corrected_midpoint: float | None = None
 
     @property
     def angle_interval(self):
+        if self.corrected_angle_interval is not None:
+            return self.corrected_angle_interval
         return tuple(sorted((self.inner.angle_deg, self.outer.angle_deg)))
 
     @property
     def lateral_interval_cm(self):
+        if self.corrected_lateral_interval is not None:
+            return self.corrected_lateral_interval
         return tuple(sorted(self.depth_cm / math.tan(math.radians(angle))
                             for angle in self.angle_interval))
 
     @property
     def midpoint_right_cm(self):
+        if self.corrected_midpoint is not None:
+            return self.corrected_midpoint
         return self.depth_cm / math.tan(math.radians(sum(self.angle_interval) / 2))
 
 
@@ -86,17 +103,24 @@ class ProfileAnalysis:
     estimated_width_cm: float | None = None
     observed_span_cm: float | None = None
     boundaries: tuple = ()
+    calibration_label: str = ""
+    sample_order: tuple = ()
 
     @property
     def adjacent_segments(self):
         """Only observed, consecutive slots in a single depth-continuous group."""
         return tuple((first, second) for group in self.groups
                      for first, second in zip(group.points, group.points[1:])
-                     if second.index == first.index + 1)
+                     if ((self.sample_order.index(second.index) == self.sample_order.index(first.index)+1)
+                         if self.sample_order else second.index == first.index + 1))
 
     @property
     def foreground(self):
         return self.groups[self.foreground_index] if self.foreground_index is not None else None
+
+    @property
+    def inferred_edges(self):
+        return tuple(edge.side for edge in self.boundaries if edge.inferred)
 
 
 def depth_tolerance(depth_cm):
@@ -149,7 +173,8 @@ def scan_point_label(point, data):
 
 
 def analyze_profile(distances, *, current=True, age_ms=0, ready=True, scanning=False,
-                    hardware_enabled=True, servo_pwm_status=0, scan_pwm_fault=False, coarse=False):
+                    hardware_enabled=True, servo_pwm_status=0, scan_pwm_fault=False, coarse=False,
+                    no_return_mask=0):
     """Return a bounded interpretation of exactly thirteen filtered ranges.
 
     Missing/invalid rays split groups and never count as observed free space.
@@ -186,6 +211,10 @@ def analyze_profile(distances, *, current=True, age_ms=0, ready=True, scanning=F
     equal_ranges = (len(points) >= 5 and max(p.range_cm for p in points) -
                     min(p.range_cm for p in points) <= max(2, .04 * median(p.range_cm for p in points)))
     codes = []
+    if (type(no_return_mask) is not int or not 0 <= no_return_mask < 1 << len(ANGLES) or
+            any(no_return_mask & (1 << i) and value != 0 for i,value in enumerate(values))):
+        codes.append("invalid_no_return_evidence")
+        no_return_mask = 0
     if servo_pwm_status in (2, 3, 4, 5):
         codes.append("servo_signal_fault")
     if scan_pwm_fault:
@@ -220,6 +249,16 @@ def analyze_profile(distances, *, current=True, age_ms=0, ready=True, scanning=F
                 continue
             neighbour = indexed[neighbour_index]
             if neighbour is None:
+                step = -1 if side == "right" else 1
+                second = neighbour_index + step
+                if (0 <= second < len(indexed) and no_return_mask & (1 << neighbour_index) and
+                        no_return_mask & (1 << second)):
+                    edge = BoundaryEvidence(side,endpoint,SampleAngle(neighbour_index,ANGLES[neighbour_index]),
+                                            foreground.depth_cm,True)
+                    edges.append(edge.angle_interval)
+                    boundaries.append(edge)
+                    codes.append("inferred_no_return_"+side)
+                    continue
                 codes.append("missing_neighbour_" + side)
                 continue
             if neighbour.forward_cm <= endpoint.forward_cm + depth_tolerance(endpoint.forward_cm):
@@ -228,7 +267,11 @@ def analyze_profile(distances, *, current=True, age_ms=0, ready=True, scanning=F
             edges.append(tuple(sorted((endpoint.angle_deg, neighbour.angle_deg))))
             boundaries.append(BoundaryEvidence(side, endpoint, neighbour, foreground.depth_cm))
         bounded = len(edges) == 2 and len(foreground.points) >= 2
-        if usable and bounded and not equal_ranges:
+        # Similar slant ranges flag uncertain bearing, but do not erase two
+        # independently bracketed transitions. A small finite target inside a
+        # wide beam can produce a constant-range cluster. The result remains
+        # an uncalibrated detection estimate; missing edges still suppress it.
+        if usable and bounded:
             span = observed_span
             # Each transition lies somewhere between two sampled angles. A
             # midpoint projection gives a useful estimate without pretending we
@@ -279,6 +322,9 @@ def analyze_profile(distances, *, current=True, age_ms=0, ready=True, scanning=F
     elif "invalid_profile_length" in codes:
         reason = "The profile does not contain all thirteen angle slots."
         suggestion = "Check the binary protocol/schema and rerun a stopped scan."
+    elif "invalid_no_return_evidence" in codes:
+        reason = "No-return evidence conflicts with the measured samples."
+        suggestion = "Check matching firmware/dashboard revisions and acquire a new scan."
     elif "no_valid_returns" in codes:
         reason = "No usable echo returns were received."
         suggestion = "Check sensor wiring, power, the ECHO gate, target distance and target material."
@@ -286,19 +332,21 @@ def analyze_profile(distances, *, current=True, age_ms=0, ready=True, scanning=F
         reason = "Five-point coarse sweep only; object width and side clearance are not established."
         suggestion = "Inspect the five returns. Use Scan while stopped for a separate detailed profile if needed."
     elif width_available:
-        reason = ("Both transitions were observed, but an angled/noisy face does not support the flat-face width model."
+        reason = ("Tentative edges inferred from repeated no-return samples; width has low confidence."
+                  if any(edge.inferred for edge in boundaries) else
+                  "Both transitions were observed, but an angled/noisy face does not support the flat-face width model."
                   if "edge_model_inconsistent" in codes else
                   "Both foreground/background transitions were observed.")
         suggestion = "Repeat with a flat box face square to the sensor and compare with a ruler; beam spread remains uncalibrated."
     elif "single_ray" in codes:
         reason = "The nearest return occupies only one angle; its span is unresolved."
-        suggestion = "Use a larger target or move closer, then repeat the scan with background visible on both sides."
+        suggestion = "Use a larger target or move closer, then repeat a full sweep beyond both sides."
     elif any(code.startswith("missing_neighbour") for code in codes):
         reason = "A missing echo beside the nearest group cannot establish an object edge."
-        suggestion = "Expose a reflecting background beyond both box edges and repeat the scan."
+        suggestion = "Repeat a full stopped sweep. An inferred edge needs two adjacent angles with five clean no-return attempts each; isolated invalid echoes remain unknown."
     elif any(code.startswith("scan_limit") for code in codes):
         reason = "The nearest group reaches a scan limit; both object edges are not bracketed."
-        suggestion = "Move the box farther away or centre it so background is visible on both sides."
+        suggestion = "Move the box farther away or centre it so the sweep extends beyond both sides."
     else:
         reason = "The adjacent returns do not establish farther background on both sides."
         suggestion = "Separate the box from background clutter and repeat the stopped scan."
@@ -308,13 +356,15 @@ def analyze_profile(distances, *, current=True, age_ms=0, ready=True, scanning=F
         reason += " Nearly equal ranges form a projected arc, not a verified object outline."
         suggestion = ("Watch the sensor itself rotate through the sweep. A fixed sensor or curved/wide reflector can produce nearly equal slant ranges. "
                       + suggestion)
-    confidence = "Limited: edge midpoints from 10-degree samples; acoustic beam error uncalibrated" if width_available else "Unresolved"
+    confidence = ("Low confidence: edges inferred from repeated no returns; echo loss can mimic an edge; not clearance"
+                  if width_available and any(edge.inferred for edge in boundaries) else
+                  "Limited: edge midpoints from 10-degree samples; acoustic beam error uncalibrated" if width_available else "Unresolved")
     return ProfileAnalysis(points, groups, foreground_index, invalid, usable, width_available,
                            span, tuple(edges), interval, tuple(codes), reason, suggestion,
                            confidence, equal_ranges, estimated_width, observed_span, tuple(boundaries))
 
 
-def analyze_targeted_profile(data, *, current=True):
+def analyze_targeted_profile(data, *, current=True, detailed=False):
     """Stage 3: actual mixed-angle observations, anchored to the fine return.
 
     The firmware publishes a whole-centimetre midpoint estimate in the existing
@@ -325,24 +375,47 @@ def analyze_targeted_profile(data, *, current=True):
     base = analyze_profile(data.get("scan_distances_cm"),current=current,
         age_ms=data.get("profile_age_ms",65535),ready=bool(data.get("profile_ready")),
         scanning=data.get("scan_status") in (1,2),hardware_enabled=bool(data.get("ultrasonic_enabled",True)),
-        servo_pwm_status=data.get("servo_pwm_status",0),scan_pwm_fault=bool(data.get("scan_pwm_fault")),coarse=True)
+        servo_pwm_status=data.get("servo_pwm_status",0),scan_pwm_fault=bool(data.get("scan_pwm_fault")),coarse=not detailed,
+        no_return_mask=data.get("scan_no_return_mask",0) if data.get("feature_revision")==3 else 0)
     fine = fine_points(data)
     start = data.get("fine_start_deg",0)
-    if not start or not fine:
+    if not start or (not fine and not detailed):
         return base
     coarse = {p.angle_deg:p for p in base.points}
     center = min(base.points,key=lambda p:(p.range_cm,abs(p.angle_deg-90))).angle_deg if base.points else start+10
-    seed = min(fine,key=lambda p:(p.range_cm,abs(p.angle_deg-center)))
-    observed = {a:coarse.get(a) for a in (30,60,90,120,150)}
+    seed = min(fine,key=lambda p:(p.range_cm,abs(p.angle_deg-center))) if not detailed else None
+    observed = {a:coarse.get(a) for a in (ANGLES if detailed else (30,60,90,120,150))}
+    no_returns = {30+i*10 for i in range(13) if (detailed or i%3==0) and data.get("feature_revision")==3 and
+                  data.get("scan_no_return_mask",0) & (1 << i)}
     fine_by_angle = {p.angle_deg:p for p in fine}
-    for i in range(5): observed[start+i*5] = fine_by_angle.get(start+i*5)
+    fine_mask = data.get("fine_no_return_mask",0) if data.get("feature_revision")==3 else 0
+    fine_values = data.get("fine_distances_cm", ())
+    fine_mask_ok = (isinstance(fine_values, (list, tuple)) and len(fine_values) == 5 and
+                   all(type(v) is int and 0 <= v <= 400 for v in fine_values) and
+                   type(fine_mask) is int and 0 <= fine_mask < 32 and
+                   all(not fine_mask & (1 << i) or value == 0
+                       for i,value in enumerate(fine_values)))
+    for i in range(5):
+        a = start+i*5
+        observed[a] = fine_by_angle.get(a)
+        no_returns.discard(a)
+        if fine_mask_ok and fine_mask & (1 << i): no_returns.add(a)
     angles = sorted(observed)
     ordered = [observed[a] for a in angles]
+    if detailed:
+        valid_points = [p for p in ordered if p]
+        if not valid_points:
+            return base
+        seed = min(valid_points,key=lambda p:(p.range_cm,abs(p.angle_deg-90)))
     seed_at = angles.index(seed.angle_deg)
     lo = hi = seed_at
     tolerance = depth_tolerance(seed.forward_cm)
-    while lo and ordered[lo-1] and abs(ordered[lo-1].forward_cm-seed.forward_cm) <= tolerance: lo -= 1
-    while hi+1<len(ordered) and ordered[hi+1] and abs(ordered[hi+1].forward_cm-seed.forward_cm) <= tolerance: hi += 1
+    def continuous(candidate, neighbour):
+        reference = neighbour.forward_cm if detailed else seed.forward_cm
+        limit = depth_tolerance(min(candidate.forward_cm, reference)) if detailed else tolerance
+        return abs(candidate.forward_cm-reference) <= limit
+    while lo and ordered[lo-1] and continuous(ordered[lo-1], ordered[lo]): lo -= 1
+    while hi+1<len(ordered) and ordered[hi+1] and continuous(ordered[hi+1], ordered[hi]): hi += 1
     front = tuple(ordered[lo:hi+1])
     foreground = ReturnGroup(front,median(p.forward_cm for p in front),min(p.range_cm for p in front))
     groups = tuple([ReturnGroup((p,),p.forward_cm,p.range_cm) for p in ordered[:lo] if p] +
@@ -351,20 +424,29 @@ def analyze_targeted_profile(data, *, current=True):
     points = tuple(p for p in ordered if p)
     invalid = tuple(i for i,p in enumerate(ordered) if not p)
     gates = {"servo_signal_fault","scan_pwm_fault","hardware_disabled","scan_in_progress",
-             "scan_required","stale_profile","invalid_profile_length"}
+             "scan_required","stale_profile","invalid_profile_length","invalid_no_return_evidence"}
     codes = [code for code in base.reason_codes if code in gates]
+    if not fine_mask_ok: codes.append("invalid_no_return_evidence")
     boundaries, edges = [], []
     for side, inner, exterior in (("right",front[0],lo-1),("left",front[-1],hi+1)):
         if not 0 <= exterior < len(ordered): codes.append("scan_limit_"+side)
-        elif ordered[exterior] is None: codes.append("missing_neighbour_"+side)
+        elif ordered[exterior] is None:
+            second = exterior + (-1 if side=="right" else 1)
+            if (0 <= second < len(angles) and angles[exterior] in no_returns and
+                    angles[second] in no_returns):
+                edge = BoundaryEvidence(side,inner,SampleAngle(exterior,angles[exterior]),foreground.depth_cm,True)
+                boundaries.append(edge)
+                edges.append(edge.angle_interval)
+                codes.append("inferred_no_return_"+side)
+            else: codes.append("missing_neighbour_"+side)
         elif ordered[exterior].forward_cm-inner.forward_cm <= depth_tolerance(inner.forward_cm): codes.append("no_background_"+side)
         else:
             edge = BoundaryEvidence(side,inner,ordered[exterior],foreground.depth_cm)
             boundaries.append(edge)
             edges.append(edge.angle_interval)
-    usable = base.current
+    usable = base.current and fine_mask_ok
     span = max(p.right_cm for p in front)-min(p.right_cm for p in front) if len(front)>1 else None
-    enough_fine = sum(p.index>=13 for p in front)>=2
+    enough_fine = detailed or sum(p.index>=13 for p in front)>=2
     if not enough_fine: codes.append("insufficient_fine_returns")
     if len(front)<2: codes.append("single_ray")
     estimate = interval = None
@@ -381,28 +463,42 @@ def analyze_targeted_profile(data, *, current=True):
     if not usable:
         reason,suggestion = base.reason,base.suggestion
     elif estimate is not None:
-        reason="Stage 3: both foreground/background transitions bracket an uncalibrated flat-face width estimate."
+        reason=("Stage 3: tentative edges inferred from repeated no returns; width has low confidence."
+                if any(edge.inferred for edge in boundaries) else
+                "Stage 3: both foreground/background transitions bracket an uncalibrated flat-face width estimate.")
         suggestion="Compare the estimate and angular sampling bracket against a ruler. Beam spread, mounting and shaft calibration are not included in that bracket."
     elif "insufficient_fine_returns" in codes:
         reason="Stage 3: fewer than two fine returns belong to the selected surface. Location is available; width is unresolved."
         suggestion="Repeat with a broad stationary target and inspect the fine echo validity."
     elif any(code.startswith("scan_limit_") for code in codes):
         reason="Stage 3: the selected surface reaches a scan limit; an outer edge is not observed."
-        suggestion="Centre the target or move it farther away so background is visible beyond both sides."
+        suggestion="Centre the target or move it farther away so the sweep extends beyond both sides."
     elif any(code.startswith("missing_neighbour_") for code in codes):
         reason="Stage 3: a missing echo beside the selected group cannot establish an object edge."
-        suggestion="Use a reflecting background behind both edges and repeat. A timeout is not evidence of clear space."
+        suggestion="Use a full stopped sweep to observe beyond both edges. Two adjacent angles with five clean no-return attempts each can support a tentative edge; faults remain unknown."
     elif any(code.startswith("no_background_") for code in codes):
         sides=", ".join(code.removeprefix("no_background_") for code in codes if code.startswith("no_background_"))
         reason=f"Stage 3: no farther background was observed at the {sides} boundary; width is unresolved."
-        suggestion="Separate the box from clutter and expose background on both sides. The current local window may not include both edges."
+        suggestion="Separate the box from clutter and request a full stopped sweep beyond both sides. The current local window may not include both edges."
     else:
         reason="Stage 3: the sampled surface does not support a consistent flat-face width model."
-        suggestion="Keep the target stationary and square to the robot, then repeat with visible background."
+        suggestion="Keep the target stationary and square to the robot, then repeat a full stopped sweep."
     if equal:
         suggestion += " Nearly equal returns over a wide commanded sweep do not prove physical rotation or a box outline."
-    confidence=(f"Conditional flat-face estimate; edge brackets {edges}; beam error uncalibrated" if estimate is not None
+    confidence=("Low confidence: repeated no-return edges; echo loss can mimic an edge; not clearance"
+                if estimate is not None and any(edge.inferred for edge in boundaries) else
+                f"Conditional flat-face estimate; edge brackets {edges}; beam error uncalibrated" if estimate is not None
                 else "Nearest sampled surface only; width unresolved")
     return ProfileAnalysis(points,groups,foreground_index,invalid,usable,estimate is not None,
         span if estimate is not None else None,tuple(edges),interval,tuple(codes),reason,suggestion,
-        confidence,equal,estimate,span if usable else None,tuple(boundaries))
+        confidence,equal,estimate,span if usable else None,tuple(boundaries),
+        sample_order=tuple(p.index if p else -1-i for i,p in enumerate(ordered)) if detailed else ())
+
+
+def analyze_detailed_profile(data, *, current=True):
+    """Merge the full 13-ray scan with its newer, separately sampled fine rays.
+
+    Fine invalids supersede coarse values at duplicate angles; no-return
+    evidence keeps its typed status. Width still requires both boundaries.
+    """
+    return analyze_targeted_profile(data, current=current, detailed=True)

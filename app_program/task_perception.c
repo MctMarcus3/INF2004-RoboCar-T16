@@ -10,6 +10,7 @@
 #include "buddy4_runtime.h"
 #include "servo.h"
 #include "ultrasonic.h"
+#include "body_scan.h"
 #include <stdlib.h>
 #include <string.h>
 static unsigned median3(unsigned a, unsigned b, unsigned c)
@@ -28,6 +29,10 @@ static unsigned median3(unsigned a, unsigned b, unsigned c)
         c = t;
     }
     return a > b ? a : b;
+}
+static unsigned stopped_delay(unsigned fallback, bool diagnostic)
+{
+    return diagnostic && servo_stopped_settle_ms > fallback ? servo_stopped_settle_ms : fallback;
 }
 static void fine_set(uint8_t *p, unsigned index, unsigned cm)
 {
@@ -49,7 +54,7 @@ static unsigned fine_get(const uint8_t *p, unsigned index)
             value |= 1U << bit;
         }
     }
-    return value;
+    return value <= 400U ? value : 0U;
 }
 static unsigned fine_angle(unsigned center, unsigned index)
 {
@@ -89,6 +94,7 @@ void perception_task(INT code, void *arg)
         unsigned int pwm_fault : 1;
         unsigned int count : 2;
         unsigned int attempts : 3;
+        unsigned int no_returns : 3; /* all five must be clean no-rise timeouts */
         unsigned int failures : 2;
         unsigned int d0 : 9;
         unsigned int d1 : 9;
@@ -96,15 +102,106 @@ void perception_task(INT code, void *arg)
     } scan = {0};
     uint32_t authorization = ultrasonic_authorization_generation();
     uint8_t fine_center = 90;
+    bool fine_edge_focus = false;
+    bool held = false;
+#if ROBOT_BODY_SCAN
+    bool body_owned = false;
+#endif
+    uint32_t held_epoch = 0;
     const unsigned coarse[5] = {0, 3, 6, 9, 12};
     for (;;)
     {
         uint64_t us = buddy4_time_us();
         uint32_t now = (uint32_t)(us / 1000U);
+#if ROBOT_BODY_SCAN
+        robot_state_lock();
+        if (robot_body_scan_active(robot_state_get())) servo_publish_locked(robot_state_get(), 90);
+        robot_state_unlock();
+        if (robot_body_scan_perception(us))
+        {
+            memset(&scan, 0, sizeof(scan));
+            angle = 90;
+            body_owned = true;
+            (void)tk_dly_tsk(2);
+            continue;
+        }
+        if (body_owned)
+        {
+            ultrasonic_cancel();
+            memset(&scan, 0, sizeof(scan));
+            body_owned = false;
+            ready_ms = now + 1000U;
+        }
+#endif
         unsigned pulse = 0;
         unsigned pwm_status = servo_read_pwm_status((INT)angle + ROBOT_SERVO_OFFSET_DEG, &pulse);
         robot_state_lock();
         RobotState *live = robot_state_get();
+        if (robot_servo_hold_owned(live, now))
+        {
+            if (!held || held_epoch != live->servo_hold_epoch)
+            {
+                ultrasonic_cancel();
+                memset(&scan, 0, sizeof(scan));
+                ready_ms = now + stopped_delay(500U, true);
+                held_epoch = live->servo_hold_epoch;
+            }
+            request_sequence = live->scan_request_sequence;
+            angle = live->servo_hold_angle;
+            servo_publish_locked(live, angle);
+            live->range_valid = live->profile_ready = live->profile_valid = 0;
+            live->front_distance_cm = live->apparent_width_available = 0;
+            held = true;
+            robot_state_unlock();
+            /* Settled held-angle echoes are diagnostics only. The forward
+             * range/profile stay invalid throughout, including at 90 degrees.
+             * The owner recheck and 12 us trigger are bounded under the mutex;
+             * echo waiting and diagnostic publication remain outside it. */
+            if ((int32_t)(now - ready_ms) >= 0)
+            {
+                INT held_cm = -1;
+                bool complete = false;
+                if (scan.waiting) complete = ultrasonic_poll((uint32_t)us, &held_cm);
+                else
+                {
+                    robot_state_lock();
+                    RobotState *out = robot_state_get();
+                    if (robot_servo_hold_owned(out, now) && out->servo_hold_epoch == held_epoch &&
+                        ultrasonic_begin((uint32_t)us)) scan.waiting = 1;
+                    robot_state_unlock();
+                }
+                if (complete)
+                {
+                    scan.waiting = 0;
+                    robot_diagnostics_sonar_raw(now, angle, 0, held_cm, 1);
+                    ready_ms = now + 60U;
+                }
+            }
+            (void)tk_dly_tsk(20);
+            continue;
+        }
+        if (held || live->servo_hold_active)
+        {
+            /* Release only our lease; a newer scan requested after local STOP
+             * retains its ownership and starts after this recenter. */
+            if (live->servo_hold_epoch == live->control_epoch)
+            {
+                live->diagnostic_scan = 0;
+                live->scan_status = SCAN_ABORTED;
+            }
+            live->servo_hold_active = 0;
+            held = false;
+            ultrasonic_cancel();
+            memset(&scan, 0, sizeof(scan));
+            angle = 90;
+            ready_ms = now + stopped_delay(200U, true);
+            servo_publish_locked(live, angle);
+            live->range_valid = live->profile_ready = live->profile_valid = 0;
+            live->front_distance_cm = live->apparent_width_available = live->scan_phase = 0;
+            robot_state_unlock();
+            (void)tk_dly_tsk(2);
+            continue;
+        }
         live->servo_pwm_status = pwm_status;
         live->servo_pulse_us = pulse;
         if (scan.stage) {
@@ -127,7 +224,7 @@ void perception_task(INT code, void *arg)
             request_sequence = s.scan_request_sequence;
             angle = 90;
 
-            ready_ms = now + 200U;
+            ready_ms = now + stopped_delay(200U, s.diagnostic_scan);
             robot_state_lock();
             RobotState *out = robot_state_get();
             out->range_valid = out->profile_valid = out->profile_ready = 0;
@@ -161,6 +258,7 @@ void perception_task(INT code, void *arg)
             scan.waiting = 0;
             scan.count = 0;
             scan.attempts = 0;
+            scan.no_returns = 0;
             scan.centering = 0;
             ultrasonic_cancel();
             angle = 90;
@@ -194,10 +292,11 @@ void perception_task(INT code, void *arg)
             scan.centering = 0;
             scan.count = 0;
             scan.attempts = 0;
+            scan.no_returns = 0;
             scan.pwm_fault = 0;
             angle = 30;
 
-            ready_ms = now + 200U;
+            ready_ms = now + stopped_delay(200U, s.diagnostic_scan);
             robot_state_lock();
             RobotState *out = robot_state_get();
             if (robot_scan_owned(out, request_sequence) &&
@@ -293,6 +392,7 @@ void perception_task(INT code, void *arg)
             continue;
         }
         ++scan.attempts;
+        if (cm == ULTRASONIC_NO_RETURN) ++scan.no_returns;
         if (cm > 0)
         {
             if (scan.count == 0U)
@@ -318,6 +418,7 @@ void perception_task(INT code, void *arg)
             continue;
         }
         unsigned filtered = scan.count == 3U ? median3(scan.d0, scan.d1, scan.d2) : 0U;
+        bool no_return = !filtered && scan.attempts == 5U && scan.no_returns == 5U;
         robot_diagnostics_sonar_ray(now, angle, scan.stage, filtered, scan.count, scan.attempts);
         robot_state_lock();
         if (robot_scan_owned(robot_state_get(), request_sequence) &&
@@ -326,7 +427,7 @@ void perception_task(INT code, void *arg)
         unsigned ray = scan.stage == 1 ? coarse[scan.index] : scan.index;
         if (scan.stage == 2)
         {
-            fine_set(fine, scan.index, filtered);
+            fine_set(fine, scan.index, no_return ? OBSTACLE_NO_RETURN : filtered);
             robot_state_lock();
             RobotState *out = robot_state_get();
             if (robot_scan_owned(out, request_sequence) &&
@@ -337,6 +438,7 @@ void perception_task(INT code, void *arg)
         else
         {
             obstacle_distance_set(rays, ray, filtered);
+            if (no_return) (void)obstacle_no_return_set(rays,ray);
             scan.visited |= 1U << ray;
             unsigned count = 0;
             for (unsigned i = 0; i < 13U; ++i)
@@ -357,6 +459,7 @@ void perception_task(INT code, void *arg)
         }
         scan.count = 0;
         scan.attempts = 0;
+        scan.no_returns = 0;
         bool found = false;
         while (!found && scan.stage)
         {
@@ -365,6 +468,7 @@ void perception_task(INT code, void *arg)
                 !scan.pwm_fault && obstacle_profile_analyze(rays).valid)
             {
                 fine_center = obstacle_profile_analyze(rays).closest_angle;
+                fine_edge_focus = false; /* Mission localisation retains its existing window. */
                 scan.stage = 2;
                 scan.index = 0;
             }
@@ -377,6 +481,10 @@ void perception_task(INT code, void *arg)
             {
                 ObstacleProfile before = obstacle_profile_analyze(rays);
                 fine_center = before.valid ? before.closest_angle : 90U;
+                unsigned edge = scan.pwm_fault ? 0U :
+                    obstacle_refinement_center(rays, (request_sequence & 1U) == 0U);
+                fine_edge_focus = edge != 0U;
+                if (fine_edge_focus) fine_center = edge;
                 scan.stage = 2;
                 scan.index = 0;
             }
@@ -416,7 +524,7 @@ void perception_task(INT code, void *arg)
                         fine_closest_angle = a;
                     }
                 }
-                if (fine_closest)
+                if (fine_closest && !fine_edge_focus)
                 {
                     profile.closest_cm = fine_closest;
                     profile.closest_angle = fine_closest_angle;
@@ -501,7 +609,7 @@ void perception_task(INT code, void *arg)
                 scan.count = 0;
                 angle = 90;
 
-                ready_ms = now + 200U;
+                ready_ms = now + stopped_delay(200U, s.diagnostic_scan);
                 break;
             }
             if (scan.stage == 1)
@@ -527,7 +635,7 @@ void perception_task(INT code, void *arg)
             unsigned next = scan.stage == 2 ? fine_angle(fine_center, scan.index) : 30U + ray * 10U;
             unsigned delta = next > angle ? next - angle : angle - next;
 
-            ready_ms = now + 60U + 2U * delta;
+            ready_ms = now + stopped_delay(60U + 2U * delta, s.diagnostic_scan);
             robot_state_lock();
             RobotState *out = robot_state_get();
             if (robot_scan_owned(out, request_sequence) &&

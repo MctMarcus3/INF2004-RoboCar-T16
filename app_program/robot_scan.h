@@ -3,6 +3,7 @@
 #include "robot_state.h"
 #include "navigation_logic.h"
 #include "robot_time.h"
+#include "robot_hardware.h"
 enum
 {
     SCAN_IDLE,
@@ -14,9 +15,39 @@ enum
     SCAN_DISABLED,
     SCAN_ABORTED
 };
+/* Caller owns RobotState. Existing pulse limits are unchanged. The perception
+ * task remains the sole servo owner. Local STOP revokes the epoch/diagnostic
+ * ownership; a lost USB connection cannot extend the 45-second lease. */
+static inline bool robot_servo_hold_request_locked(RobotState *s, unsigned angle, uint32_t now)
+{
+    if (ROBOT_BODY_SCAN || (angle != 30U && angle != 90U && angle != 150U) ||
+        !s->application_ready || !s->ultrasonic_enabled || s->imu_calibrating ||
+        s->is_running || s->manual_override || !s->motor_stopped || s->motion_busy ||
+        s->auto_scan_enabled || (s->diagnostic_scan && !s->servo_hold_active)) return false;
+    ++s->control_epoch;
+    s->servo_hold_active = s->diagnostic_scan = 1;
+    s->servo_hold_angle = angle;
+    s->servo_hold_epoch = s->control_epoch;
+    s->servo_hold_deadline_ms = now + 45000U;
+    s->scan_status = SCAN_ACQUIRING;
+    s->range_valid = s->profile_ready = s->profile_valid = s->width_valid = 0;
+    s->apparent_width_available = s->front_distance_cm = 0;
+    s->left_clearance_cm = s->right_clearance_cm = 0;
+    s->scan_progress = s->scan_phase = s->scan_elapsed_ms = 0;
+    return true;
+}
+static inline bool robot_servo_hold_owned(const RobotState *s, uint32_t now)
+{
+    return s->servo_hold_active && s->diagnostic_scan && s->ultrasonic_enabled &&
+        s->application_ready && !s->is_running && !s->manual_override &&
+        s->motor_stopped && !s->motion_busy && !s->imu_calibrating && !s->auto_scan_enabled &&
+        s->servo_hold_epoch == s->control_epoch &&
+        (int32_t)(s->servo_hold_deadline_ms - now) > 0;
+}
 /* Caller owns RobotState mutex. Diagnostic scan cannot acquire motor ownership. */
 static inline bool robot_scan_request_locked(RobotState *s)
 {
+    if (ROBOT_BODY_SCAN) return false;
     if (!s->ultrasonic_enabled)
     {
         s->scan_status = SCAN_DISABLED;
@@ -46,10 +77,10 @@ enum { AUTO_SCAN_OFF, AUTO_SCAN_WAITING, AUTO_SCAN_SCANNING, AUTO_SCAN_MANUAL,
 static inline void robot_auto_scan_configure_locked(RobotState *s, bool enabled,
                                                      unsigned offset, uint32_t now)
 {
-    s->auto_scan_enabled = enabled;
+    s->auto_scan_enabled = enabled && !ROBOT_BODY_SCAN;
     s->auto_scan_period_offset = offset <= 118U ? offset : 2U;
     s->auto_scan_next_ms = now;
-    s->auto_scan_state = enabled ? AUTO_SCAN_WAITING : AUTO_SCAN_OFF;
+    s->auto_scan_state = s->auto_scan_enabled ? AUTO_SCAN_WAITING : AUTO_SCAN_OFF;
 }
 static inline bool robot_auto_scan_step_locked(RobotState *s, uint32_t now)
 {
@@ -76,7 +107,7 @@ static inline bool robot_auto_scan_step_locked(RobotState *s, uint32_t now)
 }
 static inline bool robot_scan_owned(const RobotState *s, uint16_t sequence)
 {
-    return s->ultrasonic_enabled && !s->imu_calibrating && s->motor_stopped && !s->motion_busy &&
+    return !s->servo_hold_active && s->ultrasonic_enabled && !s->imu_calibrating && s->motor_stopped && !s->motion_busy &&
            s->scan_request_sequence == sequence &&
            ((s->diagnostic_scan && !s->is_running && !s->manual_override) ||
             (s->is_running && s->nav_state == NAV_SCAN));

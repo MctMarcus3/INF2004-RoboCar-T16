@@ -36,7 +36,7 @@ static struct
     unsigned int command_used : BUDDY1_COMMAND_LENGTH_BITS;
     unsigned int command_expected : BUDDY1_COMMAND_LENGTH_BITS;
 } state;
-static Buddy1Link link;
+static Buddy1Link link_snapshot;
 
 static uint32_t boot_session(void)
 {
@@ -60,9 +60,9 @@ static uint32_t boot_session(void)
 
 void buddy1_network_link(bool wifi, uint32_t ip, unsigned phase)
 {
-    link.wifi_connected = wifi;
-    link.ip_addr = ip;
-    link.wifi_phase = phase & 7U;
+    link_snapshot.wifi_connected = wifi;
+    link_snapshot.ip_addr = ip;
+    link_snapshot.wifi_phase = phase & 7U;
 }
 int buddy1_connected(void)
 {
@@ -213,10 +213,10 @@ void buddy1_network_poll(void)
 {
     uint32_t now = sys_now();
     reconfigure(now);
-    link.configured = state.configured;
+    link_snapshot.configured = state.configured;
     if (!state.configured)
     {
-        buddy1_link_publish(&link);
+        buddy1_link_publish(&link_snapshot);
         return;
     }
     if (!client)
@@ -224,7 +224,7 @@ void buddy1_network_poll(void)
         client = mqtt_client_new();
         if (!client)
         {
-            buddy1_link_publish(&link);
+            buddy1_link_publish(&link_snapshot);
             return;
         }
         uint32_t session = boot_session();
@@ -232,7 +232,7 @@ void buddy1_network_poll(void)
         snprintf(session_name, sizeof(session_name), "csc16-%08lx", (unsigned long)session);
         robot_heartbeat_encode(session, 0, 0, false, will_message);
     }
-    if (!link.wifi_connected)
+    if (!link_snapshot.wifi_connected)
     {
         if (state.connected || state.connecting)
         {
@@ -244,8 +244,8 @@ void buddy1_network_poll(void)
             state.resolving = 0;
             dns_generation++;
         }
-        link.mqtt_connected = 0;
-        buddy1_link_publish(&link);
+        link_snapshot.mqtt_connected = 0;
+        buddy1_link_publish(&link_snapshot);
         return;
     }
     if ((state.connecting || state.resolving) && now - connect_at >= 5000U)
@@ -355,7 +355,7 @@ void buddy1_network_poll(void)
             next_diagnostics = now + 50U;
         }
     }
-    link.mqtt_connected = state.connected && state.subscribed;
-    buddy1_link_publish(&link);
+    link_snapshot.mqtt_connected = state.connected && state.subscribed;
+    buddy1_link_publish(&link_snapshot);
 }
 #endif

@@ -6,6 +6,7 @@
 #include "robot_time.h"
 #include "line_follow_test.h"
 #include "navigation_logic.h"
+#include "body_scan.h"
 /* Each independent arming prerequisite occupies one bit. This diagnostic mask
  * reports facts; receiving it never grants local permission or moves motors. */
 enum
@@ -28,6 +29,9 @@ enum
 static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_snapshot_t *imu,
                                             uint32_t now)
 {
+#if ROBOT_BODY_SCAN
+    return robot_body_scan_blockers(s, imu, now);
+#else
     unsigned flags = ROBOT_MQTT_MANUAL_TEST ? 0U : BLOCK_ASSESSMENT;
     if (!s->application_ready)
     {
@@ -94,5 +98,6 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
         flags |= BLOCK_SCAN;
     }
     return flags;
+#endif
 }
 #endif

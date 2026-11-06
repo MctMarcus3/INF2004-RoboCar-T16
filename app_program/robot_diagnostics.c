@@ -28,7 +28,7 @@ static const DiagnosticField imu_fields[] = {
     F(32, 0, UINT32_MAX), F(32, 0, UINT32_MAX), F(32, 0, UINT32_MAX), F(32, 0, UINT32_MAX),
     F(16, 0, 65535)};
 static const DiagnosticField navigation_fields[] = {
-    F(4, 0, 14),     F(3, 0, 6),      F(1, 0, 1),      F(1, 0, 1),
+    F(4, 0, 15),     F(3, 0, 6),      F(1, 0, 1),      F(1, 0, 1),
     F(1, 0, 1),      F(5, 0, 31),     F(14, 0, 16383), F(32, 0, UINT32_MAX),
     F(16, 0, 65535), F(16, 0, 65535), F(16, 0, 65535)};
 static const DiagnosticField sonar_raw_fields[] = {F(8, 0, 180), F(2, 0, 3), F(9, 0, 400),
@@ -47,6 +47,12 @@ static const DiagnosticField imu_raw_fields[] = {
 #undef F
 static const DiagnosticField imu_event_fields[] = {
     {8, 0, 255}, {7, 0, 127}, {32, 0, UINT32_MAX}, {32, 0, UINT32_MAX}};
+static const DiagnosticField body_ray_fields[] = {
+    {16, 0, 65535}, {5, 0, 30}, {11, -900, 900}, {12, -2000, 2000},
+    {12, -2000, 2000}, {16, 0, 35999}, {9, 0, 401}, {2, 0, 3}, {3, 1, 5}};
+static const DiagnosticField body_state_fields[] = {
+    {1, 1, 2}, {3, 0, 7}, {4, 0, 13}, {16, 0, 65535}, {5, 0, 31},
+    {5, 5, 31}, {9, 50, 400}, {10, 100, 750}, {17, 0, 120000}};
 static const DiagnosticField *const schemas[] = {NULL,
                                                  network_fields,
                                                  motor_fields,
@@ -59,7 +65,9 @@ static const DiagnosticField *const schemas[] = {NULL,
                                                  command_fields,
                                                  statistics_fields,
                                                  imu_raw_fields,
-                                                 imu_event_fields};
+                                                 imu_event_fields,
+                                                 body_ray_fields,
+                                                 body_state_fields};
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 static const uint8_t schema_counts[] = {0,
                                         COUNT(network_fields),
@@ -73,7 +81,9 @@ static const uint8_t schema_counts[] = {0,
                                         COUNT(command_fields),
                                         COUNT(statistics_fields),
                                         COUNT(imu_raw_fields),
-                                        COUNT(imu_event_fields)};
+                                        COUNT(imu_event_fields),
+                                        COUNT(body_ray_fields),
+                                        COUNT(body_state_fields)};
 _Static_assert(COUNT(schemas) == COUNT(schema_counts), "Diagnostic schema/count mismatch");
 static atomic_int queue_mutex;
 static atomic_uint boot_session;
@@ -322,6 +332,14 @@ void robot_diagnostics_imu_raw(const imu_sample_t *sample)
     (void)robot_diagnostics_log(DIAG_IMU_OWNER, DIAG_IMU_RAW, DIAG_DEBUG, now, values,
                                 COUNT(values));
 }
+#if ROBOT_BODY_SCAN
+bool robot_diagnostics_body_ray(uint32_t now, const BodyScanRay *ray)
+{
+    int64_t values[] = {ray->run, ray->index, ray->target_ddeg, ray->left_mm, ray->right_mm,
+        ray->heading_cd, ray->packed_cm, ray->valid_samples, ray->attempts};
+    return robot_diagnostics_log(DIAG_PERCEPTION_OWNER, DIAG_BODY_RAY, DIAG_INFO, now, values, COUNT(values));
+}
+#endif
 void robot_diagnostics_snapshot(uint32_t now, const RobotState *s, const buddy4_snapshot_t *imu,
                                 uint8_t faults)
 {
@@ -344,6 +362,13 @@ void robot_diagnostics_snapshot(uint32_t now, const RobotState *s, const buddy4_
     }
     if (due)
     {
+#if ROBOT_BODY_SCAN
+        int64_t body_values[] = {body_scan_profile[0], s->body_scan_phase, s->body_scan_reason,
+            s->body_scan_run, s->body_scan_index, BODY_RAYS, body_scan_profile[5], body_scan_profile[1],
+            s->body_scan_elapsed_ms};
+        (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_BODY_STATE, DIAG_INFO,
+            now, body_values, COUNT(body_values));
+#endif
         int64_t motors[] = {s->left_target_dcms,
                             s->right_target_dcms,
                             s->left_speed_dcms,

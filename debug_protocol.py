@@ -10,7 +10,7 @@ MAX_BYTES = 48
 SEVERITIES = ("DEBUG", "INFO", "WARNING", "ERROR")
 HEADER = (("magic",8,0,255),("session_id",32,1,0xffffffff),
           ("sequence",16,0,65535),("uptime_ms",32,0,0xffffffff),
-          ("kind",4,1,12),("severity",2,0,3),("dropped",16,0,65535))
+          ("kind",4,1,14),("severity",2,0,3),("dropped",16,0,65535))
 
 SCHEMAS = {
  1: ("network", "link_status", (
@@ -35,7 +35,7 @@ SCHEMAS = {
      ("read_errors",32,0,0xffffffff),("deadline_misses",32,0,0xffffffff),
      ("max_execution_us",32,0,0xffffffff),("max_release_lateness_us",32,0,0xffffffff),("age_ms",16,0,65535))),
  5: ("navigation", "state_safety", (
-     ("nav_state",4,0,14),("action",3,0,6),("running",1,0,1),("manual",1,0,1),
+     ("nav_state",4,0,15),("action",3,0,6),("running",1,0,1),("manual",1,0,1),
      ("safety_stop",1,0,1),("faults",5,0,31),("start_blockers",14,0,16383),
      ("control_epoch",32,0,0xffffffff),("motion_sequence",16,0,65535),
      ("profile_sequence",16,0,65535),("scan_request_sequence",16,0,65535))),
@@ -59,6 +59,14 @@ SCHEMAS = {
      ("valid",1,0,1))),
  12: ("imu", "motion_hump_event", (
      ("flags",8,0,255),("state",7,0,127),("completed_humps",32,0,0xffffffff),("impact_count",32,0,0xffffffff))),
+ 13: ("ultrasonic", "body_scan_ray", (
+     ("run",16,0,65535),("index",5,0,30),("target_ddeg",11,-900,900),
+     ("left_mm",12,-2000,2000),("right_mm",12,-2000,2000),("heading_cd",16,0,35999),
+     ("packed_cm",9,0,401),("valid_samples",2,0,3),("attempts",3,1,5))),
+ 14: ("navigation", "body_scan_state", (
+     ("mode",1,1,2),("phase",3,0,7),("reason",4,0,13),("run",16,0,65535),
+     ("index",5,0,31),("expected_rays",5,5,31),("track_mm",9,50,400),
+     ("span_ddeg",10,100,750),("elapsed_ms",17,0,120000))),
 }
 
 
@@ -133,6 +141,20 @@ def decode_diagnostic(payload):
             "object edges unresolved; inspect raw rays, background and physical servo motion")
     if kind==9:
         fields["outcome_label"]=("accepted","rejected","malformed","gated / busy")[fields["outcome"]]
+    if kind==13:
+        cm=fields["packed_cm"]
+        if ((1 <= cm <= 400 and fields["valid_samples"] != 3) or
+                (cm == 401 and (fields["valid_samples"] or fields["attempts"] != 5))):
+            raise ValueError("Invalid body-scan sample evidence")
+        fields["range_state"]="no_return" if cm==401 else "valid" if cm else "unknown"
+    if kind==14:
+        mode=fields["mode"]
+        if fields["expected_rays"] != (5 if mode==1 else 31) or fields["span_ddeg"] != (100 if mode==1 else 750):
+            raise ValueError("Inconsistent body-scan profile")
+        fields["phase_label"]=("WAIT","MOVING","SETTLING","ACQUIRING","LOGGING","RETURNING","DONE","ABORTED")[fields["phase"]]
+        fields["reason_label"]=("none","local stop","link lost","encoder invalid","IMU invalid",
+            "servo/sensor disabled","time/progress limit","translation/travel limit","motion fault",
+            "return too close","ray logging failed","control stale","sensor fault","ownership revoked")[fields["reason"]]
     return dict(source="pico",diagnostic_version=1,session_id=header["session_id"],
                 sequence=header["sequence"],uptime_ms=header["uptime_ms"],
                 subsystem=subsystem,severity=SEVERITIES[header["severity"]],event=event,

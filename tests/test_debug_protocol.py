@@ -19,6 +19,13 @@ for kind,(_,_,schema) in p.SCHEMAS.items():
     for iteration in range(150):
         values={name:rng.randint(low,high) for name,bits,low,high in schema}
         if kind==3: values['barcode']=rng.choice([*range(39),63])
+        if kind==13:
+            values['packed_cm']=rng.choice((0,100,401))
+            values['valid_samples']=3 if values['packed_cm']==100 else 0
+            values['attempts']=5
+        if kind==14:
+            values['expected_rays']=5 if values['mode']==1 else 31
+            values['span_ddeg']=100 if values['mode']==1 else 750
         packet=p.encode_diagnostic(kind,values,sequence=rng.randrange(65536),uptime_ms=rng.randrange(1<<32))
         assert len(packet)==p.WIRE_BYTES[kind]<=p.MAX_BYTES
         result=p.decode_diagnostic(packet)
@@ -43,7 +50,7 @@ for bad in (b'',b'{}',bytes([0xd4])*14):
     try:p.decode_diagnostic(bad)
     except ValueError:pass
     else:raise AssertionError('Invalid header accepted')
-print('Diagnostic protocol: twelve exact variable-length minimum-bit records,1800 round trips, C golden, range/padding/source routing rejection passed; independent of liveness.')
+print('Diagnostic protocol: fourteen exact records,2100 round trips, C golden, range/padding/source routing rejection passed; independent of liveness.')
 
 # Decode actual C snapshot output, independently of the Python reference encoder.
 exe=Path(__file__).with_name("test_robot_diagnostics.exe" if os.name=="nt" else "test_robot_diagnostics")

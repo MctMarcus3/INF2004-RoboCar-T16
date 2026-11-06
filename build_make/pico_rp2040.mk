@@ -20,6 +20,33 @@ SMP ?= 0
 BUDDY1 ?= 0
 MQTT_MANUAL_TEST ?= 0
 LINE_FOLLOW_TEST ?= 0
+SERVO_WIDE_TRIAL ?= 0
+SERVO_RESTRICTED_TRIAL ?= 0
+BODY_SCAN ?= 0
+BODY_PWM_LIMIT ?= 25
+ifneq ($(filter $(BODY_PWM_LIMIT),25 35),$(BODY_PWM_LIMIT))
+$(error BODY_PWM_LIMIT must be 25 or 35)
+endif
+ifeq ($(BODY_SCAN)$(BODY_PWM_LIMIT),035)
+$(error BODY_PWM_LIMIT=35 requires a separate body-scan image)
+endif
+ifneq ($(filter $(BODY_SCAN),0 1 2),$(BODY_SCAN))
+$(error BODY_SCAN must be 0, 1 or 2)
+endif
+ifneq ($(BODY_SCAN),0)
+ifneq ($(SERVO_RESTRICTED_TRIAL)$(SERVO_WIDE_TRIAL)$(MQTT_MANUAL_TEST)$(LINE_FOLLOW_TEST),1000)
+$(error Body scanning requires only the restricted servo profile)
+endif
+endif
+ifneq ($(filter $(SERVO_WIDE_TRIAL),0 1),$(SERVO_WIDE_TRIAL))
+$(error SERVO_WIDE_TRIAL must be 0 or 1)
+endif
+ifneq ($(filter $(SERVO_RESTRICTED_TRIAL),0 1),$(SERVO_RESTRICTED_TRIAL))
+$(error SERVO_RESTRICTED_TRIAL must be 0 or 1)
+endif
+ifeq ($(SERVO_WIDE_TRIAL)$(SERVO_RESTRICTED_TRIAL),11)
+$(error Servo wide and restricted trials are mutually exclusive)
+endif
 ifneq ($(filter $(LINE_FOLLOW_TEST),0 1),$(LINE_FOLLOW_TEST))
 $(error LINE_FOLLOW_TEST must be 0 or 1)
 endif
@@ -252,6 +279,10 @@ CFLAGS := -mcpu=cortex-m0plus -mthumb -ffreestanding\
     -mfloat-abi=soft \
 
 CFLAGS += -DBUDDY1=$(BUDDY1) -DROBOT_MQTT_MANUAL_TEST=$(MQTT_MANUAL_TEST) -DROBOT_LINE_FOLLOW_TEST=$(LINE_FOLLOW_TEST) -I"../app_program"
+CFLAGS += -DROBOT_SERVO_WIDE_TRIAL=$(SERVO_WIDE_TRIAL)
+CFLAGS += -DROBOT_SERVO_RESTRICTED_TRIAL=$(SERVO_RESTRICTED_TRIAL)
+CFLAGS += -DROBOT_BODY_SCAN=$(BODY_SCAN)
+CFLAGS += -DROBOT_BODY_SCAN_PWM_LIMIT=$(BODY_PWM_LIMIT)
 
 ASFLAGS := -mcpu=cortex-m0plus -mthumb -ffreestanding\
     -x assembler-with-cpp \
@@ -299,7 +330,7 @@ endif
 # before any recipe executes.
 ################################################################################
 
-PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)-buddy1$(BUDDY1)-manual$(MQTT_MANUAL_TEST)-line$(LINE_FOLLOW_TEST)
+PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)-buddy1$(BUDDY1)-manual$(MQTT_MANUAL_TEST)-line$(LINE_FOLLOW_TEST)-servowide$(SERVO_WIDE_TRIAL)-servorestricted$(SERVO_RESTRICTED_TRIAL)-body$(BODY_SCAN)-bodypwm$(BODY_PWM_LIMIT)
 PROFILE_FILE := .build_profile
 
 ifneq ($(strip $(shell cat $(PROFILE_FILE) 2>/dev/null)),$(PROFILE_ID))

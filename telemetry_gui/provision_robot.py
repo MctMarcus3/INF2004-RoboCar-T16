@@ -33,7 +33,8 @@ def transact(port, command, expected_prefix, timeout=12):
     """Read only the defined ACK; do not expose arbitrary serial output."""
     accepted = {b"ROBOCFG": {b"ROBOCFG OK RAM", b"ROBOCFG OK SAVED"},
                 b"ROBOSAVE": {b"ROBOSAVE OK SAVED"},
-                b"ROBOSONAR": {b"ROBOSONAR OK"}}.get(expected_prefix, set())
+                b"ROBOSONAR": {b"ROBOSONAR OK"},
+                b"ROBOPAN": {b"ROBOPAN OK HOLD", b"ROBOPAN OK RELEASE"}}.get(expected_prefix, set())
     if not accepted:
         raise ValueError("Unsupported USB operation")
     with serial.Serial(port, 115200, timeout=.15, write_timeout=2) as connection:

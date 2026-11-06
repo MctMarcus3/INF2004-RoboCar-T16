@@ -75,6 +75,7 @@ class Dashboard(QMainWindow):
         self.event_drops = 0
         self.manual = ManualSession()
         self.debug_logs = DebugLogStore()
+        self._body_scan_snapshot = None
         self._last_robot_status = None
         self._last_manual_operation = None
         self._manual_arm_started = None
@@ -211,7 +212,7 @@ class Dashboard(QMainWindow):
             ("fine_window", "Fine region · 5° steps"),
             ("fine_sample_0", "Fine reading F1"), ("fine_sample_1", "Fine reading F2"),
             ("fine_sample_2", "Fine reading F3"), ("fine_sample_3", "Fine reading F4"),
-            ("fine_sample_4", "Fine reading F5"), ("fine_location", "Fine localisation"),
+            ("fine_sample_4", "Fine reading F5"), ("fine_location", "Fine minimum return"),
             ("scan_duration_ms", "Last completed scan duration"), ("auto_scan_period_ms", "Auto scan minimum interval"),
             ("auto_scan_state", "Auto scan state"), ("servo_pwm_status", "Servo signal registers"),
             ("servo_pulse_us", "Servo pulse compare register"),
@@ -223,7 +224,7 @@ class Dashboard(QMainWindow):
         sonar_info.setMinimumWidth(260)
         info_scroll, info_layout = self._scroll_page("ultrasonicInfo")
         # Include the vertical scrollbar and inner page margins in the minimum.
-        info_scroll.setMinimumWidth(296)
+        info_scroll.setMinimumWidth(320)
         info_layout.addWidget(self._data_card("Stage 3 · obstacle profiling", (
             ("profiling_status", "Profiling status"), ("profile_location", "Nearest detected surface"),
             ("profile_position", "Surface position · cm"), ("profile_center", "Estimated front-face centre"),
@@ -238,7 +239,7 @@ class Dashboard(QMainWindow):
         sonar_split.addWidget(info_scroll)
         sonar_split.setSizes([650, 350])
         note = QLabel("Requested angle has no physical position feedback. A powered servo on GP12 must actually rotate the sensor. "
-                      "Estimated acoustic width assumes visible background at both edges; it is not a calibrated physical measurement.")
+                      "Estimated width uses measured background edges or tentative repeated no-return edges. No-return estimates have low confidence and do not establish clearance.")
         note.setObjectName("subtitle")
         note.setWordWrap(True)
         info_layout.addWidget(note)
@@ -482,10 +483,18 @@ class Dashboard(QMainWindow):
 
     def refresh_ports(self):
         previous = self.serial_port.currentText()
+        ports = list(list_ports.comports())
         self.serial_port.clear()
-        self.serial_port.addItems(port.device for port in list_ports.comports())
+        self.serial_port.addItems(port.device for port in ports)
         if previous:
             self.serial_port.setCurrentText(previous)
+        else:
+            # macOS lists debug-console/Bluetooth before the Pico. An arbitrary
+            # first entry silently sends robot commands to the wrong device.
+            picos = [port.device for port in ports if getattr(port, "vid", None) == 0x2e8a]
+            self.serial_port.setCurrentIndex(-1)
+            if len(picos) == 1:
+                self.serial_port.setCurrentText(picos[0])
 
     def fill_profile(self, settings):
         self.remember_passwords.setChecked(False)
@@ -868,6 +877,17 @@ class Dashboard(QMainWindow):
             self.manual_panel.feedback_label.setText("NO OBSTACLE PROTECTION\n5 s maximum · physical GP21 stops")
             self.manual_panel.feedback_label.setToolTip("This image accepts local GP20/GP21 only. It does not accept MQTT movement/STOP commands.")
             self.manual_panel.state_badge.setText({12:"LINE TEST READY", 13:"LINE TEST RUNNING", 14:"LINE TEST ENDED"}[nav])
+        if self.state.data.get("nav_state") == 15:
+            self.manual_panel.setTitle("Local body-turn scan")
+            self.manual_start.setText("GP20 · START LOCALLY")
+            self.manual_start.setEnabled(False)
+            self.manual_stop_button.setText("GP21 · LOCAL STOP")
+            self.manual_stop_button.setEnabled(False)
+            self.manual_stop_button.setToolTip("Use physical GP21 on this local-only image.")
+            self.manual_panel.hold_caption.setText("Head stays centred;\nwheels turn the car.")
+            self.manual_panel.steps_label.setText("GP20 starts · GP21 stops\nOne run per robot restart")
+            self.manual_panel.feedback_label.setText("Clear turning area · initial range ≥40 cm\nEncoder angles need physical verification")
+            self.manual_panel.state_badge.setText("BODY SCAN ACTIVE" if self.state.data.get("running") else "BODY SCAN · LOCAL START")
 
     def handle_command_diagnostic(self, diagnostic):
         self.scan_request.diagnostic(diagnostic)
@@ -912,7 +932,7 @@ class Dashboard(QMainWindow):
             self.manual_stop()
         return super().event(event)
 
-    def usb_job(self, command, prefix):
+    def usb_job(self, command, prefix, callback=None):
         port = self.serial_port.currentText().strip()
         if not port:
             raise ValueError("Select or enter the robot's COM port")
@@ -926,9 +946,9 @@ class Dashboard(QMainWindow):
         def work():
             try:
                 result = transact(port, command, prefix)
-                self.enqueue(-1, "usb", (True, result))
+                self.enqueue(-1, "usb", (True, result, callback))
             except Exception as exc:
-                self.enqueue(-1, "usb", (False, str(exc)))
+                self.enqueue(-1, "usb", (False, str(exc), callback))
         threading.Thread(target=work, daemon=True, name="robot-usb").start()
 
     def apply_usb(self):
@@ -968,6 +988,15 @@ class Dashboard(QMainWindow):
             return ".".join(str((value >> shift) & 255) for shift in (24,16,8,0)) if value else "Not assigned"
         if name == "start_blockers":
             from manual_controls import BLOCK_REASONS
+            if data.get("nav_state") == 15:
+                if data.get("running"):
+                    return "Body scan active · GP21 stops"
+                body_reasons = list(BLOCK_REASONS)
+                body_reasons[8] = "initial forward clearance must be at least 40 cm"
+                body_reasons[12] = "run already consumed or motion fault · restart after inspection"
+                body_reasons[13] = "conflicting scan/hold/Auto scan is active"
+                reasons = "; ".join(reason for bit, reason in enumerate(body_reasons) if value & (1 << bit))
+                return "Body scan blocked: " + reasons if reasons else "Body scan ready · local GP20 starts · GP21 stops"
             if data.get("nav_state") in (12, 13, 14):
                 if data["nav_state"] == 14:
                     return "Line test ended · restart robot for another run"
@@ -1012,7 +1041,8 @@ class Dashboard(QMainWindow):
             if name.startswith("fine_sample_"):
                 i = int(name.rsplit("_",1)[1])
                 historical = not fresh or (not data.get("profile_ready") and data.get("scan_status") != 2) or (data.get("profile_ready") and data.get("profile_age_ms",65535) > 15000)
-                return f"{start+5*i}°: " + (f"{values[i]} cm" if values[i] else "— no median yet / invalid") + (" · historical" if historical else "")
+                sample = "No in-range echo · 5 attempts" if data.get("fine_no_return_mask",0) & (1 << i) else f"{values[i]} cm" if values[i] else "— no median yet / invalid"
+                return f"{start+5*i}°: " + sample + (" · historical" if historical else "")
             coarse_values = data.get("scan_distances_cm", [0]*13)
             coarse_candidates = [(cm,abs(30+i*10-90),30+i*10) for i,cm in enumerate(coarse_values) if cm]
             center = min(coarse_candidates)[2] if coarse_candidates else start+10
@@ -1028,7 +1058,8 @@ class Dashboard(QMainWindow):
             ranges = data.get("scan_distances_cm", [])
             cm = ranges[(angle - 30) // 10] if len(ranges) == 13 else 0
             suffix = " · historical" if data.get("profile_age_ms", 65535) > 15000 else ""
-            return (f"{cm} cm" if cm else "— no valid echo") + suffix
+            sample = "No in-range echo · 5 attempts" if data.get("scan_no_return_mask",0) & (1 << ((angle-30)//10)) else f"{cm} cm" if cm else "— no valid echo"
+            return sample + suffix
         if name == "auto_scan_state":
             return label_enum(value, AUTO_SCAN_STATES)
         if name == "imu_calibration_status":
@@ -1133,6 +1164,8 @@ class Dashboard(QMainWindow):
                 self.save_robot.setEnabled(True)
                 self.usb_status.setText(value[1])
                 self.log.appendPlainText(("USB: " if value[0] else "USB error: ") + value[1])
+                if len(value) > 2 and value[2] is not None:
+                    value[2](value[0], value[1])
                 continue
             if generation != self.generation:
                 continue
@@ -1159,6 +1192,8 @@ class Dashboard(QMainWindow):
                     if packet_kind == "telemetry" and debug_wire.is_diagnostic(payload):
                         diagnostic = debug_wire.decode_diagnostic(payload)
                         if self.debug_logs.ingest_diagnostic(diagnostic, self.state, received, retained):
+                            if diagnostic.get("kind") == 14:
+                                self._body_scan_snapshot = (diagnostic.get("session_id"), received, dict(diagnostic["fields"]))
                             if diagnostic.get("event") == "link_status":
                                 self._network_snapshot = (diagnostic.get("session_id"), received,
                                                           dict(diagnostic.get("fields", {})))
@@ -1197,6 +1232,9 @@ class Dashboard(QMainWindow):
             self.source.setText("LINE TEST · 5 s MAX · NO OBSTACLE PROTECTION")
             self.source.setWordWrap(True)
             self.source.setStyleSheet("padding: 7px 12px; font-weight: bold; background: #fff0ce; color: #6b4a08; border-radius: 6px;")
+        if fresh and source == "pico" and data.get("nav_state") == 15:
+            self.source.setText("BODY-TURN SCAN · LOCAL GP20 START / GP21 STOP")
+            self.source.setWordWrap(True)
         # Advance acquisition ages locally between MQTT packets.
         self.imu_readouts.update(data, self.state.received_at)
         self.sensor_readouts.update(data, self.state.received_at)
@@ -1300,6 +1338,9 @@ class Dashboard(QMainWindow):
             self.calibration_dialog.refresh()
         analysis = self.scan_plot.analysis
         has_estimate = analysis.width_available and analysis.estimated_width_cm is not None
+        width_qualifier = analysis.calibration_label or (
+            "low confidence · acoustic detection only" if analysis.nearly_equal_ranges else
+            "low confidence · no-return edges" if analysis.inferred_edges else "uncalibrated")
         profile_done = bool(data.get("profile_ready"))
         location_valid = profile_done and fresh and analysis.current and bool(data.get("closest_distance_cm"))
         def show_profile(name,text,tip=""):
@@ -1315,8 +1356,14 @@ class Dashboard(QMainWindow):
             import math
             cm,angle = data["closest_distance_cm"],data["closest_angle_deg"]
             right,forward = cm*math.cos(math.radians(angle)),cm*math.sin(math.radians(angle))
+            if self.scan_plot.geometry and analysis.points:
+                point = min(analysis.points, key=lambda p:(p.range_cm,abs(p.angle_deg-90)))
+                cm,angle,right,forward = point.range_cm,point.angle_deg,point.right_cm,point.forward_cm
             show_profile("profile_location",f"{angle}° · {cm} cm slant", "Nearest sampled acoustic surface; not the centre of the whole object.")
             show_profile("profile_position",f"x {right:+.1f}, y {forward:.1f}","Robot origin (0,0); x positive to the right, y forward. Commanded servo angles, not measured shaft feedback.")
+            if self.scan_plot.geometry:
+                show_profile("profile_location",f"{angle:.1f}° · {cm:g} cm path/2", "Measured servo mapping; reflector bearing within the beam remains unknown.")
+                show_profile("profile_position",f"x {right:+.1f}, y {forward:.1f}", "Servo pivot origin (0,0). Conditional axis projection with Tx/Rx spacing and measured mounting offset.")
         else:
             show_profile("profile_location","— no current profile location")
             show_profile("profile_position","— no current profile position")
@@ -1324,16 +1371,16 @@ class Dashboard(QMainWindow):
             import math
             centre=sum(b.midpoint_right_cm for b in analysis.boundaries)/2
             show_profile("profile_center",f"x {centre:+.1f}, y {analysis.foreground.depth_cm:.1f} cm", "Conditional centre of the front-face model; object depth and full shape are unknown.")
-            show_profile("profile_width",f"≈ {analysis.estimated_width_cm:.0f} cm · uncalibrated")
+            show_profile("profile_width",f"≈ {analysis.estimated_width_cm:.0f} cm · {width_qualifier}")
             low,high=analysis.sampling_span_interval_cm
-            show_profile("profile_width_bracket",f"{low:.1f}–{high:.1f} cm", "Angle-sampling bracket under the flat-face assumption, not an accuracy guarantee; beam error excluded.")
+            show_profile("profile_width_bracket",f"{low:.1f}–{high:.1f} cm", analysis.confidence if analysis.calibration_label else "Angle-sampling bracket under the flat-face assumption, not an accuracy guarantee; beam error excluded.")
         else:
             show_profile("profile_center","— both edges required")
             show_profile("profile_width","Unresolved · see reason below")
             show_profile("profile_width_bracket","— edges not bracketed")
         show_profile("profile_span",f"{analysis.observed_span_cm:.1f} cm · sampled" if profile_done and analysis.current and analysis.observed_span_cm is not None else "— no current sampled span")
         show_profile("profile_quality",analysis.confidence if profile_done else "Waiting for Stage 3")
-        estimated = (f"≈ {analysis.estimated_width_cm:.0f} cm · uncalibrated" if has_estimate else "Unresolved")
+        estimated = (f"≈ {analysis.estimated_width_cm:.0f} cm · {width_qualifier}" if has_estimate else "Unresolved")
         observed = (f"{analysis.observed_span_cm:.0f} cm · sampled echoes"
                     if analysis.current and analysis.observed_span_cm is not None else "— scan required / expired")
         reason = analysis.reason
@@ -1344,10 +1391,19 @@ class Dashboard(QMainWindow):
             label.setText(observed)
             label.setToolTip("Lateral extent of sampled returns in the nearest group. It is not a measured physical object width.")
         for label in self.value_mirrors.get("physical_object_width", ()):
-            label.setText("Unavailable · calibration required")
+            label.setText("Conditional model · independent validation required" if analysis.calibration_label else "Unavailable · calibration required")
         self.width_summary.setText("Estimated object width " + estimated +
             ("  |  flat-face / edge-angle estimate" if has_estimate else "  |  " + reason))
         self.width_summary.setToolTip(analysis.suggestion)
+        if data.get("nav_state") == 15:
+            snapshot = self._body_scan_snapshot
+            current = (fresh and snapshot and snapshot[0] == data.get("session_id") and now-snapshot[1] <= 3)
+            body = snapshot[2] if current else {}
+            text = (f"{'Short wheel-turn test' if body.get('mode') == 1 else 'Body-turn scan'} · "
+                    f"{body.get('phase_label', 'waiting for status')} · {body.get('index', 0)}/{body.get('expected_rays', 0)} rays") if body else "Body-turn scan · waiting for current scan status"
+            if body.get("phase") == 7: text += " · " + body.get("reason_label", "aborted")
+            self.width_summary.setText(text + " | Physical width pending turn/beam calibration")
+            self.width_summary.setToolTip("Body rays are recorded separately with wheel displacement and magnetic heading. Commanded wheel angles are provisional; the servo stays at 90°.")
         self.scan_explanation.setText(self.scan_plot.details.text() + " " + analysis.suggestion + " "
                                       + analysis.confidence)
         analysis_key = (data.get("session_id"), data.get("profile_sequence"), data.get("scan_status"), fresh,
@@ -1363,6 +1419,7 @@ class Dashboard(QMainWindow):
                                  "observed_span_cm":analysis.observed_span_cm,
                                  "edge_angle_intervals":str(analysis.edge_angle_intervals),
                                  "reason_codes":", ".join(analysis.reason_codes),
+                                 "inferred_edges":", ".join(analysis.inferred_edges),
                                  "physical_width_calibrated":False},
                                 session_id=data.get("session_id"), robot_uptime_ms=data.get("uptime_ms"),
                                 source="desktop_advisory")

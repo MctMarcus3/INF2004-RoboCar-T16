@@ -8,6 +8,8 @@ def scan_blocker(data, fresh, packet_age=None):
         return f"Last robot packet is {packet_age:.1f} s old; wait for updates within 0.5 s before requesting a scan."
     if data.get("version", 0) < 3:
         return "Flash the matching firmware to request a stopped scan."
+    if data.get("nav_state") == 15:
+        return "Body-scan image: local GP20 starts the wheel-turn scan; GP21 stops. Head-only scans are disabled."
     if not data.get("ultrasonic_enabled"):
         return "Ultrasonic acquisition is disabled."
     if data.get("servo_pwm_status", 0) >= 2:
@@ -62,9 +64,9 @@ class StoppedScanRequest:
         if data.get("session_id") != request["session"]:
             self.rejected("Robot restarted; request canceled. Reconnect and request a new stopped scan.")
             return
-        if now-request["sent"] > 20:
+        if now-request["sent"] > 40:
             self.phase = "TIMED OUT"
-            self.message = "Scan exceeded 20 seconds without a completed result. Inspect the Commands log and sensor task; no automatic retry was sent."
+            self.message = "Scan exceeded 40 seconds without a completed result. Inspect the Commands log and sensor task; no automatic retry was sent."
             self.pending = None
             return
         new_frame = fresh and received_at is not None and received_at > request["baseline"]
@@ -80,7 +82,7 @@ class StoppedScanRequest:
             self.pending = None
         elif new_frame and status == 7 and self.phase == "SCANNING":
             self.rejected("Robot aborted the scan. Inspect local STOP, sensor ownership and calibration before retrying.")
-        elif now - request["sent"] > (20 if self.phase == "SCANNING" else 3):
+        elif now - request["sent"] > (40 if self.phase == "SCANNING" else 3):
             self.phase = "TIMED OUT"
             self.message = ("No scan progress/acceptance arrived before the timeout. Check fresh telemetry, the Commands log and sensor ownership. "
                             "No automatic retry was sent.")

@@ -28,7 +28,8 @@ SENSOR_FIELDS = {
               "profile_age_ms", "closest_distance_cm", "apparent_width_cm", "apparent_width_available",
               "width_valid", "left_clearance_cm", "right_clearance_cm", "scan_distances_cm",
               "auto_scan_enabled", "auto_scan_period_ms", "auto_scan_state", "scan_duration_ms",
-              "scan_elapsed_ms", "scan_progress", "servo_pwm_status", "servo_pulse_us", "scan_pwm_fault"),
+              "scan_elapsed_ms", "scan_progress", "servo_pwm_status", "servo_pulse_us", "scan_pwm_fault",
+              "scan_no_return_mask", "fine_no_return_mask", "fine_start_deg", "fine_distances_cm"),
     "navigation": ("nav_state", "act", "running", "manual", "safety_stop", "motor_stopped", "motion_busy",
                    "motion_failed", "faults", "start_blockers", "manual_test_enabled",
                    "manual_result_valid", "manual_result", "manual_result_sequence"),
@@ -45,7 +46,7 @@ CHANGE_FIELDS = {
 def _safe_fields(fields):
     """Allow bounded scalar/numeric arrays only, excluding credential keys recursively."""
     clean = {}
-    for key, value in list(fields.items())[:32]:
+    for key, value in list(fields.items())[:40]:
         key = str(key)[:48]
         if any(private in key.lower() for private in PRIVATE_KEYS) or key.lower() in ("profile", "connection_profile", "saved_profile"):
             continue

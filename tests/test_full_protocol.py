@@ -51,7 +51,7 @@ old = p.decode_telemetry(bytes(legacy))
 assert old["version"] == 2 and "manual_test_enabled" not in old and "feature_revision" not in old
 
 raw = p._unpack(p.FULL_FIELDS, packet)
-invalid_fields = {"feature_revision": (0, 1, 3), "auto_scan_period_offset": (119, 127),
+invalid_fields = {"feature_revision": (0, 1), "auto_scan_period_offset": (119, 127),
     "scan_progress": (19, 31), "servo_pwm_status": (6, 7), "servo_pulse_us": (2501, 4095),
     "imu_calibration_status": (6, 7), "imu_calibration_progress": (201, 255),
     "imu_calibration_bias_x": (307, 511), "imu_calibration_bias_y": (307,),

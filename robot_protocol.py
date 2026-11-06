@@ -1,11 +1,11 @@
-"""CSC16 minimum-bit wire tag3 with exact-length feature revision2.
+"""CSC16 wire tag3, feature revisions 1/2/3; revision3 types no-return samples.
 
 Full telemetry has1075 meaningful bits in135 bytes (five checked pad bits).
 Archived128-byte revision1,105-byte v3,102-byte v2 and26-byte frames remain readable.
 """
 SYMBOLS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-* "
 ACTIONS = ("LINE_FOLLOW", "STRAIGHT", "TURN_LEFT", "TURN_RIGHT", "UTURN_LEFT", "UTURN_RIGHT", "STOP")
-NAV_STATES = ("DISARMED", "READY", "FOLLOW", "BARCODE", "OBSTACLE_STOP", "SCAN", "BYPASS", "RECOVERY", "FAULT", "MANUAL_READY", "MANUAL_ARMED", "MANUAL_DRIVING", "LINE_TEST_READY", "LINE_TEST_RUN", "LINE_TEST_DONE")
+NAV_STATES = ("DISARMED", "READY", "FOLLOW", "BARCODE", "OBSTACLE_STOP", "SCAN", "BYPASS", "RECOVERY", "FAULT", "MANUAL_READY", "MANUAL_ARMED", "MANUAL_DRIVING", "LINE_TEST_READY", "LINE_TEST_RUN", "LINE_TEST_DONE", "BODY_SCAN")
 LINE_STATES = ("UNKNOWN", "ON_TRACK", "LEFT", "RIGHT", "LOST", "JUNCTION")
 HUMP_STATES = ("IDLE", "CLIMBING", "DESCENDING")
 MOTION_EVENTS = ("STATIONARY", "MOVING", "ACCELERATING", "TURNING", "CLIMBING_HUMP", "DESCENDING_HUMP", "SUDDEN_IMPACT", "HUMP_INCOMPLETE")
@@ -105,7 +105,7 @@ def decode_telemetry(payload):
     if result["version"] != (2 if legacy_v2 else WIRE_VERSION): raise ValueError("Unsupported protocol version")
     if not legacy_v2 and result["scan_valid_rays"] > 13: raise ValueError("Invalid valid-ray count")
     if not legacy_v2 and not legacy_v3:
-        if result["feature_revision"] != (1 if revision1 else 2): raise ValueError("Unsupported feature revision/length")
+        if result["feature_revision"] not in ((1,) if revision1 else (2,3)): raise ValueError("Unsupported feature revision/length")
         for name, maximum in (("auto_scan_period_offset",118),("scan_progress",18),
                 ("servo_pwm_status",5),("servo_pulse_us",2500),("imu_calibration_status",5),
                 ("imu_calibration_progress",200),("manual_result",11),("wifi_phase",6)):
@@ -126,6 +126,9 @@ def decode_telemetry(payload):
     elif 12 <= result["nav_state"] <= 14:
         result["manual"] = 0
         result["act"] = {12: "STANDBY", 13: "LINE FOLLOW TEST", 14: "TEST ENDED"}[result["nav_state"]]
+    elif result["nav_state"] == 15:
+        result["manual"] = 0
+        result["act"] = "BODY SCAN" if result["running"] else "BODY SCAN · LOCAL START"
     for name in ("left_distance_mm","right_distance_mm"):
         if result[name] & 0x80000000: result[name] -= 0x100000000
     for name,maximum,offset in (("pitch_cd",18000,9000),("roll_cd",36000,18000),
@@ -140,15 +143,19 @@ def decode_telemetry(payload):
     if result["scan_angle_deg"] > 180 or result["closest_angle_deg"] > 180 or result["apparent_width_cm"] > 800:
         raise ValueError("Invalid obstacle profile")
     result["scan_distances_cm"] = [result.pop(f"scan_{i}") for i in range(13)]
-    if any(distance > 400 for distance in result["scan_distances_cm"]):
+    max_sample = 401 if result.get("feature_revision") == 3 else 400
+    if any(distance > max_sample for distance in result["scan_distances_cm"]):
         raise ValueError("Invalid profile return")
+    result["scan_no_return_mask"] = sum(1 << i for i,v in enumerate(result["scan_distances_cm"]) if v == 401)
+    result["scan_distances_cm"] = [v if v <= 400 else 0 for v in result["scan_distances_cm"]]
     if "fine_start_offset" in result:
         fine = [result.pop(f"fine_{i}") for i in range(5)]
         offset = result.pop("fine_start_offset")
-        if offset > 101 or any(value > 400 for value in fine) or (not offset and any(fine)):
+        if offset > 101 or any(value > max_sample for value in fine) or (not offset and any(fine)):
             raise ValueError("Invalid fine-scan window/return")
         result["fine_start_deg"] = offset + 29 if offset else 0
-        result["fine_distances_cm"] = fine
+        result["fine_no_return_mask"] = sum(1 << i for i,v in enumerate(fine) if v == 401)
+        result["fine_distances_cm"] = [v if v <= 400 else 0 for v in fine]
     result.update(pitch_deg=result["pitch_cd"]/100,roll_deg=result["roll_cd"]/100,
         heading_deg=result["heading_cd"]/100,turn_rate_dps=result["turn_ddps"]/10,
         state=NAV_STATES[result["nav_state"]],barcode=result["code"],line_left=result["l"],line_right=result["r"],
@@ -164,7 +171,7 @@ def encode_telemetry(data):
     result.update(data)
     result["version"] = WIRE_VERSION
     result["feature_revision"] = data.get("feature_revision", 2)
-    if result["feature_revision"] not in (1,2): raise ValueError("Unsupported feature revision")
+    if result["feature_revision"] not in (1,2,3): raise ValueError("Unsupported feature revision")
     auto_period = data.get("auto_scan_period_ms", 2000)
     if type(auto_period) is not int or not 1000 <= auto_period <= 60000 or auto_period % 500:
         raise ValueError("Auto scan period must be 1000..60000 ms in 500 ms steps")
@@ -202,6 +209,19 @@ def encode_telemetry(data):
     result["fine_start_offset"] = start - 29 if start else 0
     for i,item in enumerate(fine): result[f"fine_{i}"] = int(item)
     if any(type(item) is not int for item in fine): raise ValueError("Fine distances must be integer centimetres")
+    for name, size, prefix, samples in (("scan_no_return_mask",13,"scan",scan),
+                                      ("fine_no_return_mask",5,"fine",fine)):
+        mask = data.get(name,0)
+        if type(mask) is not int or not 0 <= mask < 1 << size:
+            raise ValueError("Invalid no-return evidence mask")
+        if mask and result["feature_revision"] != 3:
+            raise ValueError("No-return evidence requires feature revision3")
+        for i,item in enumerate(samples):
+            if item == 401:
+                raise ValueError("Use the explicit no-return mask, never 401 centimetres")
+            if mask & (1 << i):
+                if item != 0: raise ValueError("No-return evidence conflicts with measured distance")
+                result[f"{prefix}_{i}"] = 401
     if result["feature_revision"] == 1 and (start or any(fine) or result.get("scan_targeted")):
         raise ValueError("Fine scan requires feature revision2")
     packet = _pack(REV1_FIELDS if result["feature_revision"] == 1 else FULL_FIELDS,result)

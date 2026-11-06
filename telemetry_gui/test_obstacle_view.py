@@ -52,7 +52,7 @@ class GeometryTests(unittest.TestCase):
         self.assertFalse(profile.width_available)
         self.assertIn("scan_limit_left", profile.reason_codes)
         self.assertIn("scan_limit_right", profile.reason_codes)
-        self.assertIn("background", profile.suggestion)
+        self.assertIn("beyond both sides", profile.suggestion)
 
     def test_equal_ranges_never_prove_servo_movement_or_physical_width(self):
         profile = analyze_profile([40] * 13)

@@ -30,6 +30,7 @@ tests/test_imu_monitor
 
 # Buddy 4 integration outputs and local settings
 sdk/
+.toolchains/
 tests/test_buddy4_codec
 tests/test_robot_shared
 tests/test_buddy4_runtime
@@ -58,6 +59,11 @@ tests/test_barcode_capture
 tests/test_terrain_height
 tests/test_config_record
 tests/test_runtime_profile
+tests/test_body_scan
+tests/test_body_scan_wide
+tests/test_body_scan_local
+tests/test_body_scan_floor
+tests/test_body_scan_wide_floor
 tests/test_full_protocol
 tests/test_buddy1_bridge
 tests/test_buddy1_network
@@ -87,6 +93,7 @@ tests/test_robot_diagnostics
 telemetry_gui/logs/
 
 tests/test_oled_preemption
+tests/test_obstacle_profiling
 
 tests/test_control_cadence
 
@@ -95,6 +102,10 @@ tests/test_imu_recalibration
 tests/test_manual_actuation
 
 tests/test_servo_output
+tests/test_servo_wide
+tests/test_servo_restricted
+tests/test_edge_focus
+tests/test_diagnostic_scan_settled
 
 tests/test_scan_scheduler
 tests/test_motor_output

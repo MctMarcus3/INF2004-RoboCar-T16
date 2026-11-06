@@ -1,6 +1,7 @@
 #include "obstacle_profile.h"
 #include "fixed_math.h"
 #include <string.h>
+static int32_t face_x(int32_t depth_q15, unsigned angle_cd);
 bool obstacle_distance_set(uint8_t p[OBSTACLE_PACKED_BYTES], unsigned index, unsigned cm)
 {
     if (!p || index >= OBSTACLE_SCAN_COUNT || cm > 400)
@@ -30,10 +31,26 @@ unsigned obstacle_distance_get(const uint8_t p[OBSTACLE_PACKED_BYTES], unsigned 
             cm |= 1U << bit;
         }
     }
-    /* The packed field has 9 bits, but 401..511 are reserved, not distances.
+    /* The packed field has 9 bits, but 401..511 are not distances.
      * Reject malformed shared/profile input instead of projecting a phantom
      * farther return that could falsely close an obstacle boundary. */
     return cm <= 400U ? cm : 0U;
+}
+bool obstacle_is_no_return(const uint8_t *p, unsigned index)
+{
+    if (!p || index >= OBSTACLE_SCAN_COUNT) return false;
+    unsigned value = 0;
+    for (unsigned bit = 0; bit < 9U; ++bit)
+        value |= ((unsigned)(p[(index*9U+bit)/8U] >> ((index*9U+bit)%8U)) & 1U) << bit;
+    return value == OBSTACLE_NO_RETURN;
+}
+bool obstacle_no_return_set(uint8_t *p, unsigned index)
+{
+    if (!obstacle_distance_set(p,index,0)) return false;
+    for (unsigned bit = 0; bit < 9U; ++bit)
+        if ((OBSTACLE_NO_RETURN >> bit) & 1U)
+            p[(index*9U+bit)/8U] |= (uint8_t)(1U << ((index*9U+bit)%8U));
+    return true;
 }
 static int32_t projection(const uint8_t *p, unsigned index, bool forward)
 {
@@ -64,6 +81,31 @@ static bool exterior_observed(const uint8_t *p, unsigned edge, unsigned exterior
     }
     int32_t a = projection(p, edge, true), b = projection(p, exterior, true);
     return b - a > depth_tolerance(a, a);
+}
+unsigned obstacle_refinement_center(const uint8_t p[OBSTACLE_PACKED_BYTES], bool prefer_left)
+{
+    if (!p) return 0;
+    unsigned best = OBSTACLE_SCAN_COUNT, nearest = 0;
+    for (unsigned i = 0; i < OBSTACLE_SCAN_COUNT; ++i)
+    {
+        unsigned cm = obstacle_distance_get(p, i);
+        unsigned delta = i > 6U ? i - 6U : 6U - i;
+        unsigned previous = best > 6U ? best - 6U : 6U - best;
+        if (cm && (!nearest || cm < nearest || (cm == nearest && delta < previous)))
+        {
+            nearest = cm;
+            best = i;
+        }
+    }
+    if (best == OBSTACLE_SCAN_COUNT) return 0;
+    unsigned lo = best, hi = best;
+    while (lo && same_surface(p, lo, lo - 1U)) --lo;
+    while (hi + 1U < OBSTACLE_SCAN_COUNT && same_surface(p, hi, hi + 1U)) ++hi;
+    bool right = lo && (obstacle_is_no_return(p, lo - 1U) || exterior_observed(p, lo, lo - 1U));
+    bool left = hi + 1U < OBSTACLE_SCAN_COUNT &&
+        (obstacle_is_no_return(p, hi + 1U) || exterior_observed(p, hi, hi + 1U));
+    if (left && (prefer_left || !right)) return 35U + hi * 10U;
+    return right ? 25U + lo * 10U : 0U;
 }
 ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
 {
@@ -122,7 +164,13 @@ ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
     }
     out.boundary_open = lo == 0 || hi == OBSTACLE_SCAN_COUNT - 1U ||
                         !exterior_observed(p, lo, lo - 1U) || !exterior_observed(p, hi, hi + 1U);
-    out.apparent_width_available = !out.boundary_open && hi > lo;
+    bool right_inferred = lo >= 2U && obstacle_is_no_return(p,lo-1U) && obstacle_is_no_return(p,lo-2U);
+    bool left_inferred = hi+2U < OBSTACLE_SCAN_COUNT && obstacle_is_no_return(p,hi+1U) && obstacle_is_no_return(p,hi+2U);
+    bool right_edge = lo && (exterior_observed(p,lo,lo-1U) || right_inferred);
+    bool left_edge = hi+1U < OBSTACLE_SCAN_COUNT && (exterior_observed(p,hi,hi+1U) || left_inferred);
+    out.width_inferred = right_inferred || left_inferred;
+    out.apparent_width_available = right_edge && left_edge && hi > lo;
+    if (out.width_inferred) out.left_clearance_cm = out.right_clearance_cm = 0;
     /* Sampled lateral span, deliberately NOT physical width: acoustic beam
      * spread and 10-degree angular resolution still require calibration. */
     int32_t minimum = projection(p, lo, false), maximum = minimum;
@@ -139,6 +187,23 @@ ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
         }
     }
     unsigned width = (unsigned)((maximum - minimum + 16384) / 32768);
+    if (out.apparent_width_available && out.width_inferred)
+    {
+        int32_t depths[OBSTACLE_SCAN_COUNT];
+        unsigned used = 0;
+        for (unsigned i = lo; i <= hi; ++i)
+        {
+            int32_t depth = projection(p,i,true);
+            unsigned at = used;
+            while (at && depths[at-1U] > depth) { depths[at] = depths[at-1U]; --at; }
+            depths[at] = depth;
+            ++used;
+        }
+        int32_t depth = used%2U ? depths[used/2U] : (depths[used/2U-1U]+depths[used/2U])/2;
+        int32_t candidate = face_x(depth,(50U+20U*lo)*50U) - face_x(depth,(70U+20U*hi)*50U);
+        if (candidate <= 0 || candidate < maximum-minimum) out.apparent_width_available = 0;
+        else width = (unsigned)((candidate+16384)/32768);
+    }
     out.apparent_width_cm = width > 800U ? 800U : width;
     out.width_valid = 0; /* requires calibration or multi-position validation */
     return out;
@@ -147,7 +212,8 @@ ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
 /* Ten transient observations at most: angle offset 0..120 in 7 bits and
  * range 0..400 in 9 bits. This is arithmetic workspace, not retained state. */
 static unsigned sample_angle(uint16_t sample) { return 30U + (sample & 127U); }
-static unsigned sample_cm(uint16_t sample) { return sample >> 7U; }
+static unsigned sample_cm(uint16_t sample) { return (sample >> 7U) <= 400U ? sample >> 7U : 0U; }
+static bool sample_no_return(uint16_t sample) { return (sample >> 7U) == OBSTACLE_NO_RETURN; }
 static int32_t sample_projection(uint16_t sample, bool forward)
 {
     int32_t sine, cosine;
@@ -159,7 +225,7 @@ static unsigned fine_cm(const uint8_t *p, unsigned index)
     unsigned cm = 0;
     for (unsigned bit = 0; bit < 9U; ++bit)
         cm |= ((unsigned)(p[(index * 9U + bit) / 8U] >> ((index * 9U + bit) % 8U)) & 1U) << bit;
-    return cm <= 400U ? cm : 0U;
+    return cm; /* Caller distinguishes distance, typed no-return and invalid. */
 }
 static int32_t face_x(int32_t depth_q15, unsigned angle_cd)
 {
@@ -181,7 +247,8 @@ ObstacleProfile obstacle_targeted_profile(const uint8_t coarse[OBSTACLE_PACKED_B
     uint16_t samples[10];
     unsigned count = 5U;
     for (unsigned i = 0; i < 5U; ++i)
-        samples[i] = (uint16_t)((obstacle_distance_get(coarse, i * 3U) << 7U) | (i * 30U));
+        samples[i] = (uint16_t)(((obstacle_is_no_return(coarse,i*3U) ? OBSTACLE_NO_RETURN :
+                                obstacle_distance_get(coarse,i*3U)) << 7U) | (i*30U));
     unsigned center = before.valid ? before.closest_angle : start + 10U;
     unsigned nearest = 0, nearest_angle = center, valid_fine = 0;
     for (unsigned i = 0; i < 5U; ++i)
@@ -189,7 +256,7 @@ ObstacleProfile obstacle_targeted_profile(const uint8_t coarse[OBSTACLE_PACKED_B
         unsigned cm = fine_cm(fine, i), angle = start + i * 5U;
         unsigned delta = angle > center ? angle - center : center - angle;
         unsigned previous_delta = nearest_angle > center ? nearest_angle - center : center - nearest_angle;
-        if (cm)
+        if (cm && cm <= 400U)
         {
             ++valid_fine;
             if (!nearest || cm < nearest || (cm == nearest && delta < previous_delta))
@@ -230,17 +297,21 @@ ObstacleProfile obstacle_targeted_profile(const uint8_t coarse[OBSTACLE_PACKED_B
         if (difference < -tolerance || difference > tolerance) break;
         ++hi;
     }
-    if (lo == hi || lo == 0 || hi + 1U == count ||
-        !sample_cm(samples[lo-1U]) || !sample_cm(samples[hi+1U])) return out;
+    if (lo == hi || lo == 0 || hi + 1U == count) return out;
     unsigned group_fine = 0;
     for (unsigned i = 0; i < 5U; ++i)
-        if (fine_cm(fine, i) && start+i*5U >= sample_angle(samples[lo]) &&
+        if (fine_cm(fine, i) && fine_cm(fine,i) <= 400U && start+i*5U >= sample_angle(samples[lo]) &&
             start+i*5U <= sample_angle(samples[hi])) ++group_fine;
     if (group_fine < 2U) return out;
     int32_t right_depth = sample_projection(samples[lo], true);
     int32_t left_depth = sample_projection(samples[hi], true);
-    if (sample_projection(samples[lo-1U], true) - right_depth <= depth_tolerance(right_depth, right_depth) ||
-        sample_projection(samples[hi+1U], true) - left_depth <= depth_tolerance(left_depth, left_depth)) return out;
+    bool right_inferred = lo >= 2U && sample_no_return(samples[lo-1U]) && sample_no_return(samples[lo-2U]);
+    bool left_inferred = hi+2U < count && sample_no_return(samples[hi+1U]) && sample_no_return(samples[hi+2U]);
+    bool right_edge = right_inferred || (sample_cm(samples[lo-1U]) &&
+        sample_projection(samples[lo-1U],true)-right_depth > depth_tolerance(right_depth,right_depth));
+    bool left_edge = left_inferred || (sample_cm(samples[hi+1U]) &&
+        sample_projection(samples[hi+1U],true)-left_depth > depth_tolerance(left_depth,left_depth));
+    if (!right_edge || !left_edge) return out;
     int32_t depths[10], minimum = INT32_MAX, maximum = INT32_MIN;
     unsigned used = 0;
     for (unsigned i = lo; i <= hi; ++i)
@@ -264,7 +335,8 @@ ObstacleProfile obstacle_targeted_profile(const uint8_t coarse[OBSTACLE_PACKED_B
     if (!width || width > 800U) return out;
     out.apparent_width_cm = width;
     out.apparent_width_available = 1;
-    out.boundary_open = 0;
+    out.width_inferred = right_inferred || left_inferred;
+    out.boundary_open = out.width_inferred; /* No-return estimates never validate navigation. */
     /* Side clearance/profile navigation validity and physical width remain
      * unavailable: this is one stopped acoustic group, not a full free-space map. */
     return out;

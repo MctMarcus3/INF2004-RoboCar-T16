@@ -1,4 +1,4 @@
-> **Current revision 2:** full telemetry is 1075 meaningful bits / 135 bytes, including the separate five-point fine window. Heartbeat and commands are unchanged. The matching GUI also reads older snapshots. See [two-stage scan](TWO_STAGE_SCAN.md) and [current representation](MINIMUM_BITS.md).
+> **Source revision 3:** full telemetry remains 1075 meaningful bits / 135 bytes. In scan/fine slots only, 401 is a typed repeated-no-return marker; 0 remains unknown/fault, 1–400 are centimetres, and 402–511 remain invalid. Forward distance never accepts 401. The updated decoder exposes zero for that slot plus `scan_no_return_mask` / `fine_no_return_mask`; it never reports 401 cm. Old feature revisions reject this marker. Heartbeat and commands are unchanged. [Open-space width](NO_BACKGROUND_WIDTH.md).
 
 # Runtime MQTT and binary interface
 
@@ -157,15 +157,28 @@ routes only14..48-byte0xD4 frames to its diagnostic decoder;128-byte telemetry
 and11-byte heartbeat retain their existing codecs and sequence streams.
 The diagnostic header is110 bits: marker8, session32, sequence16, uptime32,
 kind4, severity2, cumulative dropped16. Kind-specific payloads and final zero
-padding are strictly checked. The twelve kinds cover network, wheel feedback,
+padding are strictly checked. The first twelve kinds cover network, wheel feedback,
 line/barcodes, IMU health, navigation, raw sonar echoes, median rays, profile
 decisions, command outcomes, queue statistics, raw IMU axes and motion/hump
 counter events. Exact bit offsets/ranges are exported in the validation folder.
+
+The separate local body-scan image adds kind 13 (`body_scan_ray`) and 14
+(`body_scan_state`), without changing full-telemetry length or the heartbeat.
+Navigation value 15 identifies this image; its servo angle remains 90. A ray
+carries run/index, commanded body yaw, actual signed left/right wheel travel,
+magnetic heading, packed distance (401 = five clean no-returns), valid count and
+attempts. State carries mode, phase, reason, run/index/count, provisional track
+width, commanded span and elapsed time. These are not calibrated width results.
+See [local body acquisition](WIDTH_BODY_SCAN.md) for exact ownership and limits.
 
 The32-slot queue admits with TMO_POL, counts dropped events and discards backlog
 older than10 seconds. Normal heartbeat/full telemetry has publication priority;
 at most two diagnostics are attempted per50 ms. Failed optional publication
 counts as debug loss. No diagnostic is a command or navigation dependency.
+The body-scan profile additionally holds its wheels stopped until each ray is
+queued; a queue admission failure aborts that diagnostic run. Transport loss
+still cannot be used to claim a complete scan: the read-only recorder requires
+every index and a final DONE status. Normal mission behaviour is unchanged.
 
 Desktop debug reception requires a current live Pico boot established by normal
 telemetry/heartbeat. It rejects retained data, wrong sessions, replay/old sequences

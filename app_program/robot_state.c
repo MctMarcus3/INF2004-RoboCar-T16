@@ -1,6 +1,7 @@
 #include "robot_state.h"
 #include <string.h>
 #include "line_follow_test.h"
+#include "body_scan.h"
 
 static RobotState g_state;
 static ID state_mutex;
@@ -32,6 +33,8 @@ BOOL robot_state_init(void)
     g_state.motor_stopped = TRUE;
 #if ROBOT_LINE_FOLLOW_TEST
     g_state.nav_state = NAV_LINE_TEST_READY;
+#elif ROBOT_BODY_SCAN
+    g_state.nav_state = NAV_BODY_SCAN;
 #endif
     g_state.auto_scan_period_offset = 2; /* 2000 ms; explicit opt-in, off after reboot */
 

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280mm" height="180mm" viewBox="0 0 280 180">
+<rect width="280" height="180" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#163d55">
+<text x="140" y="10" text-anchor="middle" font-size="5">Servo head angle template · top view</text>
+<text x="140" y="18" text-anchor="middle" font-size="3.5">Align 90° with robot forward; put pivot at the cross. Print in landscape.</text>
+<path d="M 19 156 A 121 121 0 0 1 261 156" fill="none" stroke="#163d55" stroke-width=".5"/>
+<path d="M 19 156 H 261 M 140 161 V 30" fill="none" stroke="#738494" stroke-width=".3" stroke-dasharray="2 2"/>
+<path d="M 261.000 156.000 L 256.000 156.000" stroke="#163d55" stroke-width=".4"/>
+<text x="249.000" y="157.500" text-anchor="middle" font-size="4">0°</text>
+<path d="M 260.540 145.454 L 258.049 145.672" stroke="#163d55" stroke-width=".4"/>
+<path d="M 259.162 134.989 L 256.700 135.423" stroke="#163d55" stroke-width=".4"/>
+<path d="M 256.877 124.683 L 252.047 125.977" stroke="#163d55" stroke-width=".4"/>
+<text x="245.286" y="129.289" text-anchor="middle" font-size="4">15°</text>
+<path d="M 253.703 114.616 L 251.354 115.471" stroke="#163d55" stroke-width=".4"/>
+<path d="M 249.663 104.863 L 247.397 105.920" stroke="#163d55" stroke-width=".4"/>
+<path d="M 244.789 95.500 L 240.459 98.000" stroke="#163d55" stroke-width=".4"/>
+<text x="234.397" y="103.000" text-anchor="middle" font-size="4">30°</text>
+<path d="M 239.117 86.597 L 237.070 88.031" stroke="#163d55" stroke-width=".4"/>
+<path d="M 232.691 78.223 L 230.776 79.830" stroke="#163d55" stroke-width=".4"/>
+<path d="M 225.560 70.440 L 222.024 73.976" stroke="#163d55" stroke-width=".4"/>
+<text x="217.075" y="80.425" text-anchor="middle" font-size="4">45°</text>
+<path d="M 217.777 63.309 L 216.170 65.224" stroke="#163d55" stroke-width=".4"/>
+<path d="M 209.403 56.883 L 207.969 58.930" stroke="#163d55" stroke-width=".4"/>
+<path d="M 200.500 51.211 L 198.000 55.541" stroke="#163d55" stroke-width=".4"/>
+<text x="194.500" y="63.103" text-anchor="middle" font-size="4">60°</text>
+<path d="M 191.137 46.337 L 190.080 48.603" stroke="#163d55" stroke-width=".4"/>
+<path d="M 181.384 42.297 L 180.529 44.646" stroke="#163d55" stroke-width=".4"/>
+<path d="M 171.317 39.123 L 170.023 43.953" stroke="#163d55" stroke-width=".4"/>
+<text x="168.211" y="52.214" text-anchor="middle" font-size="4">75°</text>
+<path d="M 161.011 36.838 L 160.577 39.300" stroke="#163d55" stroke-width=".4"/>
+<path d="M 150.546 35.460 L 150.328 37.951" stroke="#163d55" stroke-width=".4"/>
+<path d="M 140.000 35.000 L 140.000 40.000" stroke="#163d55" stroke-width=".4"/>
+<text x="140.000" y="48.500" text-anchor="middle" font-size="4">90°</text>
+<path d="M 129.454 35.460 L 129.672 37.951" stroke="#163d55" stroke-width=".4"/>
+<path d="M 118.989 36.838 L 119.423 39.300" stroke="#163d55" stroke-width=".4"/>
+<path d="M 108.683 39.123 L 109.977 43.953" stroke="#163d55" stroke-width=".4"/>
+<text x="111.789" y="52.214" text-anchor="middle" font-size="4">105°</text>
+<path d="M 98.616 42.297 L 99.471 44.646" stroke="#163d55" stroke-width=".4"/>
+<path d="M 88.863 46.337 L 89.920 48.603" stroke="#163d55" stroke-width=".4"/>
+<path d="M 79.500 51.211 L 82.000 55.541" stroke="#163d55" stroke-width=".4"/>
+<text x="85.500" y="63.103" text-anchor="middle" font-size="4">120°</text>
+<path d="M 70.597 56.883 L 72.031 58.930" stroke="#163d55" stroke-width=".4"/>
+<path d="M 62.223 63.309 L 63.830 65.224" stroke="#163d55" stroke-width=".4"/>
+<path d="M 54.440 70.440 L 57.976 73.976" stroke="#163d55" stroke-width=".4"/>
+<text x="62.925" y="80.425" text-anchor="middle" font-size="4">135°</text>
+<path d="M 47.309 78.223 L 49.224 79.830" stroke="#163d55" stroke-width=".4"/>
+<path d="M 40.883 86.597 L 42.930 88.031" stroke="#163d55" stroke-width=".4"/>
+<path d="M 35.211 95.500 L 39.541 98.000" stroke="#163d55" stroke-width=".4"/>
+<text x="45.603" y="103.000" text-anchor="middle" font-size="4">150°</text>
+<path d="M 30.337 104.863 L 32.603 105.920" stroke="#163d55" stroke-width=".4"/>
+<path d="M 26.297 114.616 L 28.646 115.471" stroke="#163d55" stroke-width=".4"/>
+<path d="M 23.123 124.683 L 27.953 125.977" stroke="#163d55" stroke-width=".4"/>
+<text x="34.714" y="129.289" text-anchor="middle" font-size="4">165°</text>
+<path d="M 20.838 134.989 L 23.300 135.423" stroke="#163d55" stroke-width=".4"/>
+<path d="M 19.460 145.454 L 21.951 145.672" stroke="#163d55" stroke-width=".4"/>
+<path d="M 19.000 156.000 L 24.000 156.000" stroke="#163d55" stroke-width=".4"/>
+<text x="31.000" y="157.500" text-anchor="middle" font-size="4">180°</text>
+<circle cx="140" cy="156" r="3" fill="white" stroke="#163d55" stroke-width=".4"/>
+<path d="M 134 156 H 146 M 140 150 V 162" stroke="#163d55" stroke-width=".4"/>
+<text x="24" y="169" font-size="4">LEFT</text>
+<text x="256" y="169" text-anchor="end" font-size="4">RIGHT</text>
+<text x="140" y="169" text-anchor="middle" font-size="4">Servo pivot</text>
+<text x="140" y="177" text-anchor="middle" font-size="3.5">Read the physical head axis, not the command label. Do not turn the shaft by hand.</text>
+</g></svg>

@@ -72,7 +72,7 @@ typedef struct
     uint16_t right_kp_gain, right_ki_gain, right_kd_gain;
 
     /* Integrated acquisition/navigation snapshots. Never read/write from ISR. */
-    unsigned int nav_state : 4;         /* assessment 0..8, manual 9..11, line test 12..14 */
+    unsigned int nav_state : 4;         /* assessment 0..8, manual 9..11, line 12..14, body scan 15 */
     unsigned int application_ready : 1; /* every task started successfully */
     unsigned int line_state : 3;        /* unknown/on-track/left/right/lost/junction */
     unsigned int safety_stop : 1;
@@ -101,7 +101,7 @@ typedef struct
     uint16_t barcode_sequence;
     uint16_t scan_request_sequence;
     uint16_t motion_sequence;
-    uint8_t scan_distances[15]; /* 13 distances x 9 bits, 3 zero padding bits */
+    uint8_t scan_distances[15]; /* 13 x 9 bits; 401 = repeated no-return, never clearance */
     uint64_t odometry_timestamp_us;
     int32_t left_distance_mm, right_distance_mm; /* signed boot-relative, saturating */
     uint32_t range_timestamp_ms, profile_timestamp_ms, line_timestamp_ms;
@@ -136,7 +136,18 @@ typedef struct
      * Five medians at 5-degree spacing; never measured shaft positions. */
     unsigned int scan_targeted : 1; /* mission coarse + local fine, no bypass */
     unsigned int fine_start_offset : 7;
-    uint8_t fine_distances[6]; /* 5 x 9-bit cm (0 unknown, 1..400), 3 zero pad bits */
+    uint8_t fine_distances[6]; /* 5 x 9 bits (0 unknown, 1..400 cm, 401 no-return) */
+    /* USB-only stopped servo measurement; never serialized or motor permission. */
+    unsigned int servo_hold_active : 1;
+    unsigned int servo_hold_angle : 8;
+    uint32_t servo_hold_deadline_ms, servo_hold_epoch;
+    /* Local body-scan diagnostics, carried by typed diagnostic events rather
+     * than pretending these bearings belong to the fixed servo scan array. */
+    unsigned int body_scan_phase : 3;
+    unsigned int body_scan_reason : 4;
+    unsigned int body_scan_index : 5;
+    uint16_t body_scan_run;
+    uint32_t body_scan_elapsed_ms;
 } RobotState;
 
 BOOL robot_state_init(void);

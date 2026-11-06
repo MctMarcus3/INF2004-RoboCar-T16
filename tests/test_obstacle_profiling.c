@@ -64,6 +64,30 @@ int main(void)
     assert(!obstacle_targeted_profile(coarse,fine,130).apparent_width_available);
     assert(!obstacle_targeted_profile(NULL,fine,80).valid);
     assert(!obstacle_targeted_profile(coarse,NULL,80).valid);
-    puts("Stage 3: independent flat-face width reference at 60 distances, nearest surface, "
+    memset(coarse,0,sizeof(coarse));
+    memset(fine,0,sizeof(fine));
+    for (unsigned i = 0; i < 5U; ++i)
+    {
+        if (i == 2U) assert(obstacle_distance_set(coarse,i*3U,40));
+        else assert(obstacle_no_return_set(coarse,i*3U));
+        fine_set(fine,i,i == 0U || i == 4U ? OBSTACLE_NO_RETURN : 40U);
+    }
+    p = obstacle_targeted_profile(coarse,fine,80);
+    assert(p.valid && p.apparent_width_available && p.width_inferred && p.boundary_open);
+    assert(p.apparent_width_cm >= 10U && p.apparent_width_cm <= 11U);
+    assert(!p.width_valid && !p.left_clearance_cm && !p.right_clearance_cm);
+    assert(obstacle_distance_get(coarse,3) == 0 && obstacle_is_no_return(coarse,3));
+    assert(!obstacle_distance_set(coarse,3,OBSTACLE_NO_RETURN));
+    assert(obstacle_distance_set(coarse,3,0)); /* one unknown outside slot blocks the edge */
+    assert(!obstacle_targeted_profile(coarse,fine,80).apparent_width_available);
+    for (unsigned i = 0; i < 13U; ++i) assert(obstacle_no_return_set(coarse,i));
+    for (unsigned i = 0; i < 5U; ++i) fine_set(fine,i,OBSTACLE_NO_RETURN);
+    assert(!obstacle_targeted_profile(coarse,fine,80).valid);
+    for (unsigned i = 4; i <= 8U; ++i) assert(obstacle_distance_set(coarse,i,40));
+    p = obstacle_profile_analyze(coarse);
+    assert(p.apparent_width_available && p.width_inferred && p.boundary_open && !p.width_valid);
+    assert(p.apparent_width_cm > 30U && p.apparent_width_cm < 40U);
+    assert(!p.left_clearance_cm && !p.right_clearance_cm);
+    puts("Stage 3: independent flat-face width reference at 60 distances, tentative no-background edges, nearest surface, "
          "missing/reserved echoes, scan limits, fine fallback and no physical-width/clearance claims passed.");
 }

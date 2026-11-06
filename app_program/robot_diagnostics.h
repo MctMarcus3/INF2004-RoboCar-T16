@@ -4,6 +4,7 @@
 #include "buddy4_data.h"
 #include "imu_monitor.h"
 #include "robot_diagnostics_wire.h"
+#include "body_scan.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -27,7 +28,9 @@ enum
     DIAG_COMMAND,
     DIAG_STATISTICS,
     DIAG_IMU_RAW,
-    DIAG_IMU_EVENT
+    DIAG_IMU_EVENT,
+    DIAG_BODY_RAY,
+    DIAG_BODY_STATE
 };
 /* Exactly one task writes each producer's drop counter; no M0+ atomic RMW. */
 enum
@@ -61,4 +64,7 @@ void robot_diagnostics_sonar_raw(uint32_t now_ms, unsigned angle, unsigned phase
 void robot_diagnostics_sonar_ray(uint32_t now_ms, unsigned angle, unsigned phase, unsigned cm,
                                  unsigned count, unsigned attempts);
 void robot_diagnostics_imu_raw(const imu_sample_t *sample);
+#if ROBOT_BODY_SCAN
+bool robot_diagnostics_body_ray(uint32_t now, const BodyScanRay *ray);
+#endif
 #endif

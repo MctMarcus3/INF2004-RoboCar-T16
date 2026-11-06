@@ -6,7 +6,8 @@
 #include <stddef.h>
 #define ROBOT_TELEMETRY_BYTES 26U /* 202 meaningful bits, 6 zero pad bits */
 #define ROBOT_WIRE_VERSION 3U
-#define ROBOT_FULL_BITS 1075U /* revision 2: prior fields + targeted flag/window/5 medians */
+#define ROBOT_FEATURE_REVISION 3U
+#define ROBOT_FULL_BITS 1075U /* revision 3 reuses 401 as a typed no-return sample */
 #define ROBOT_FULL_BYTES 135U /* five checked zero padding bits */
 #define ROBOT_HEARTBEAT_BYTES 11U /* 84 meaningful bits; four zero pad bits */
 typedef struct

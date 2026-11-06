@@ -6,6 +6,10 @@
 #include "buddy1.h"
 #include "config_store.h"
 #include "robot_navigation.h"
+#include "ultrasonic.h"
+#include "buddy4_runtime.h"
+#include "robot_scan.h"
+#include "servo.h"
 
 #define RX_SIZE 2048U
 static uint8_t rx[RX_SIZE];
@@ -210,6 +214,42 @@ static void apply_console_line(void)
     {
         robot_hardware_confirm(line[10] == '1');
         tm_putstring((const UB *)"ROBOSONAR OK\n");
+    }
+    else if (!strcmp(line, "ROBOPAN 30") || !strcmp(line, "ROBOPAN 90") ||
+             !strcmp(line, "ROBOPAN 150") || !strcmp(line, "ROBOPAN RELEASE"))
+    {
+        uint32_t now = (uint32_t)(buddy4_time_us() / 1000U);
+        bool release = !strcmp(line, "ROBOPAN RELEASE");
+        robot_state_lock();
+        RobotState *s = robot_state_get();
+        bool ok = release || robot_servo_hold_request_locked(s,
+            !strcmp(line, "ROBOPAN 30") ? 30U : !strcmp(line, "ROBOPAN 90") ? 90U : 150U, now);
+        if (release && s->servo_hold_active) s->servo_hold_deadline_ms = now;
+        robot_state_unlock();
+        tm_putstring((const UB *)(ok ? (release ? "ROBOPAN OK RELEASE\n" : "ROBOPAN OK HOLD\n")
+                                     : "ROBOPAN ERROR\n"));
+    }
+    else if (!strncmp(line, "ROBOPAN", 7))
+    {
+        tm_putstring((const UB *)"ROBOPAN ERROR\n");
+    }
+    else if (!strcmp(line, "ROBOSERVO"))
+    {
+        const ServoPulseProfile *p = &servo_pulse_profile;
+        tm_printf((UB *)"ROBOSERVO profile=%u origin_deg=%u origin_us=%u span_us=%u span_deg=%u min_us=%u max_us=%u settle_ms=%u\n",
+                  (unsigned)p->profile_id, (unsigned)p->origin_angle_deg,
+                  (unsigned)p->origin_pulse_us, (unsigned)p->span_us, (unsigned)p->span_deg,
+                  (unsigned)p->minimum_us, (unsigned)p->maximum_us, (unsigned)servo_stopped_settle_ms);
+    }
+    else if (!strcmp(line, "ROBOECHO"))
+    {
+        UltrasonicObservation value;
+        if (ultrasonic_last_observation(&value))
+            tm_printf((UB *)"ROBOECHO status=%u pulse_us=%lu elapsed_us=%lu age_ms=%lu\n",
+                      (unsigned)value.status,(unsigned long)value.pulse_us,
+                      (unsigned long)value.elapsed_us,
+                      (unsigned long)(((uint32_t)buddy4_time_us()-value.timestamp_us)/1000U));
+        else tm_putstring((const UB *)"ROBOECHO UNAVAILABLE\n");
     }
     else if (input.used)
     {

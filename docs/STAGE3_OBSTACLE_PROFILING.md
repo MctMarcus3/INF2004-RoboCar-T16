@@ -1,5 +1,11 @@
 # Stage 3: obstacle location and conditional acoustic width
 
+**Experimental no-background update:** the separate
+`build_make/robocar_width_estimation.uf2` supports tentative edges from repeated
+no-return samples. It needs the updated dashboard. See
+[the open-space test and build instructions](NO_BACKGROUND_WIDTH.md).
+The committed full-system images described below retain their original behavior.
+
 Use **`firmware/robocar_full_system.uf2`**, rebuilt from this checkout, and reopen
 **`telemetry_gui/run_dashboard.cmd`**. The sequence is now:
 

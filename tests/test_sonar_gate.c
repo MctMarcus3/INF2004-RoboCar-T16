@@ -274,6 +274,41 @@ int main(void)
     ultrasonic_echo_edge(3000100U, true);
     ultrasonic_echo_edge(3001260U, false);
     assert(ultrasonic_poll(3001300U, &distance) && distance == 20);
+    assert(robot_ultrasonic_begin(4000000U));
+    assert(ultrasonic_poll(4030000U,&distance) && distance == ULTRASONIC_NO_RETURN);
+    assert(robot_ultrasonic_begin(4100000U));
+    ultrasonic_echo_edge(4100100U,true);
+    assert(!ultrasonic_poll(4130000U,&distance)); /* allow a normal no-return pulse to end */
+    assert(!ultrasonic_poll(4145000U,&distance));
+    assert(ultrasonic_poll(4190000U,&distance) && distance == -1); /* missing falling edge */
+    UltrasonicObservation observation;
+    assert(ultrasonic_last_observation(&observation) && observation.status == ECHO_NO_FALL);
+    assert(observation.elapsed_us == 90000U && observation.timestamp_us == 4190000U);
+    assert(robot_ultrasonic_begin(4200000U));
+    ultrasonic_echo_edge(4200100U,true);
+    ultrasonic_echo_edge(4200110U,false);
+    assert(ultrasonic_poll(4200200U,&distance) && distance == -1); /* malformed pulse */
+    assert(robot_ultrasonic_begin(4300000U));
+    ultrasonic_echo_edge(4300100U,true);
+    ultrasonic_echo_edge(4338100U,false);
+    assert(ultrasonic_poll(4338200U,&distance) && distance == ULTRASONIC_NO_RETURN);
+    assert(robot_ultrasonic_begin(4400000U));
+    ultrasonic_echo_edge(4400100U,true);
+    ultrasonic_echo_edge(4425100U,false);
+    assert(ultrasonic_poll(4425200U,&distance) && distance == ULTRASONIC_NO_RETURN);
+    assert(ultrasonic_last_observation(&observation) && observation.status == ECHO_OUT_OF_RANGE);
+    assert(observation.pulse_us == 25000U);
+    assert(robot_ultrasonic_begin(4500000U));
+    ultrasonic_echo_edge(4500100U,true);
+    ultrasonic_echo_edge(4564100U,false);
+    assert(ultrasonic_poll(4564200U,&distance) && distance == ULTRASONIC_NO_RETURN);
+    assert(ultrasonic_last_observation(&observation) && observation.pulse_us == 64000U);
+    assert(robot_ultrasonic_begin(4600000U));
+    ultrasonic_echo_edge(4600100U,true);
+    ultrasonic_echo_edge(4691000U,false); /* late falling edge must not validate a timed-out pulse */
+    assert(ultrasonic_poll(4692000U,&distance) && distance == -1);
+    assert(ultrasonic_last_observation(&observation) && observation.status == ECHO_NO_FALL);
+    assert(!ultrasonic_last_observation(NULL));
     robot_hardware_confirm(false);
     puts("Sonar gate: enabled disarmed boot/restart without USB, real echo, serialized concurrent revoke, canceled echo, "
          "1000 denied admissions, stale rising/falling ISR rejection across revoke/re-enable "

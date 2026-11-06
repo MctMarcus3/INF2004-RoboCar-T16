@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from sonar_profile import coarse_scan
 from calibration_checks import RangeTrial, IrSurfaceTrial
+from scan_geometry_panel import ScanGeometryPanel
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDoubleSpinBox, QGridLayout,
@@ -205,6 +206,8 @@ class CalibrationDialog(QDialog):
         self.level_check.toggled.connect(lambda _: self.refresh())
         imu.addStretch()
         sonar = self.page("Ultrasonic / servo")
+        self.scan_geometry = ScanGeometryPanel(self)
+        sonar.addWidget(self.scan_geometry)
         sonar.addWidget(self.step("1  Set a reference", "Use a ruler and a broad flat target perpendicular to the sensor. The sensor must face forward, with Auto scan OFF."))
         sonar.addWidget(self.wrapped("The software cannot establish servo movement from a commanded angle. Power off before checking "
             "the GP12 servo plug, signal/power/ground alignment, mounting and free movement. Use the board's specified supply. "
@@ -341,6 +344,7 @@ class CalibrationDialog(QDialog):
             self.imu_status.setText("Calibration was not queued. Check broker connectivity and the Commands log.")
 
     def refresh(self):
+        self.scan_geometry.refresh()
         data, fresh = self.current()
         reason = calibration_readiness(data, fresh)
         self.imu_start.setEnabled(bool(not reason and self.level_check.isChecked()))

@@ -10,6 +10,34 @@ static atomic_uint rise_us, pulse_us, ping_started_us;
 static atomic_uint authorization_generation, request_authorization, request_generation;
 static atomic_uint rise_generation, result_generation;
 static uint32_t previous_ping_us;
+static atomic_uint observation_sequence, observation_pulse, observation_elapsed, observation_time;
+static atomic_uchar observation_status;
+static void observe(unsigned status, uint32_t pulse, uint32_t now)
+{
+    uint32_t seq = atomic_load(&observation_sequence);
+    atomic_store(&observation_sequence,seq+1U);
+    atomic_store(&observation_pulse,pulse);
+    atomic_store(&observation_elapsed,now-atomic_load(&ping_started_us));
+    atomic_store(&observation_time,now);
+    atomic_store(&observation_status,(unsigned char)status);
+    atomic_store(&observation_sequence,seq+2U);
+}
+bool ultrasonic_last_observation(UltrasonicObservation *out)
+{
+    if (!out) return false;
+    for (unsigned attempt=0; attempt<3U; ++attempt)
+    {
+        uint32_t before=atomic_load(&observation_sequence);
+        if (!before || (before & 1U)) continue;
+        UltrasonicObservation value={0};
+        value.pulse_us=atomic_load(&observation_pulse);
+        value.elapsed_us=atomic_load(&observation_elapsed);
+        value.timestamp_us=atomic_load(&observation_time);
+        value.status=atomic_load(&observation_status);
+        if (before==atomic_load(&observation_sequence)) { *out=value; return true; }
+    }
+    return false;
+}
 static uint32_t next_generation(atomic_uint *generation)
 {
     uint32_t next = atomic_load(generation) + 1U;
@@ -38,6 +66,7 @@ void ultrasonic_cancel(void)
 }
 void ultrasonic_init(void)
 {
+    atomic_store(&observation_sequence,0);
     out_w(UINT32_C(0x40014000) + 8U * ULTRASONIC_TRIG_PIN + 4U, 5U);
     out_w(UINT32_C(0x4001c000) + 4U + 4U * ULTRASONIC_TRIG_PIN, 0U);
     out_w(UINT32_C(0xd0000024), 1U << ULTRASONIC_TRIG_PIN);
@@ -54,7 +83,8 @@ void ultrasonic_echo_edge(uint32_t now, bool high)
     unsigned state = atomic_load(&phase);
     if (!generation || !atomic_load(&authorized) ||
         authorization != atomic_load(&authorization_generation) ||
-        (uint32_t)(now - atomic_load(&ping_started_us)) > 30000U)
+        (uint32_t)(now - atomic_load(&ping_started_us)) > ULTRASONIC_ECHO_DEADLINE_US ||
+        (high && state == 1U && (uint32_t)(now - atomic_load(&ping_started_us)) > 30000U))
     {
         return;
     }
@@ -130,6 +160,7 @@ bool ultrasonic_poll(uint32_t now, INT *cm)
     {
         atomic_store(&phase, 0);
         *cm = -1;
+        observe(ECHO_CANCELED,0,now);
         return true;
     }
     if (state == 3U)
@@ -140,13 +171,20 @@ bool ultrasonic_poll(uint32_t now, INT *cm)
         bool current = atomic_load(&authorized) &&
                        authorization == atomic_load(&authorization_generation) &&
                        generation == atomic_load(&request_generation);
-        *cm = current && width >= 58U && distance <= 400U ? (INT)distance : -1;
+        /* A completed pulse beyond the supported 400 cm range is explicit
+         * out-of-range evidence. Do not assume every module ends at 38 ms. */
+        unsigned result = !current ? ECHO_CANCELED : width < 58U ? ECHO_BAD_PULSE
+                          : distance <= 400U ? ECHO_MEASURED : ECHO_OUT_OF_RANGE;
+        *cm = result == ECHO_MEASURED ? (INT)distance
+              : result == ECHO_OUT_OF_RANGE ? ULTRASONIC_NO_RETURN : -1;
+        observe(result,width,now);
         return true;
     }
-    if ((uint32_t)(now - atomic_load(&ping_started_us)) >= 30000U)
+    if ((uint32_t)(now - atomic_load(&ping_started_us)) >= (state == 1U ? 30000U : ULTRASONIC_ECHO_DEADLINE_US))
     {
         atomic_store(&phase, 0);
-        *cm = -1;
+        *cm = state == 1U ? ULTRASONIC_NO_RETURN : -1;
+        observe(state == 1U ? ECHO_NO_RISE : ECHO_NO_FALL,0,now);
         return true;
     }
     return false;
@@ -165,5 +203,5 @@ INT ultrasonic_read_cm(void)
     {
         (void)tk_dly_tsk(1);
     }
-    return cm;
+    return cm > 0 ? cm : -1; /* Preserve the old synchronous API. */
 }

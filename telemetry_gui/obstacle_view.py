@@ -11,7 +11,8 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
                               QSizePolicy, QVBoxLayout, QWidget)
 
-from sonar_profile import ANGLES, MAX_PROFILE_AGE_MS, analyze_profile, analyze_targeted_profile, coarse_scan, fine_points, scan_point_label
+from sonar_profile import ANGLES, MAX_PROFILE_AGE_MS, analyze_profile, analyze_targeted_profile, analyze_detailed_profile, coarse_scan, fine_points, scan_point_label
+from scan_geometry import analyze_geometry
 
 SCAN_RESULTS = ("IDLE", "QUEUED", "SCANNING", "COMPLETE", "PARTIAL", "NO RETURNS", "DISABLED", "ABORTED")
 GROUP_COLORS = ("#087f8c", "#cf7b12", "#7b61a8", "#328052", "#b6506b")
@@ -152,12 +153,14 @@ class _ReturnCanvas(QWidget):
         painter.save()
         painter.setClipRect(area)
         painter.setPen(QPen(QColor("#d3dee9"), 1, Qt.PenStyle.DashLine))
-        for degrees in (30, 150):
+        for degrees in ((owner.geometry.angle(30), owner.geometry.angle(150)) if owner.geometry else (30, 150)):
             r = math.radians(degrees)
             painter.drawLine(origin, self._project(extent * math.cos(r), extent * math.sin(r), scale, origin))
         scanning = bool(owner.data.get("diagnostic_scan") or owner.data.get("scan_status") in (1, 2))
         if scanning and owner.fresh:
             degrees = owner.data.get("scan_angle_deg", 90)
+            if owner.geometry and type(degrees) in (int, float) and 30 <= degrees <= 150:
+                degrees = owner.geometry.angle(degrees)
             if isinstance(degrees, (int, float)) and 0 <= degrees <= 180:
                 r = math.radians(degrees)
                 painter.setPen(QPen(QColor("#5082bc"), 2, Qt.PenStyle.DashLine))
@@ -219,7 +222,7 @@ class _ReturnCanvas(QWidget):
 
         # Orange intervals show where foreground/background transitions were
         # sampled. The real edge is not measured at their midpoint.
-        if analysis.current and not analysis.nearly_equal_ranges:
+        if analysis.current and (not analysis.nearly_equal_ranges or analysis.width_available or analysis.calibration_label):
             for boundary in analysis.boundaries:
                 inner, outer = boundary.lateral_interval_cm
                 a = self._project(inner, boundary.depth_cm, scale, origin)
@@ -231,7 +234,7 @@ class _ReturnCanvas(QWidget):
                         painter.drawLine(QPointF(edge.x(), edge.y() - 5), QPointF(edge.x(), edge.y() + 5))
                     angles = boundary.angle_interval
                     requests.append(((a + b) / 2,
-                        f"{boundary.side.title()} edge {angles[0]}–{angles[1]}°", "#935300"))
+                        f"{'Tentative ' if boundary.inferred else ''}{boundary.side.title()} edge {angles[0]:.1f}–{angles[1]:.1f}°", "#935300"))
 
         if analysis.width_available and analysis.foreground:
             group = analysis.foreground
@@ -248,7 +251,7 @@ class _ReturnCanvas(QWidget):
                     edge_x = sorted(boundary.midpoint_right_cm for boundary in analysis.boundaries)
                     rect = self._dimension(painter, area, scale, origin, edge_x[0], edge_x[1],
                         min(extent * .94, dimension_y + max(9, 34 / scale)),
-                        f"Est. width ≈ {analysis.estimated_width_cm:.0f} cm*", "#116c58", occupied=occupied)
+                        f"Est. width ≈ {analysis.estimated_width_cm:.0f} cm*" + (" · low confidence" if analysis.inferred_edges else ""), "#116c58", occupied=occupied)
                     if rect is not None:
                         occupied.append(rect.adjusted(0, -2, 0, 8))
 
@@ -274,7 +277,8 @@ class _ReturnCanvas(QWidget):
                                       QPointF(origin.x() - 7, origin.y() + 1),
                                       QPointF(origin.x() + 7, origin.y() + 1))))
         painter.setPen(QColor("#244f7d"))
-        footer = ("* Edge-midpoint model; physical width uncalibrated" if analysis.width_available else
+        footer = ("Axis projections · measured model · echo bearing unknown" if owner.geometry else
+                  "* Edge-midpoint model; physical width uncalibrated" if analysis.width_available else
                   "Projected echoes; physical sensor movement unverified")
         if hidden_labels:
             footer = f"{hidden_labels} labels hidden · hover any return for details"
@@ -282,7 +286,7 @@ class _ReturnCanvas(QWidget):
                          Qt.AlignmentFlag.AlignCenter,
                          painter.fontMetrics().elidedText(footer, Qt.TextElideMode.ElideRight, self.width() - 6))
         painter.drawText(QRectF(origin.x() + 10, origin.y() - 16, 90, 16),
-                         Qt.AlignmentFlag.AlignLeft, "Robot (0, 0)")
+                         Qt.AlignmentFlag.AlignLeft, "Pivot (0, 0)" if owner.geometry else "Robot (0, 0)")
         if clipped:
             painter.setPen(QColor("#7a6542"))
             painter.drawText(QRectF(80, 3, max(1, self.width() - 87), 20),
@@ -321,6 +325,7 @@ class ObstacleView(QWidget):
         self.fresh = False
         self.distances = []
         self.fine_points = ()
+        self.geometry = None
         self.analysis = analyze_profile([], current=False, ready=False)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -400,9 +405,20 @@ class ObstacleView(QWidget):
         self.analysis = analyze_profile(self.distances, current=self.fresh,
             age_ms=self.data.get("profile_age_ms", 65535), ready=bool(self.data.get("profile_ready")),
             scanning=scanning, hardware_enabled=bool(self.data.get("ultrasonic_enabled", True)),
-            servo_pwm_status=self.data.get("servo_pwm_status", 0), scan_pwm_fault=bool(self.data.get("scan_pwm_fault")), coarse=coarse)
+            servo_pwm_status=self.data.get("servo_pwm_status", 0), scan_pwm_fault=bool(self.data.get("scan_pwm_fault")), coarse=coarse,
+            no_return_mask=self.data.get("scan_no_return_mask",0) if self.data.get("feature_revision")==3 else 0)
         if self.data.get("scan_targeted") and self.data.get("fine_start_deg"):
             self.analysis = analyze_targeted_profile(self.data,current=self.fresh)
+        elif not coarse and self.data.get("fine_start_deg"):
+            self.analysis = analyze_detailed_profile(self.data,current=self.fresh)
+        if self.geometry is not None:
+            self.analysis = analyze_geometry(self.data, self.geometry, current=self.fresh)
+            self.fine_points = tuple(p for p in self.analysis.points if p.index >= 13)
+        self.limit.setText("Points are conditional axis projections of Tx/Rx path length; echo bearing is unknown. "
+            "Orange intervals use the measured model; bounds include entered parameter uncertainty. "
+            "Independent validation required." if self.geometry else
+            "Teal: nearest group · gray: farther / historical returns · orange: sampled edge-angle bracket.\n"
+            "Sampled span uses measured points. Estimated width uses bracket midpoints; calibrated physical width is unavailable.")
         result = self.data.get("scan_status", 0)
         result_label = SCAN_RESULTS[result] if isinstance(result, int) and 0 <= result < len(SCAN_RESULTS) else "UNKNOWN"
         count = self.data.get("scan_valid_rays", len(self.analysis.points))
@@ -421,11 +437,15 @@ class ObstacleView(QWidget):
         if self.analysis.width_available:
             lower, upper = self.analysis.sampling_span_interval_cm
             estimate = self.analysis.estimated_width_cm
-            self.summary.setText(f"Estimated object width ≈ {estimate:.0f} cm · uncalibrated" if estimate is not None
+            qualifier = self.analysis.calibration_label or (
+                "low confidence · acoustic detection only" if self.analysis.nearly_equal_ranges else
+                "low confidence · no-return edges" if self.analysis.inferred_edges else "uncalibrated")
+            self.summary.setText(f"Estimated object width ≈ {estimate:.0f} cm · {qualifier}" if estimate is not None
                                  else "Object width model unresolved · sampled acoustic span available")
             right_edge, left_edge = self.analysis.edge_angle_intervals
-            bracket = (f"Edge angles: right {right_edge[0]}–{right_edge[1]}°, left {left_edge[0]}–{left_edge[1]}°. "
-                       f"Sampling bracket ≈ {lower:.0f}–{upper:.0f} cm (local flat-face assumption; beam error excluded).")
+            bracket = (f"Edge angles: right {right_edge[0]:.1f}–{right_edge[1]:.1f}°, left {left_edge[0]:.1f}–{left_edge[1]:.1f}°. "
+                       f"Model bounds ≈ {lower:.0f}–{upper:.0f} cm (local flat-face assumption; "
+                       + ("entered geometry/beam uncertainty included)." if self.geometry else "beam error excluded)."))
             firmware_note = (" Firmware still reports unresolved edges; this view is advisory."
                              if self.data.get("apparent_width_available") == 0 else "")
             self.details.setText(f"Observed return span {self.analysis.acoustic_span_cm:.0f} cm. "
