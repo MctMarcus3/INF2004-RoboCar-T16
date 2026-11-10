@@ -77,7 +77,8 @@ enum { AUTO_SCAN_OFF, AUTO_SCAN_WAITING, AUTO_SCAN_SCANNING, AUTO_SCAN_MANUAL,
 static inline void robot_auto_scan_configure_locked(RobotState *s, bool enabled,
                                                      unsigned offset, uint32_t now)
 {
-    s->auto_scan_enabled = enabled && !ROBOT_BODY_SCAN;
+    /* Never auto-repeat a scan that moves the wheels. */
+    s->auto_scan_enabled = enabled && !ROBOT_BODY_SCAN && !ROBOT_WIDTH_SWEEP;
     s->auto_scan_period_offset = offset <= 118U ? offset : 2U;
     s->auto_scan_next_ms = now;
     s->auto_scan_state = s->auto_scan_enabled ? AUTO_SCAN_WAITING : AUTO_SCAN_OFF;

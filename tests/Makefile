@@ -62,7 +62,7 @@ all: test_edge_focus
 test_edge_focus: test_edge_focus.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -o $@
 
-test_manual_actuation: test_manual_actuation.c fake_kernel.c ../app_program/manual_test.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c ../app_program/robot_state.c
+test_manual_actuation: test_manual_actuation.c fake_kernel.c ../app_program/manual_test.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c ../app_program/robot_state.c ../app_program/width_sweep.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_MQTT_MANUAL_TEST=1 $^ -pthread -o $@
 
 TARGETS += test_mqtt_manual test_manual_assessment
@@ -198,7 +198,7 @@ all: test_diagnostic_scan_bench
 test_diagnostic_scan_settled: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DTEST_STOPPED_SETTLE_MS=1000 $^ -pthread -o $@
 test_diagnostic_scan_bench: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_MQTT_MANUAL_TEST=1 $^ -pthread -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_MQTT_MANUAL_TEST=1 -DROBOT_WIDTH_SWEEP=0 $^ -pthread -o $@
 
 
 test_lsm303_driver: test_lsm303_driver.c ../app_program/lsm303dlhc_utk.c
@@ -223,6 +223,9 @@ test_obstacle_profiling: test_obstacle_profiling.c ../app_program/obstacle_profi
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
 
 all: test_servo_output test_scan_scheduler
+all: test_width_sweep
+test_width_sweep: test_width_sweep.c ../app_program/width_sweep.c ../app_program/motion_plan.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_MQTT_MANUAL_TEST=1 $^ -lm -o $@
 test_servo_output: test_servo_output.c ../app_program/servo.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -include stubs/servo_mmio.h $^ -o $@
 

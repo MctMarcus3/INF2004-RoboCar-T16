@@ -131,6 +131,18 @@
 #error "Body scanning requires only the restricted servo profile, without other motion test modes"
 #endif
 #define ROBOT_LINE_BLACK_HIGH 1
+/* Bench MQTT image: "Scan while stopped" runs the wheel-assisted sideways
+ * width sweep (width_sweep.c) instead of the head-only angular sweep. */
+#ifndef ROBOT_WIDTH_SWEEP
+#if defined(ROBOT_MQTT_MANUAL_TEST) && ROBOT_MQTT_MANUAL_TEST
+#define ROBOT_WIDTH_SWEEP 1
+#else
+#define ROBOT_WIDTH_SWEEP 0
+#endif
+#endif
+#if ROBOT_WIDTH_SWEEP && (!defined(ROBOT_MQTT_MANUAL_TEST) || !ROBOT_MQTT_MANUAL_TEST)
+#error "The width sweep is a bench (MQTT manual test) feature only"
+#endif
 #define ROBOT_BUDDY5_ULTRASONIC_TEST 0
 #ifndef ROBOT_ULTRASONIC_ENABLED
 #define ROBOT_ULTRASONIC_ENABLED 1 /* acquisition enabled at boot; motion remains disarmed */

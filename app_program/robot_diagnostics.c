@@ -1,6 +1,7 @@
 #include "robot_diagnostics.h"
 #include "robot_time.h"
 #include "robot_readiness.h"
+#include "robot_hardware.h"
 #include "obstacle_profile.h"
 #include "ultrasonic.h"
 #include <stdatomic.h>
@@ -95,6 +96,9 @@ static const uint8_t schema_counts[] = {0,
                                         COUNT(edge_probe_fields)};
 _Static_assert(COUNT(schemas) == COUNT(schema_counts), "Diagnostic schema/count mismatch");
 static atomic_int queue_mutex;
+/* Set by the telemetry snapshot while a bench width sweep runs, so the radio
+ * carries every sonar ping instead of routine IMU/line records. */
+static atomic_uchar quiet_for_sweep;
 static atomic_uint boot_session;
 static atomic_ushort dropped[DIAG_OWNER_COUNT];
 static uint8_t packets[ROBOT_DIAGNOSTIC_QUEUE][ROBOT_DIAGNOSTIC_BYTES];
@@ -235,6 +239,11 @@ bool robot_diagnostics_log(unsigned owner, unsigned kind, unsigned severity, uin
     {
         return false;
     }
+    if (atomic_load(&quiet_for_sweep) && kind != DIAG_SONAR_RAW && kind != DIAG_SONAR_PROFILE &&
+        kind != DIAG_COMMAND && kind != DIAG_NETWORK && kind != DIAG_MOTORS && kind != DIAG_NAVIGATION)
+    {
+        return true; /* deliberately suppressed, not a queue drop */
+    }
     uint32_t session = atomic_load(&boot_session);
     ID id = atomic_load(&queue_mutex);
     if (!session || id <= 0)
@@ -358,6 +367,9 @@ void robot_diagnostics_snapshot(uint32_t now, const RobotState *s, const buddy4_
     {
         return;
     }
+#if ROBOT_WIDTH_SWEEP
+    atomic_store(&quiet_for_sweep, (unsigned char)(s->sweep_active != 0U));
+#endif
     bool due = (int32_t)(now - snapshot_due) >= 0;
     if (due)
     {

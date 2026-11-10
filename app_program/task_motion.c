@@ -11,6 +11,7 @@
 #include "robot_time.h"
 #include "line_follow_test.h"
 #include "body_scan.h"
+#include "width_sweep.h"
 #include <stdlib.h>
 static int pwm_round(int milli)
 {
@@ -43,6 +44,13 @@ void robocar_motion_task(INT code, void *arg)
 #if !ROBOT_BODY_SCAN
         bool manual = robot_manual_permitted_locked(&s, ms);
 #endif
+#if ROBOT_WIDTH_SWEEP
+        /* Autonomous bench width sweep: its own epoch, health and speed gate. */
+        bool sweep = width_sweep_motion_permitted_locked(&s, ms, 0, 0);
+#else
+        bool sweep = false;
+#endif
+        (void)sweep; /* unused by the line/body test controllers */
         robot_state_unlock();
         MotionRequest request;
         robot_motion_read(&request);
@@ -58,11 +66,15 @@ void robocar_motion_task(INT code, void *arg)
             abs(request.left_dcms) <= BODY_SPEED_DCMS && abs(request.right_dcms) <= BODY_SPEED_DCMS;
         robot_state_unlock();
 #else
-        bool permitted = !s.safety_stop && !s.imu_calibrating && feedback.valid && !feedback.stalled &&
+        bool permitted = (sweep && feedback.valid && !feedback.stalled &&
+                          abs(request.left_dcms) <= SWEEP_MOVE_DCMS && abs(request.right_dcms) <= SWEEP_MOVE_DCMS &&
+                          (request.mode != MOTION_DISTANCE || request.speed_dcms <= SWEEP_MOVE_DCMS) &&
+                          (request.mode != MOTION_TURN || request.speed_dcms <= SWEEP_MOVE_DCMS)) ||
+                         (!s.safety_stop && !s.imu_calibrating && feedback.valid && !feedback.stalled &&
                          (manual || (s.is_running && s.ultrasonic_enabled && s.servo_pwm_status < 2U && s.range_valid &&
                          robot_sample_age_ms(ms, s.range_timestamp_ms) <= 300U &&
                          s.front_distance_cm > (request.mode == MOTION_TURN ? 15U : 25U) &&
-                         robot_sample_age_ms(ms, s.navigation_timestamp_ms) <= 100U));
+                         robot_sample_age_ms(ms, s.navigation_timestamp_ms) <= 100U)));
 #endif
         int16_t lt = 0, rt = 0;
         motion_plan_update(&plan, &request, s.left_distance_mm, s.right_distance_mm, ms, permitted,
@@ -90,7 +102,7 @@ void robocar_motion_task(INT code, void *arg)
 #else
         int manual_limit = lt == rt ? MANUAL_STRAIGHT_PWM_LIMIT_PERCENT : MANUAL_TURN_PWM_LIMIT_PERCENT;
         int limit = ROBOT_LINE_FOLLOW_TEST ? ROBOT_LINE_TEST_PWM_PERCENT * 1000 :
-                    manual ? manual_limit * 1000 : 55000;
+                    manual || sweep ? manual_limit * 1000 : 55000;
 #endif
 #if ROBOT_LINE_FOLLOW_TEST
         /* Independent hard target cap, even for a corrupted/new request. */
@@ -111,9 +123,9 @@ void robocar_motion_task(INT code, void *arg)
          * initially produces. Assist only a permitted, nearly stopped wheel.
          * Encoder motion restores its normal gains, and the existing duty
          * cap, stall detection and final output interlock still apply. */
-        if (manual && lt && abs(s.left_speed_dcms) <= 2 && lc.kp < MANUAL_START_KP)
+        if ((manual || sweep) && lt && abs(s.left_speed_dcms) <= 2 && lc.kp < MANUAL_START_KP)
             lc.kp = MANUAL_START_KP;
-        if (manual && rt && abs(s.right_speed_dcms) <= 2 && rc.kp < MANUAL_START_KP)
+        if ((manual || sweep) && rt && abs(s.right_speed_dcms) <= 2 && rc.kp < MANUAL_START_KP)
             rc.kp = MANUAL_START_KP;
 #endif
         int left = lt ? pwm_round(pid_update(&left_pid, &lc, (lt - s.left_speed_dcms) * 100,
@@ -152,7 +164,17 @@ void robocar_motion_task(INT code, void *arg)
 #if ROBOT_MQTT_MANUAL_TEST
         ms = (uint32_t)(buddy4_time_us() / 1000U);
 #endif
-        if ((!out->is_running && !robot_manual_targets_permitted_locked(out, ms, lt, rt)) || out->safety_stop ||
+#if ROBOT_WIDTH_SWEEP
+        bool sweep_commit = sweep && width_sweep_motion_permitted_locked(out, ms, lt, rt) &&
+                            out->control_epoch == s.control_epoch;
+#else
+        bool sweep_commit = false;
+#endif
+        if (sweep_commit)
+        {
+            /* Sweep-owned output: gates rechecked under the commit lock above. */
+        }
+        else if ((!out->is_running && !robot_manual_targets_permitted_locked(out, ms, lt, rt)) || out->safety_stop ||
             !out->ultrasonic_enabled || out->servo_pwm_status >= 2U || out->imu_calibrating ||
             (manual && out->control_epoch != s.control_epoch))
         {

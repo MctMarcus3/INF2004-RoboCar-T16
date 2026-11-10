@@ -12,6 +12,7 @@
 #include "ultrasonic.h"
 #include "body_scan.h"
 #include "manual_test.h"
+#include "width_sweep.h"
 #include <stdlib.h>
 #include <string.h>
 #define BENCH_SCAN_LIMIT_MS 30000U
@@ -116,6 +117,9 @@ void perception_task(INT code, void *arg)
     uint8_t fine_center = 90;
     bool fine_edge_focus = false;
     bool held = false;
+#if ROBOT_WIDTH_SWEEP
+    bool sweep_owned = false;
+#endif
 #if ROBOT_BODY_SCAN
     bool body_owned = false;
 #endif
@@ -214,6 +218,79 @@ void perception_task(INT code, void *arg)
             (void)tk_dly_tsk(2);
             continue;
         }
+#if ROBOT_WIDTH_SWEEP
+        if (live->sweep_active)
+        {
+            /* The width sweep owns the head while it runs; the forward range is
+             * not published because the head is deliberately off-axis. */
+            if (!sweep_owned)
+            {
+                ultrasonic_cancel();
+                memset(&scan, 0, sizeof(scan));
+                sweep_owned = true;
+            }
+            if (angle != live->sweep_head_deg)
+            {
+                unsigned delta = angle > live->sweep_head_deg ? angle - live->sweep_head_deg
+                                                              : live->sweep_head_deg - angle;
+                angle = (uint8_t)live->sweep_head_deg;
+                ready_ms = now + 60U + 4U * delta;
+            }
+            servo_publish_locked(live, angle);
+            live->range_valid = 0;
+            live->front_distance_cm = 0;
+            bool sampling = live->sweep_sampling;
+            uint32_t epoch = live->sweep_epoch;
+            robot_state_unlock();
+            if (!sampling)
+            {
+                scan.waiting = 0;
+                ultrasonic_cancel();
+            }
+            else if ((int32_t)(now - ready_ms) >= 0)
+            {
+                INT sweep_cm = -1;
+                bool complete = false;
+                if (scan.waiting) complete = ultrasonic_poll((uint32_t)us, &sweep_cm);
+                else if (robot_ultrasonic_begin((uint32_t)us)) scan.waiting = 1;
+                if (complete)
+                {
+                    scan.waiting = 0;
+                    robot_state_lock();
+                    RobotState *out = robot_state_get();
+                    /* The navigation task classifies each ping within 20 ms; log
+                     * the previous ping's decision with this one (attempt 1..5). */
+                    unsigned decision = out->sweep_ping_class;
+                    if (out->sweep_active && out->sweep_sampling && out->sweep_epoch == epoch &&
+                        authorization == ultrasonic_authorization_generation())
+                    {
+                        out->sweep_ping_cm = sweep_cm > 400 ? 400 : sweep_cm;
+                        ++out->sweep_ping_seq;
+                    }
+                    robot_state_unlock();
+                    robot_diagnostics_sonar_raw(now, angle, 3U, sweep_cm,
+                                                decision >= 1U && decision <= 5U ? decision : 5U);
+                    ready_ms = now + 60U;
+                }
+            }
+            (void)tk_dly_tsk(2);
+            continue;
+        }
+        if (sweep_owned)
+        {
+            /* Recenter and require a fresh forward median after the sweep. */
+            sweep_owned = false;
+            ultrasonic_cancel();
+            memset(&scan, 0, sizeof(scan));
+            angle = 90;
+            servo_publish_locked(live, angle);
+            live->range_valid = 0;
+            robot_state_unlock();
+            ready_ms = now + stopped_delay(200U, true);
+            (void)tk_dly_tsk(2);
+            continue;
+        }
+#endif
         live->servo_pwm_status = pwm_status;
         live->servo_pulse_us = pulse;
         if (scan.stage) {
@@ -295,7 +372,8 @@ void perception_task(INT code, void *arg)
             }
             robot_state_unlock();
         }
-        if (!scan.stage && !scan.waiting && robot_scan_owned(&s, s.scan_request_sequence) &&
+        /* With the width sweep the bench scan request moves the wheels instead. */
+        if (!ROBOT_WIDTH_SWEEP && !scan.stage && !scan.waiting && robot_scan_owned(&s, s.scan_request_sequence) &&
             s.scan_request_sequence != request_sequence)
         {
             request_sequence = s.scan_request_sequence;

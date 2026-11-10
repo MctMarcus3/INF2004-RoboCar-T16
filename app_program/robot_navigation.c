@@ -13,6 +13,7 @@
 #include "line_follow_test.h"
 #include "offline_test.h"
 #include "body_scan.h"
+#include "width_sweep.h"
 #include <stdlib.h>
 static MotionRequest latest_request;
 void robot_motion_read(MotionRequest *out)
@@ -370,6 +371,15 @@ void navigation_task(INT code, void *arg)
 #endif
         robot_state_lock();
         RobotState *manual = robot_state_get();
+#if ROBOT_WIDTH_SWEEP
+        if (robot_width_sweep_navigation_locked(manual, now, &latest_request))
+        {
+            manual->navigation_timestamp_ms = now;
+            robot_state_unlock();
+            (void)tk_dly_tsk(20);
+            continue;
+        }
+#endif
         if (manual->manual_override)
         {
             robot_manual_request_locked(manual, now, &latest_request);

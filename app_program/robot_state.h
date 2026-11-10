@@ -154,6 +154,17 @@ typedef struct
     unsigned int body_scan_index : 5;
     uint16_t body_scan_run;
     uint32_t body_scan_elapsed_ms;
+    /* Bench wheel-assisted width sweep (width_sweep.c). The navigation task
+     * owns the sequence; perception owns the servo/sonar and publishes pings. */
+    unsigned int sweep_active : 1;
+    unsigned int sweep_sampling : 1; /* perception pings at sweep_head_deg */
+    unsigned int sweep_head_deg : 8;
+    unsigned int sweep_phase : 3;
+    unsigned int sweep_reason : 4;
+    signed int sweep_ping_cm : 10; /* last ping: cm, -1 fault, -2 clean no-return */
+    unsigned int sweep_ping_class : 3; /* firmware decision for the last processed ping */
+    uint16_t sweep_ping_seq;
+    uint32_t sweep_epoch;
 } RobotState;
 
 BOOL robot_state_init(void);

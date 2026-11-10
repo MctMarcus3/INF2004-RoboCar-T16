@@ -24,6 +24,7 @@ NATIVE += ["test_edge_focus"]
 NATIVE += ["test_motor_output"]
 NATIVE += ["test_line_follow_test"]
 NATIVE += ["test_obstacle_profiling"]
+NATIVE += ["test_width_sweep"]
 NATIVE += ["test_body_scan", "test_body_scan_wide", "test_body_scan_local", "test_body_scan_floor", "test_body_scan_wide_floor"]
 PYTHON = ["test_debug_protocol.py", "test_full_protocol.py", "test_robot_protocol.py", "test_dashboard.py",
           "test_decode_imu.py", "../tools/check_minimum_bits.py"]

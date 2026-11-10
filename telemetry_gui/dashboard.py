@@ -27,7 +27,7 @@ from debug_log_panel import DebugLogPanel
 from obstacle_view import ObstacleView as ScanPlot
 from dashboard_theme import STYLESHEET
 from drive_pad import DrivePad
-from sonar_profile import bench_edge_scan, coarse_scan, edge_follow_up, scan_position_total
+from sonar_profile import bench_edge_scan, coarse_scan, edge_follow_up, scan_position_total, sweep_result, sweep_running
 from operator_requests import StoppedScanRequest, scan_blocker
 from sensor_readouts import ImuReadouts, IMU_READOUTS, SensorReadouts, SENSOR_READOUTS, SENSOR_RULES
 from sensor_workflows import (AutoScanPanel, CalibrationDialog, AUTO_SCAN_STATES,
@@ -1554,6 +1554,28 @@ class Dashboard(QMainWindow):
         self.width_summary.setText("Estimated object width " + estimated +
             ("  |  flat-face / edge-angle estimate" if has_estimate else "  |  " + reason))
         self.width_summary.setToolTip(analysis.suggestion)
+        sweep = sweep_result(data) if fresh else None
+        if sweep_running(data) and fresh:
+            self.width_summary.setText("Sideways width sweep in progress · the wheels are moving · GP21 stops it")
+        elif sweep:
+            right = f"{sweep['right_edge_mm']:+d} mm" if sweep["right_edge_mm"] is not None else "not found"
+            left = f"{sweep['left_edge_mm']:+d} mm" if sweep["left_edge_mm"] is not None else "not found"
+            if sweep["complete"]:
+                estimated = f"≈ {sweep['width_cm']} cm · sideways sweep"
+                tail = "both edges found"
+            else:
+                estimated = "Unresolved · sideways sweep"
+                tail = ("no box in front at start (needs 15-45 cm)" if sweep["status"] == 5 else
+                        f"{sweep['edges']}/2 edges found")
+            for label in self.value_mirrors.get("estimated_object_width", ()):
+                label.setText(estimated)
+                label.setToolTip("Wheel-assisted sweep: edges where the flat-face echo changes to background, "
+                                 "measured by wheel odometry and corrected for the calibrated echo tail.")
+            show_profile("profile_right_edge", f"{right} right of start", "Raw edge offset before tail correction.")
+            show_profile("profile_left_edge", f"{left} left of start", "Raw edge offset before tail correction.")
+            self.width_summary.setText(f"Estimated object width {estimated}  |  {tail}; start range "
+                                       f"{sweep['start_cm']} cm; raw edges R {right} / L {left}; "
+                                       f"{sweep['duration_s']:.1f} s")
         if data.get("nav_state") == 15:
             snapshot = self._body_scan_snapshot
             current = (fresh and snapshot and snapshot[0] == data.get("session_id") and now-snapshot[1] <= 3)

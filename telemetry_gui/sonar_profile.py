@@ -186,6 +186,32 @@ def scan_position_total(data):
     return 5 if coarse_scan(data) else 13 if bench_edge_scan(data) else 18
 
 
+def sweep_result(data):
+    """Bench wheel-assisted sideways width sweep result, or None.
+
+    The bench firmware marks a sweep result with scan_targeted and no fine
+    window. apparent_width_cm is the robot's width; the clearance fields carry
+    the raw edge offsets in millimetres from the starting centre line, encoded
+    as offset + 201 so edges on the far side of the start line stay visible.
+    """
+    if not (data.get("manual_test_enabled") and data.get("scan_targeted")
+            and not data.get("fine_start_deg") and data.get("profile_ready")):
+        return None
+    edges = data.get("scan_valid_rays", 0)
+    return {"complete": data.get("scan_status") == 3 and bool(data.get("apparent_width_available")),
+            "width_cm": data.get("apparent_width_cm", 0) if data.get("apparent_width_available") else None,
+            # Wire: 0 = not found, else offset_mm + 201 (-200..199 mm, signed).
+            "right_edge_mm": data.get("right_clearance_cm", 0) - 201 if data.get("right_clearance_cm") else None,
+            "left_edge_mm": data.get("left_clearance_cm", 0) - 201 if data.get("left_clearance_cm") else None,
+            "edges": edges, "start_cm": data.get("closest_distance_cm", 0),
+            "status": data.get("scan_status"), "duration_s": data.get("scan_duration_ms", 0) / 1000}
+
+
+def sweep_running(data):
+    return bool(data.get("manual_test_enabled") and data.get("diagnostic_scan")
+                and data.get("scan_status") in (1, 2))
+
+
 def bench_edge_scan(data):
     return bool(data.get("feature_revision") == 3 and data.get("manual_test_enabled") and
                 not data.get("scan_targeted") and not data.get("fine_start_deg") and
