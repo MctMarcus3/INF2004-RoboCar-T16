@@ -1,19 +1,18 @@
 # Stage 3: obstacle location and conditional acoustic width
 
-**Experimental no-background update:** the separate
-`build_make/robocar_width_estimation.uf2` supports tentative edges from repeated
-no-return samples. It needs the updated dashboard. See
-[the open-space test and build instructions](NO_BACKGROUND_WIDTH.md).
-The committed full-system images described below retain their original behavior.
-
 Use **`firmware/robocar_full_system.uf2`**, rebuilt from this checkout, and reopen
 **`telemetry_gui/run_dashboard.cmd`**. The sequence is now:
 
 **Line following → obstacle stop → five coarse medians → five local fine
-medians → Stage 3 profiling → return to 90° and remain stopped.**
+medians → Stage 3 profiling, with an optional stopped edge follow-up →
+return to 90° and remain stopped.**
 
-There is no added sweep, autonomous bypass or restart. Each acquired angle still
-uses three valid echoes with up to five attempts. GP21 cancels acquisition and
+If the fine window leaves a boundary unresolved and an unused bearing could
+supply evidence, the servo samples the six remaining 10° grid positions. It
+keeps the five fine medians and skips bearings already measured. Navigation
+holds the motors stopped during acquisition and applies a 16-second mission
+scan watchdog. Each acquired angle uses three valid echoes with up to five
+attempts. GP21 cancels acquisition and
 the final ownership check prevents publishing a cancelled scan as a new profile.
 
 ## Location
@@ -47,11 +46,13 @@ tolerance. Anchoring to one depth avoids chaining gradually changing clutter
 into a supposed single flat face. At least two valid fine observations must
 belong to the selected group to offer a width estimate.
 
-Both sides require a directly observed farther background return. A missing
-neighbour, scan limit, closer clutter or inconsistent flat-face model keeps
-width unresolved. The GUI names the affected boundary and suggests moving or
-centring the target, exposing a reflecting background, or using the separate
-detailed stopped scan. An open-space timeout is not an observed edge.
+Both sides need edge evidence. A measured farther background return can
+bracket an edge. The revision-3 open-space path can also infer a tentative
+edge from repeated clean no-return results at two adjacent sampled bearings
+outside the foreground. A generic invalid echo, scan limit, closer clutter or
+inconsistent flat-face model keeps width unresolved. The GUI names the
+affected boundary and suggests moving or centring the target or exposing a
+reflecting background. See [open-space acquisition](NO_BACKGROUND_WIDTH.md).
 
 For two bracketed edges, a provisional edge direction is the midpoint of each
 pair of foreground/background sample angles. The group's median forward depth
@@ -89,8 +90,13 @@ cleared; later register recovery does not validate the affected scan.
 
 The same summary also displays the existing detailed stopped diagnostic profile
 after **Scan while stopped**, so location/width can be inspected without starting
-line following. Its full 13-angle interpretation remains a desktop advisory;
-the new firmware Stage 3 function runs after the targeted mission fine window.
+line following. If one grid bearing between the foreground and a measured
+farther return is unknown, the diagnostic fine window prioritizes resampling
+that bearing. Each angle still needs three valid echoes. The **Left edge angles**
+and **Right edge angles** rows report each side separately. If the gap persists,
+the dashboard can show a dashed **Possible** bracket across that single miss
+when the measured endpoints are at most 20° apart. This bracket is excluded from
+the width calculation. Soft or uneven targets can leave either side unresolved.
 
 **Debug logs → sonar → DEBUG** shows raw echoes and filtered medians. Stage 3
 publication also produces profile-decision and desktop-geometry records. The
@@ -104,7 +110,9 @@ Tests exercise the real acquisition task, Stage 3 function, C encoder and Python
 decoder, including a bracketed-width case and a missing-edge case. An independent
 floating-point reference on the host checks fixed-point firmware widths at 60
 synthetic distances. Unit tests replay the user's 25/23/23/24/83 cm coarse case;
-the absent farther background on one side correctly leaves width unresolved.
+the original samples leave width unresolved. Synthetic follow-up returns
+bracket both edges in one case, and an invalid adjacent echo keeps the other
+case unresolved. A cancellation case checks that GP21 prevents publication.
 
 For a manual hardware test, flash the new full-system image and reconnect the
 matching dashboard. Start with a broad flat target and clear background visible

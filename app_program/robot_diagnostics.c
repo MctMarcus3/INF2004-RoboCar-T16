@@ -1,6 +1,8 @@
 #include "robot_diagnostics.h"
 #include "robot_time.h"
 #include "robot_readiness.h"
+#include "obstacle_profile.h"
+#include "ultrasonic.h"
 #include <stdatomic.h>
 #include <string.h>
 typedef struct
@@ -31,7 +33,7 @@ static const DiagnosticField navigation_fields[] = {
     F(4, 0, 15),     F(3, 0, 6),      F(1, 0, 1),      F(1, 0, 1),
     F(1, 0, 1),      F(5, 0, 31),     F(14, 0, 16383), F(32, 0, UINT32_MAX),
     F(16, 0, 65535), F(16, 0, 65535), F(16, 0, 65535)};
-static const DiagnosticField sonar_raw_fields[] = {F(8, 0, 180), F(2, 0, 3), F(9, 0, 400),
+static const DiagnosticField sonar_raw_fields[] = {F(8, 0, 180), F(2, 0, 3), F(9, 0, 401),
                                                    F(3, 1, 5)};
 static const DiagnosticField sonar_ray_fields[] = {F(8, 0, 180), F(2, 0, 3), F(9, 0, 400),
                                                    F(2, 0, 3), F(3, 1, 5)};
@@ -53,6 +55,11 @@ static const DiagnosticField body_ray_fields[] = {
 static const DiagnosticField body_state_fields[] = {
     {1, 1, 2}, {3, 0, 7}, {4, 0, 13}, {16, 0, 65535}, {5, 0, 31},
     {5, 5, 31}, {9, 50, 400}, {10, 100, 750}, {17, 0, 120000}};
+static const DiagnosticField edge_probe_fields[] = {
+    {16, 0, 65535}, {12, 1, 4095},
+    {9, 0, 401}, {9, 0, 401}, {9, 0, 401}, {9, 0, 401},
+    {9, 0, 401}, {9, 0, 401}, {9, 0, 401}, {9, 0, 401},
+    {9, 0, 401}, {9, 0, 401}, {9, 0, 401}, {9, 0, 401}};
 static const DiagnosticField *const schemas[] = {NULL,
                                                  network_fields,
                                                  motor_fields,
@@ -67,7 +74,8 @@ static const DiagnosticField *const schemas[] = {NULL,
                                                  imu_raw_fields,
                                                  imu_event_fields,
                                                  body_ray_fields,
-                                                 body_state_fields};
+                                                 body_state_fields,
+                                                 edge_probe_fields};
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 static const uint8_t schema_counts[] = {0,
                                         COUNT(network_fields),
@@ -83,7 +91,8 @@ static const uint8_t schema_counts[] = {0,
                                         COUNT(imu_raw_fields),
                                         COUNT(imu_event_fields),
                                         COUNT(body_ray_fields),
-                                        COUNT(body_state_fields)};
+                                        COUNT(body_state_fields),
+                                        COUNT(edge_probe_fields)};
 _Static_assert(COUNT(schemas) == COUNT(schema_counts), "Diagnostic schema/count mismatch");
 static atomic_int queue_mutex;
 static atomic_uint boot_session;
@@ -304,7 +313,9 @@ void robot_diagnostics_sonar_raw(uint32_t now, unsigned angle, unsigned phase, i
     {
         forward_due = now + 1000U;
     }
-    int64_t values[] = {angle, phase, cm > 0 && cm <= 400 ? cm : 0, attempt};
+    unsigned sample = cm == ULTRASONIC_NO_RETURN ? OBSTACLE_NO_RETURN :
+        cm > 0 && cm <= 400 ? (unsigned)cm : 0U;
+    int64_t values[] = {angle, phase, sample, attempt};
     (void)robot_diagnostics_log(DIAG_PERCEPTION_OWNER, DIAG_SONAR_RAW, DIAG_DEBUG, now, values,
                                 COUNT(values));
 }
@@ -353,6 +364,22 @@ void robot_diagnostics_snapshot(uint32_t now, const RobotState *s, const buddy4_
         snapshot_due = now + 1000U;
     }
     unsigned links = s->wifi_connected | (s->mqtt_connected << 1U) | (s->wifi_phase << 2U);
+#if ROBOT_MQTT_MANUAL_TEST
+    static uint32_t reported_stop_ms;
+    static unsigned reported_stop_reason;
+    static uint32_t stop_report_until;
+    /* Use the reserved command-operation range for stop evidence. Periodic
+     * retries cover snapshots arriving out of order after a broker reconnect. */
+    uint32_t stop_age = now - s->manual_stop_ms;
+    bool stop_changed = reported_stop_reason != s->manual_stop_reason ||
+        reported_stop_ms != s->manual_stop_ms || previous.link != links;
+    if (stop_changed) stop_report_until = now + 3000U;
+    if (s->manual_stop_reason && (stop_changed || (due && (int32_t)(stop_report_until-now) > 0)))
+        robot_diagnostics_command(now, 3U, 8U + s->manual_stop_reason, 3U,
+                                  stop_age >= UINT16_MAX ? UINT16_MAX : (uint16_t)stop_age);
+    reported_stop_reason = s->manual_stop_reason;
+    reported_stop_ms = s->manual_stop_ms;
+#endif
     if (due || links != previous.link)
     {
         previous.link = links;
@@ -360,15 +387,25 @@ void robot_diagnostics_snapshot(uint32_t now, const RobotState *s, const buddy4_
         (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_NETWORK, DIAG_INFO, now, values,
                                     COUNT(values));
     }
+#if ROBOT_BODY_SCAN
     if (due)
     {
-#if ROBOT_BODY_SCAN
         int64_t body_values[] = {body_scan_profile[0], s->body_scan_phase, s->body_scan_reason,
             s->body_scan_run, s->body_scan_index, BODY_RAYS, body_scan_profile[5], body_scan_profile[1],
             s->body_scan_elapsed_ms};
         (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_BODY_STATE, DIAG_INFO,
             now, body_values, COUNT(body_values));
+    }
 #endif
+    bool motors_due = due;
+#if ROBOT_MQTT_MANUAL_TEST
+    static uint32_t manual_feedback_due;
+    motors_due = due || (s->manual_override && (int32_t)(now - manual_feedback_due) >= 0);
+    if (motors_due)
+        manual_feedback_due = now + 250U;
+#endif
+    if (motors_due)
+    {
         int64_t motors[] = {s->left_target_dcms,
                             s->right_target_dcms,
                             s->left_speed_dcms,
@@ -388,6 +425,9 @@ void robot_diagnostics_snapshot(uint32_t now, const RobotState *s, const buddy4_
                             s->motion_max_execution_us};
         (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_MOTORS, DIAG_DEBUG, now, motors,
                                     COUNT(motors));
+    }
+    if (due)
+    {
         int64_t orientation[] = {imu->flags,
                                  imu->pitch_cd,
                                  imu->roll_cd,
@@ -484,5 +524,15 @@ void robot_diagnostics_snapshot(uint32_t now, const RobotState *s, const buddy4_
                              s->profile_sequence};
         (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_SONAR_PROFILE, DIAG_INFO, now,
                                     profile, COUNT(profile));
+        /* Re-send completed evidence on the bounded periodic diagnostic tick
+         * so losing one QoS0 record cannot permanently hide the edge probes. */
+        if (s->profile_ready && s->edge_probe_mask && age(now, s->profile_timestamp_ms) <= 15000U)
+        {
+            int64_t probes[2 + OBSTACLE_EDGE_PROBE_COUNT] = {s->profile_sequence, s->edge_probe_mask};
+            for (unsigned i = 0; i < OBSTACLE_EDGE_PROBE_COUNT; ++i)
+                probes[2+i] = get(s->edge_probe_distances, 9U*i, 9);
+            (void)robot_diagnostics_log(DIAG_TELEMETRY_OWNER, DIAG_EDGE_PROBES, DIAG_INFO, now,
+                                        probes, COUNT(probes));
+        }
     }
 }

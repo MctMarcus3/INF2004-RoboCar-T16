@@ -145,7 +145,6 @@ int main(void)
     REJECT(imu_calibration_progress, 201);
     REJECT(imu_calibration_bias_x, -154);
     REJECT(imu_calibration_bias_y, 154);
-    REJECT(manual_result, 12);
     REJECT(wifi_phase, 7);
     REJECT(fine_start_offset, 102);
 #undef REJECT

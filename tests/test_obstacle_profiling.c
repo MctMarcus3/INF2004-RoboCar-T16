@@ -29,7 +29,7 @@ int main(void)
     for (unsigned depth = 5; depth <= 300; depth += 5)
     {
         fixture(coarse,fine,depth);
-        ObstacleProfile p = obstacle_targeted_profile(coarse,fine,80);
+        ObstacleProfile p = obstacle_targeted_profile(coarse,fine,80,false);
         double y = depth*sin(85.0*3.141592653589793/180.0);
         unsigned expected = (unsigned)floor(2.0*y*tan(7.5*3.141592653589793/180.0)+0.5);
         assert(p.valid && p.closest_cm == depth && p.closest_angle == 90U);
@@ -39,31 +39,31 @@ int main(void)
         /* Missing unrelated coarse data cannot invalidate two directly
          * observed fine edge brackets. A missing adjacent echo must do so. */
         assert(obstacle_distance_set(coarse,3,0));
-        assert(obstacle_targeted_profile(coarse,fine,80).apparent_width_available);
+        assert(obstacle_targeted_profile(coarse,fine,80,false).apparent_width_available);
         fine_set(fine,0,0);
-        assert(!obstacle_targeted_profile(coarse,fine,80).apparent_width_available);
+        assert(!obstacle_targeted_profile(coarse,fine,80,false).apparent_width_available);
     }
     fixture(coarse,fine,40);
     fine_set(fine,0,401);
-    assert(!obstacle_targeted_profile(coarse,fine,80).apparent_width_available);
+    assert(!obstacle_targeted_profile(coarse,fine,80,false).apparent_width_available);
     fixture(coarse,fine,40);
     fine[5] |= 0x20U;
-    assert(!obstacle_targeted_profile(coarse,fine,80).apparent_width_available);
+    assert(!obstacle_targeted_profile(coarse,fine,80,false).apparent_width_available);
     fixture(coarse,fine,40);
-    assert(!obstacle_targeted_profile(coarse,fine,29).apparent_width_available);
-    assert(!obstacle_targeted_profile(coarse,fine,131).apparent_width_available);
+    assert(!obstacle_targeted_profile(coarse,fine,29,false).apparent_width_available);
+    assert(!obstacle_targeted_profile(coarse,fine,131,false).apparent_width_available);
     memset(fine,0,sizeof(fine));
-    ObstacleProfile p = obstacle_targeted_profile(coarse,fine,80);
+    ObstacleProfile p = obstacle_targeted_profile(coarse,fine,80,false);
     assert(p.closest_cm == 40 && p.closest_angle == 90 && !p.apparent_width_available);
     fine_set(fine,2,40);
-    assert(!obstacle_targeted_profile(coarse,fine,80).apparent_width_available);
+    assert(!obstacle_targeted_profile(coarse,fine,80,false).apparent_width_available);
     for (unsigned i = 0; i < 13; ++i) assert(obstacle_distance_set(coarse,i,40));
     for (unsigned i = 0; i < 5; ++i) fine_set(fine,i,40);
-    assert(!obstacle_targeted_profile(coarse,fine,80).apparent_width_available);
-    assert(!obstacle_targeted_profile(coarse,fine,30).apparent_width_available);
-    assert(!obstacle_targeted_profile(coarse,fine,130).apparent_width_available);
-    assert(!obstacle_targeted_profile(NULL,fine,80).valid);
-    assert(!obstacle_targeted_profile(coarse,NULL,80).valid);
+    assert(!obstacle_targeted_profile(coarse,fine,80,false).apparent_width_available);
+    assert(!obstacle_targeted_profile(coarse,fine,30,false).apparent_width_available);
+    assert(!obstacle_targeted_profile(coarse,fine,130,false).apparent_width_available);
+    assert(!obstacle_targeted_profile(NULL,fine,80,false).valid);
+    assert(!obstacle_targeted_profile(coarse,NULL,80,false).valid);
     memset(coarse,0,sizeof(coarse));
     memset(fine,0,sizeof(fine));
     for (unsigned i = 0; i < 5U; ++i)
@@ -72,17 +72,17 @@ int main(void)
         else assert(obstacle_no_return_set(coarse,i*3U));
         fine_set(fine,i,i == 0U || i == 4U ? OBSTACLE_NO_RETURN : 40U);
     }
-    p = obstacle_targeted_profile(coarse,fine,80);
+    p = obstacle_targeted_profile(coarse,fine,80,false);
     assert(p.valid && p.apparent_width_available && p.width_inferred && p.boundary_open);
     assert(p.apparent_width_cm >= 10U && p.apparent_width_cm <= 11U);
     assert(!p.width_valid && !p.left_clearance_cm && !p.right_clearance_cm);
     assert(obstacle_distance_get(coarse,3) == 0 && obstacle_is_no_return(coarse,3));
     assert(!obstacle_distance_set(coarse,3,OBSTACLE_NO_RETURN));
     assert(obstacle_distance_set(coarse,3,0)); /* one unknown outside slot blocks the edge */
-    assert(!obstacle_targeted_profile(coarse,fine,80).apparent_width_available);
+    assert(!obstacle_targeted_profile(coarse,fine,80,false).apparent_width_available);
     for (unsigned i = 0; i < 13U; ++i) assert(obstacle_no_return_set(coarse,i));
     for (unsigned i = 0; i < 5U; ++i) fine_set(fine,i,OBSTACLE_NO_RETURN);
-    assert(!obstacle_targeted_profile(coarse,fine,80).valid);
+    assert(!obstacle_targeted_profile(coarse,fine,80,false).valid);
     for (unsigned i = 4; i <= 8U; ++i) assert(obstacle_distance_set(coarse,i,40));
     p = obstacle_profile_analyze(coarse);
     assert(p.apparent_width_available && p.width_inferred && p.boundary_open && !p.width_valid);

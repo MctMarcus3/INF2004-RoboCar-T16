@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 from PySide6.QtWidgets import QApplication
-from common import TelemetryState, wire, FIRMWARE_ROOT
+from common import TelemetryState, wire, debug_wire, FIRMWARE_ROOT
 from dashboard import Dashboard
 from manual_controls import ManualSession, encode_manual, decode_manual, readiness_message
 from test_telemetry import sample_data
@@ -28,7 +28,7 @@ class ManualTests(unittest.TestCase):
         state.connection_changed(True, self.now)
         state.receive("heartbeat", dict(session_id=1234, sequence=1, status="online"), self.now)
         state.receive("telemetry", wire.decode_telemetry(wire.encode_telemetry(sample_data(
-            source="pico",manual_test_enabled=1, nav_state=9, running=0, action="STOP", uptime_ms=10000))), self.now)
+            source="pico",manual_test_enabled=1, nav_state=0, running=0, action="STOP", uptime_ms=10000))), self.now)
 
     def tearDown(self):
         self.window.manual.reset()
@@ -43,9 +43,16 @@ class ManualTests(unittest.TestCase):
     def armed(self):
         self.window.manual_check.setChecked(True)
         self.window.manual_arm()
-        self.window.state.data["nav_state"] = 10
-        self.window.manual_tick(self.now)
+        self.ack_arm(10)
         self.assertTrue(self.window.manual.active)
+
+    def ack_arm(self, nav):
+        state = self.window.state
+        sent = self.window._manual_command_sequences[self.window._last_arm_sequence][2]
+        state.received_at = sent + .001
+        state.data.update(nav_state=nav, manual_result_valid=1, manual_result=0,
+                          manual_result_sequence=self.window._last_arm_sequence)
+        self.window.manual_tick(state.received_at)
 
     def test_golden_and_bounds(self):
         packet = encode_manual("ARM", 0x12345678, 65534, 1000)
@@ -60,7 +67,7 @@ class ManualTests(unittest.TestCase):
     def test_assessment_and_simulator_do_not_enable_controls(self):
         self.window.manual_check.setChecked(True)
         for nav, source in ((0,"pico"),(8,"pico"),(9,"simulator")):
-            self.window.state.data.update(nav_state=nav,source=source)
+            self.window.state.data.update(nav_state=nav,source=source,manual_test_enabled=int(nav != 0))
             self.window.manual_arm()
             self.assertFalse(self.window.manual.arm_pending)
             self.assertTrue(self.window._manual_error)
@@ -76,6 +83,8 @@ class ManualTests(unittest.TestCase):
         self.assertFalse(self.window.manual.active)
         self.window.state.data["nav_state"] = 10
         self.window.manual_tick(self.now)
+        self.assertFalse(self.window.manual.active)
+        self.ack_arm(10)
         self.assertTrue(self.window.manual.active)
         for call in self.window.client.publish.call_args_list:
             self.assertFalse(call.kwargs["retain"])
@@ -113,22 +122,30 @@ class ManualTests(unittest.TestCase):
         self.window.manual_tick(time.monotonic())
         self.assertFalse(self.window.manual.active)
 
-    def test_exact_lock_reasons_and_local_permission(self):
+    def test_exact_lock_reasons_and_remote_arm_readiness(self):
         data = self.window.state.data
         data.update(nav_state=0, manual=0, manual_test_enabled=0)
         self.assertIn("assessment firmware", readiness_message(self.window.state, self.now))
         data.update(manual_test_enabled=1, start_blockers=(1 << 6) | (1 << 8))
         reason = readiness_message(self.window.state, self.now)
         self.assertIn("ultrasonic acquisition disabled", reason)
-        self.assertIn("25 cm", reason)
+        self.assertIn("movement clearance", reason)
         data["start_blockers"] = 0
-        self.assertIn("GP20", readiness_message(self.window.state, self.now))
-        self.window.manual_tick(self.now)
-        self.assertFalse(self.window.manual_start.isEnabled())
-        data["nav_state"] = 9
-        self.window.manual_check.setChecked(True)
+        self.assertIn("START / ENABLE", readiness_message(self.window.state, self.now))
         self.window.manual_tick(self.now)
         self.assertTrue(self.window.manual_start.isEnabled())
+        data["telemetry_period_ms"] = 500
+        self.window.manual_tick(self.now)
+        self.assertFalse(self.window.manual_start.isEnabled())
+        self.assertIn("200 ms", self.window.manual_status.toolTip())
+
+    def test_pico_link_stop_is_visible_after_reconnect_without_an_active_session(self):
+        self.window.state.data.update(nav_state=0, manual_result_valid=1, manual_result=12,
+                                      manual_result_sequence=42)
+        self.window.manual_tick(self.now)
+        self.assertFalse(self.window.manual.active)
+        self.assertIn("Pico Wi-Fi link dropped", self.window.manual_status.toolTip())
+        self.window.client.publish.assert_not_called()
 
     def test_23cm_blocks_arm_even_with_local_permission_and_names_measured_clearance(self):
         self.window.state.data.update(nav_state=9,start_blockers=1<<8,distance=23,range_valid=1)
@@ -207,6 +224,8 @@ class ManualTests(unittest.TestCase):
         self.window.manual_arm()
         self.assertEqual(self.operations(), ["ARM"])
         self.window.manual_tick(self.now+.2)
+        self.assertEqual(self.operations(), ["ARM"])
+        self.ack_arm(9)
         self.assertEqual(self.operations(), ["ARM", "HOLD"])
         self.assertTrue(self.window.manual.arm_pending)
         self.assertFalse(self.window.manual.active)
@@ -215,6 +234,28 @@ class ManualTests(unittest.TestCase):
         self.assertEqual(self.operations()[-1], "STOP")
         self.assertFalse(self.window.manual.active)
         self.assertFalse(self.window.manual.arm_pending)
+
+    def test_disconnect_and_reconnect_in_one_tick_clear_manual_session(self):
+        self.armed()
+        generation = self.window.generation
+        self.window.enqueue(generation, "connection", (False, "lost"))
+        self.window.enqueue(generation, "connection", (True, "restored"))
+        self.window.tick()
+        self.assertFalse(self.window.manual.active or self.window.manual.arm_pending)
+        self.assertFalse(any(button.isEnabled() for button in self.window.manual_buttons.values()))
+        self.assertIn("ENABLE again", self.window.manual_status.toolTip())
+
+    def test_motor_duty_display_uses_current_wheel_diagnostic(self):
+        window = self.window
+        fields = {name: 0 for name, *_ in debug_wire.SCHEMAS[2][2]}
+        fields.update(left_pwm_percent=25, right_pwm_percent=-25)
+        payload = debug_wire.encode_diagnostic(2, fields, session_id=1234, uptime_ms=10000)
+        window.enqueue(window.generation, "packet", (window.settings.telemetry_topic, payload, False))
+        window.tick()
+        self.assertIn("+25% / -25%", window.manual_panel.feedback_label.text())
+        window.state.data["uptime_ms"] = 11000
+        window.tick()
+        self.assertIn("waiting for wheel report", window.manual_panel.feedback_label.text())
 
     def test_only_matching_rejected_arm_reports_failure_and_disarms(self):
         self.window.manual_arm()

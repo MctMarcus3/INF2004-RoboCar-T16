@@ -19,7 +19,7 @@ test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop
 test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec
 test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report""".split()
 NATIVE += ["test_imu_recalibration", "test_manual_actuation", "test_servo_output", "test_scan_scheduler"]
-NATIVE += ["test_servo_wide", "test_servo_restricted", "test_diagnostic_scan_settled"]
+NATIVE += ["test_servo_wide", "test_servo_restricted", "test_diagnostic_scan_settled", "test_diagnostic_scan_bench"]
 NATIVE += ["test_edge_focus"]
 NATIVE += ["test_motor_output"]
 NATIVE += ["test_line_follow_test"]

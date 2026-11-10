@@ -19,17 +19,19 @@ for line in run.stdout.splitlines():
     packet = bytes.fromhex(line.split()[1])
     assert len(packet) == 135 and wire.FULL_BITS == 1075
     data = wire.decode_telemetry(packet)
-    assert coarse_scan(data) and data["scan_progress"] in (5,10) and data["profile_ready"]
+    refined = data["scan_progress"] == 16
+    assert coarse_scan(data) != refined and data["scan_progress"] in (5,10,16) and data["profile_ready"]
     assert data["scan_targeted"]
     assert not data["profile_valid"] and not data["width_valid"]
     assert not data["running"] and not data.get("manual", 0) and data["safety_stop"]
     assert not data["auto_scan_enabled"]
     ranges = data["scan_distances_cm"]
-    assert all(not value for i, value in enumerate(ranges) if i % 3)
-    analysis = analyze_profile(ranges, coarse=True, ready=True)
+    analysis = analyze_profile(ranges, coarse=not refined, ready=True)
     assert len(analysis.points) == data["scan_valid_rays"]
-    assert len(analysis.invalid_indices) == 5-data["scan_valid_rays"]
-    assert not analysis.width_available and analysis.estimated_width_cm is None
+    if not refined:
+        assert all(not value for i, value in enumerate(ranges) if i % 3)
+        assert len(analysis.invalid_indices) == 5-data["scan_valid_rays"]
+        assert not analysis.width_available and analysis.estimated_width_cm is None
     if data.get("fine_start_deg"):
         stage3 = analyze_targeted_profile(data)
         assert stage3.width_available == bool(data["apparent_width_available"])
@@ -47,7 +49,7 @@ for line in run.stdout.splitlines():
         median_cases.append(data["sequence"])
     else:
         cases.append((data["scan_valid_rays"],data["scan_status"]))
-assert cases == [(5,3),(4,4),(0,5)]
+assert cases == [(5,3),(10,4),(0,5)]
 assert median_cases == [14,15,16]
-print("Acquisition/C/Python targeted profiles: coarse and five fine medians, stopped hold and unknown width in 1075 bits / 135 bytes.")
+print("Acquisition/C/Python targeted profiles: coarse, fine and optional follow-up medians in 1075 bits / 135 bytes.")
 print("Per-angle medians survive binary encoding/desktop decoding: outliers, invalid-echo retries and insufficient-sample rejection.")

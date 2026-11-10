@@ -11,7 +11,7 @@ Verified copies of the two full-system build outputs are included so a GitHub
 clone can be flashed without installing the ARM compiler/SDK first.
 
 - **robocar_full_system.uf2**: autonomous assessment profile, diagnostic MQTT only.
-- **robocar_mqtt_bench.uf2**: separate MQTT manual-test profile, local enable and
+- **robocar_mqtt_bench.uf2**: separate MQTT manual-test profile, dashboard enable and
   fresh sensor/clearance gates. Use for supervised bench checks.
 
 The `_v2.uf2` files are compatibility aliases, byte-for-byte identical to the
@@ -25,7 +25,7 @@ Verified image/source agreement and motor-register tests do not establish real
 wheel direction, encoder polarity, calibration or complete course operation.
 
 Start with the **bench** image and raised wheels. Confirm the robot remains
-stopped after boot; then test local GP20 enable, each held direction, release,
+stopped after boot; then test dashboard enable, each held direction, release,
 MQTT loss and local GP21 STOP before floor testing. Assessment GP20 starts
 autonomous navigation, so keep that image for the later autonomous checks.
 
@@ -53,9 +53,10 @@ acoustic width estimate. [Profiling and manual test guide](../docs/STAGE3_OBSTAC
 The current **robocar_full_system.uf2** follows the line, stops on an obstacle,
 waits for stationary wheel acknowledgement, scans **30/60/90/120/150 degrees**,
 then takes **five fine medians at 5-degree spacing** around the nearest coarse
-region. Every angle uses three valid echoes. It recenters and stays disarmed
-for inspection. It does not automatically detour. Reopen the matching dashboard
-for the revision-2 fine data. See [the two-stage guide](../docs/TWO_STAGE_SCAN.md).
+region. If the edge evidence has a gap the servo can probe, it samples six
+unused grid bearings while stopped. Every distance uses three valid echoes.
+It recenters and stays disarmed for inspection. Reopen the matching dashboard
+to see the follow-up samples and conditional width. See [the profiling guide](../docs/STAGE3_OBSTACLE_PROFILING.md).
 
 ## Separate local line-follow diagnostic
 

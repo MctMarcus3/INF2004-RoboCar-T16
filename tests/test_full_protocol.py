@@ -55,7 +55,7 @@ invalid_fields = {"feature_revision": (0, 1), "auto_scan_period_offset": (119, 1
     "scan_progress": (19, 31), "servo_pwm_status": (6, 7), "servo_pulse_us": (2501, 4095),
     "imu_calibration_status": (6, 7), "imu_calibration_progress": (201, 255),
     "imu_calibration_bias_x": (307, 511), "imu_calibration_bias_y": (307,),
-    "imu_calibration_bias_z": (307,), "manual_result": (12, 15), "wifi_phase": (7,),
+    "imu_calibration_bias_z": (307,), "wifi_phase": (7,),
     "scan_valid_rays": (14, 15)}
 for name, values in invalid_fields.items():
     for value in values:
@@ -132,7 +132,7 @@ for _ in range(1000):
         imu_calibration_retained=rng.randrange(2), imu_calibration_sequence=rng.randrange(65536),
         imu_calibration_reason=rng.randrange(8), imu_calibration_bias_x=rng.randrange(-153, 154),
         imu_calibration_bias_y=rng.randrange(-153, 154), imu_calibration_bias_z=rng.randrange(-153, 154),
-        manual_result_valid=rng.randrange(2), manual_result=rng.randrange(12),
+        manual_result_valid=rng.randrange(2), manual_result=rng.randrange(16),
         manual_result_sequence=rng.randrange(65536), wifi_connected=rng.randrange(2), mqtt_connected=rng.randrange(2),
         wifi_phase=rng.randrange(7), ip_addr=rng.randrange(1 << 32))
     decoded = p.decode_telemetry(p.encode_telemetry(d))

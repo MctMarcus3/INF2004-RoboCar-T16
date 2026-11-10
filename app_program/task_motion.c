@@ -58,11 +58,11 @@ void robocar_motion_task(INT code, void *arg)
             abs(request.left_dcms) <= BODY_SPEED_DCMS && abs(request.right_dcms) <= BODY_SPEED_DCMS;
         robot_state_unlock();
 #else
-        bool permitted = (s.is_running || manual) && !s.safety_stop && !s.imu_calibrating && feedback.valid &&
-                         !feedback.stalled && s.ultrasonic_enabled && s.servo_pwm_status < 2U && s.range_valid &&
+        bool permitted = !s.safety_stop && !s.imu_calibrating && feedback.valid && !feedback.stalled &&
+                         (manual || (s.is_running && s.ultrasonic_enabled && s.servo_pwm_status < 2U && s.range_valid &&
                          robot_sample_age_ms(ms, s.range_timestamp_ms) <= 300U &&
                          s.front_distance_cm > (request.mode == MOTION_TURN ? 15U : 25U) &&
-                         robot_sample_age_ms(ms, s.navigation_timestamp_ms) <= 100U;
+                         robot_sample_age_ms(ms, s.navigation_timestamp_ms) <= 100U));
 #endif
         int16_t lt = 0, rt = 0;
         motion_plan_update(&plan, &request, s.left_distance_mm, s.right_distance_mm, ms, permitted,
@@ -88,8 +88,9 @@ void robocar_motion_task(INT code, void *arg)
 #if ROBOT_BODY_SCAN
         int limit = body_scan_profile[4] * 1000;
 #else
+        int manual_limit = lt == rt ? MANUAL_STRAIGHT_PWM_LIMIT_PERCENT : MANUAL_TURN_PWM_LIMIT_PERCENT;
         int limit = ROBOT_LINE_FOLLOW_TEST ? ROBOT_LINE_TEST_PWM_PERCENT * 1000 :
-                    manual ? 25000 : 55000;
+                    manual ? manual_limit * 1000 : 55000;
 #endif
 #if ROBOT_LINE_FOLLOW_TEST
         /* Independent hard target cap, even for a corrupted/new request. */
@@ -105,6 +106,15 @@ void robocar_motion_task(INT code, void *arg)
          * neither the selected hard PWM cap nor any watchdog/pose/STOP gate. */
         if (lc.kp < body_scan_profile[7]) lc.kp = body_scan_profile[7];
         if (rc.kp < body_scan_profile[7]) rc.kp = body_scan_profile[7];
+#elif ROBOT_MQTT_MANUAL_TEST
+        /* A stopped wheel can need more duty than the normal low-speed PID
+         * initially produces. Assist only a permitted, nearly stopped wheel.
+         * Encoder motion restores its normal gains, and the existing duty
+         * cap, stall detection and final output interlock still apply. */
+        if (manual && lt && abs(s.left_speed_dcms) <= 2 && lc.kp < MANUAL_START_KP)
+            lc.kp = MANUAL_START_KP;
+        if (manual && rt && abs(s.right_speed_dcms) <= 2 && rc.kp < MANUAL_START_KP)
+            rc.kp = MANUAL_START_KP;
 #endif
         int left = lt ? pwm_round(pid_update(&left_pid, &lc, (lt - s.left_speed_dcms) * 100,
                                              (uint32_t)elapsed))
@@ -139,8 +149,12 @@ void robocar_motion_task(INT code, void *arg)
             abs(request.left_dcms) > BODY_SPEED_DCMS || abs(request.right_dcms) > BODY_SPEED_DCMS)
             left = right = lt = rt = 0;
 #else
-        if ((!out->is_running && !robot_manual_permitted_locked(out, ms)) || out->safety_stop ||
-            !out->ultrasonic_enabled || out->servo_pwm_status >= 2U || out->imu_calibrating)
+#if ROBOT_MQTT_MANUAL_TEST
+        ms = (uint32_t)(buddy4_time_us() / 1000U);
+#endif
+        if ((!out->is_running && !robot_manual_targets_permitted_locked(out, ms, lt, rt)) || out->safety_stop ||
+            !out->ultrasonic_enabled || out->servo_pwm_status >= 2U || out->imu_calibrating ||
+            (manual && out->control_epoch != s.control_epoch))
         {
             left = right = lt = rt = 0;
         }

@@ -4,6 +4,8 @@ import math
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from pathlib import Path
+import random
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -11,7 +13,7 @@ from unittest.mock import patch
 from scan_geometry import ScanGeometry, BeamSample, analyze_geometry, fit_beam
 
 
-def scene(geometry, width=15, distance=35, beam=8):
+def scene(geometry, width=15, distance=35, beam=8, probes=()):
     """Independent bistatic paths to a square face/corner, with angular gating."""
     def read(command):
         head = geometry.angle(command)
@@ -31,7 +33,32 @@ def scene(geometry, width=15, distance=35, beam=8):
     return dict(feature_revision=3, profile_ready=1, profile_age_ms=0, scan_status=4,
         ultrasonic_enabled=1, scan_distances_cm=coarse, scan_no_return_mask=sum(1<<i for i,v in enumerate(coarse) if v==0),
         fine_start_deg=80, fine_distances_cm=fine, fine_no_return_mask=sum(1<<i for i,v in enumerate(fine) if v==0),
+        edge_probes={a: read(a) or 401 for a in probes},
         servo_pwm_status=1, scan_pwm_fault=0, motor_stopped=1, source="pico", session_id=1, _packet_elapsed_ms=0)
+
+def repeated_20_cm_scans():
+    rng = random.Random(16)
+    geometry = ScanGeometry((30,90,150), 30)
+    probes = (55,65,115,125)
+    reference = scene(geometry, width=20, distance=20, probes=probes)
+    fitted = fit_beam(reference, geometry, 20, 20)
+    for width in (20, 15):
+        scans = []
+        for index in range(10):
+            data = scene(geometry, width=width, distance=20, probes=probes)
+            for field in ("scan_distances_cm", "fine_distances_cm"):
+                data[field] = [round(value+rng.uniform(-.45,.45)) if value else 0
+                               for value in data[field]]
+            data["edge_probes"] = {
+                a: round(value+rng.uniform(-.45,.45)) if value < 401 else value
+                for a,value in data["edge_probes"].items()
+            }
+            if index == 9:
+                # Simulate an ambiguous left exterior instead of manufacturing an edge.
+                data["scan_no_return_mask"] &= 0x1f
+                data["edge_probes"] = {a:v for a,v in data["edge_probes"].items() if a < 90 or v < 401}
+            scans.append(analyze_geometry(data, fitted))
+        yield width, scans
 
 
 class GeometryTests(unittest.TestCase):
@@ -80,6 +107,21 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(g.beam_at(47.5).right_deg,9)
         self.assertEqual(g.beam_at(47.5).uncertainty_deg,3)
 
+    def test_20cm_reference_can_use_later_edge_probes(self):
+        data = scene(self.geometry, width=20, distance=20)
+        data["scan_no_return_mask"] = 0
+        with self.assertRaises(ValueError):
+            fit_beam(data, self.geometry, 20, 20)
+        data["edge_probes"] = {55: 80, 125: 80}
+        fitted = fit_beam(data, self.geometry, 20, 20)
+        result = analyze_geometry(data, fitted)
+        self.assertAlmostEqual(result.estimated_width_cm, 20, places=2)
+        self.assertEqual({p.angle_deg for p in result.points if p.index >= 18}, {55, 125})
+        independent = analyze_geometry(scene(fitted, width=15, distance=20), fitted)
+        low, high = independent.sampling_span_interval_cm
+        self.assertLessEqual(low, 15)
+        self.assertGreaterEqual(high, 15)
+
     def test_truncated_scene_and_unknowns_remain_unresolved(self):
         data = scene(self.geometry)
         data.update(scan_distances_cm=[35]*13, scan_no_return_mask=0)
@@ -90,6 +132,16 @@ class GeometryTests(unittest.TestCase):
         result = analyze_geometry(data,g)
         self.assertFalse(result.width_available)
         self.assertTrue(any(c.startswith("missing_neighbour") for c in result.reason_codes))
+
+    def test_repeatability_with_20cm_reference_and_second_width(self):
+        for width, scans in repeated_20_cm_scans():
+            for scan in scans[:-1]:
+                self.assertTrue(scan.width_available, scan.reason)
+                lower, upper = scan.sampling_span_interval_cm
+                self.assertLessEqual(lower, width)
+                self.assertGreaterEqual(upper, width)
+            self.assertFalse(scans[-1].width_available)
+            self.assertIn("missing_neighbour_left", scans[-1].reason_codes)
 
     def test_staleness_faults_and_busy_scan_suppress_fit(self):
         data = scene(self.geometry)
@@ -132,6 +184,9 @@ class GeometryTests(unittest.TestCase):
             usb_job=lambda *a,**k:calls.append((a,k)))
         dialog = SimpleNamespace(dashboard=dashboard,current=lambda:(data,True),passive_readiness=lambda *a:"")
         panel = ScanGeometryPanel(dialog)
+        self.assertEqual((panel.width.value(), panel.distance.value()), (20, 20))
+        panel.width.setValue(15)
+        panel.distance.setValue(35)
         for f,v in zip(panel.angles,(30,90,150)): f.setValue(v)
         panel.spacing.setValue(30)
         panel.apply_geometry()
@@ -143,10 +198,11 @@ class GeometryTests(unittest.TestCase):
         self.assertIn("Apply",panel.message.text())
         panel.apply_geometry()
         self.assertEqual(dashboard.scan_plot.geometry.beam_samples,())
-        path = Path("/private/tmp/robocar-synthetic-geometry.json")
-        path.write_text(self.geometry.dumps())
-        with patch("scan_geometry_panel.QFileDialog.getOpenFileName",return_value=(str(path),"")):
-            panel.load_profile()
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "synthetic-geometry.json"
+            path.write_text(self.geometry.dumps(), encoding="utf-8")
+            with patch("scan_geometry_panel.QFileDialog.getOpenFileName",return_value=(str(path),"")):
+                panel.load_profile()
         self.assertEqual(calls,[])
         panel.hold(30)
         self.assertEqual(calls[0][0],(b"ROBOPAN 30\n",b"ROBOPAN"))
@@ -154,7 +210,7 @@ class GeometryTests(unittest.TestCase):
         panel.message.setText("SYNTHETIC TEST · NO ROBOT IO")
         panel.show()
         app.processEvents()
-        panel.grab().save("/private/tmp/robocar-geometry-panel.png")
+        self.assertFalse(panel.grab().isNull())
         panel.close()
 
     def test_calibrated_plot_uses_model_points(self):
@@ -171,7 +227,7 @@ class GeometryTests(unittest.TestCase):
         view.summary.setText("SYNTHETIC TEST · NO ROBOT IO · " + view.summary.text())
         view.show()
         app.processEvents()
-        view.grab().save("/private/tmp/robocar-geometry-synthetic.png")
+        self.assertFalse(view.grab().isNull())
         view.close()
 
     def test_dashboard_model_does_not_upgrade_robot_validity(self):

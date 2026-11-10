@@ -30,7 +30,8 @@ enum
     DIAG_IMU_RAW,
     DIAG_IMU_EVENT,
     DIAG_BODY_RAY,
-    DIAG_BODY_STATE
+    DIAG_BODY_STATE,
+    DIAG_EDGE_PROBES
 };
 /* Exactly one task writes each producer's drop counter; no M0+ atomic RMW. */
 enum

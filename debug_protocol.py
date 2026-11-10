@@ -8,9 +8,16 @@ No strings, credentials, arbitrary memory or C struct layouts are transmitted.
 MAGIC = 0xD4
 MAX_BYTES = 48
 SEVERITIES = ("DEBUG", "INFO", "WARNING", "ERROR")
+MANUAL_STOP_REASONS = (
+    "", "Physical GP21 pressed", "Pico Wi-Fi link lost", "Pico broker connection lost",
+    "500 ms command watchdog expired", "No valid forward echo", "Forward range expired",
+    "Forward range at or below 15 cm", "Sonar is scanning or away from forward",
+    "Motion fault reported by wheel control", "Encoder feedback invalid or uncalibrated",
+    "Motion, navigation, or line-task data stale", "IMU invalid, calibrating, or impact latched",
+    "Ultrasonic acquisition disabled", "Servo PWM fault", "Robot safety interlock")
 HEADER = (("magic",8,0,255),("session_id",32,1,0xffffffff),
           ("sequence",16,0,65535),("uptime_ms",32,0,0xffffffff),
-          ("kind",4,1,14),("severity",2,0,3),("dropped",16,0,65535))
+          ("kind",4,1,15),("severity",2,0,3),("dropped",16,0,65535))
 
 SCHEMAS = {
  1: ("network", "link_status", (
@@ -40,7 +47,7 @@ SCHEMAS = {
      ("control_epoch",32,0,0xffffffff),("motion_sequence",16,0,65535),
      ("profile_sequence",16,0,65535),("scan_request_sequence",16,0,65535))),
  6: ("ultrasonic", "raw_echo", (
-     ("angle_deg",8,0,180),("phase",2,0,3),("raw_cm",9,0,400),("attempt",3,1,5))),
+     ("angle_deg",8,0,180),("phase",2,0,3),("raw_cm",9,0,401),("attempt",3,1,5))),
  7: ("ultrasonic", "filtered_ray", (
      ("angle_deg",8,0,180),("phase",2,0,3),("filtered_cm",9,0,400),
      ("valid_samples",2,0,3),("attempts",3,1,5))),
@@ -67,6 +74,9 @@ SCHEMAS = {
      ("mode",1,1,2),("phase",3,0,7),("reason",4,0,13),("run",16,0,65535),
      ("index",5,0,31),("expected_rays",5,5,31),("track_mm",9,50,400),
      ("span_ddeg",10,100,750),("elapsed_ms",17,0,120000))),
+ 15: ("ultrasonic", "edge_probes",
+      (("profile_sequence",16,0,65535),("mask",12,1,4095)) +
+      tuple((f"probe_{angle}",9,0,401) for angle in range(35,146,10))),
 }
 
 
@@ -131,8 +141,13 @@ def decode_diagnostic(payload):
         raise ValueError("Invalid diagnostic barcode")
     if kind in (6,7):
         field="raw_cm" if kind==6 else "filtered_cm"
+        if kind == 6 and fields[field] == 401:
+            fields[field] = 0
+            fields["range_state"] = "no_return"
         fields["valid"] = bool(fields[field])
-        if not fields[field]: fields["rejection"]="no valid echo / timeout"
+        if not fields[field]:
+            fields["rejection"] = ("clean no-return" if fields.get("range_state") == "no_return"
+                                   else "invalid or insufficient echo data")
     if kind==8:
         fields["width_reason"]=("calibrated physical width" if fields["physical_width_valid"] else
             "acoustic width estimate/span available; physical width uncalibrated" if fields["acoustic_width_available"] else
@@ -140,13 +155,24 @@ def decode_diagnostic(payload):
             "single valid angular return" if fields["valid_rays"]==1 else
             "object edges unresolved; inspect raw rays, background and physical servo motion")
     if kind==9:
-        fields["outcome_label"]=("accepted","rejected","malformed","gated / busy")[fields["outcome"]]
+        operation = fields["operation"]
+        if fields["opcode"] == 3 and fields["outcome"] == 3 and 9 <= operation <= 23:
+            event = "robot_manual_safety_stop"
+            age = fields["command_sequence"]
+            fields = dict(reason_code=operation-8, reason=MANUAL_STOP_REASONS[operation-8],
+                          stop_age_ms=age, stop_uptime_ms=(header["uptime_ms"]-age) & 0xffffffff
+                          if age != 65535 else None)
+        else:
+            fields["outcome_label"]=("accepted","rejected","malformed","gated / busy")[fields["outcome"]]
     if kind==13:
         cm=fields["packed_cm"]
         if ((1 <= cm <= 400 and fields["valid_samples"] != 3) or
                 (cm == 401 and (fields["valid_samples"] or fields["attempts"] != 5))):
             raise ValueError("Invalid body-scan sample evidence")
         fields["range_state"]="no_return" if cm==401 else "valid" if cm else "unknown"
+    if kind == 15 and any(fields[f"probe_{angle}"] and not fields["mask"] & (1 << i)
+                          for i, angle in enumerate(range(35, 146, 10))):
+        raise ValueError("Unvisited edge probe contains a reading")
     if kind==14:
         mode=fields["mode"]
         if fields["expected_rays"] != (5 if mode==1 else 31) or fields["span_ddeg"] != (100 if mode==1 else 750):

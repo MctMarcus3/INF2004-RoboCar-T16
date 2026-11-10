@@ -1,16 +1,19 @@
 {
-  "executed_utc": "2026-11-03T13:41:41.753927+00:00",
-  "scope": "PC fixture + real isolated loopback Mosquitto + Qt; no physical robot or USB",
+  "executed_utc": "2026-11-10T10:54:27.049784+00:00",
+  "scope": "Native C manual command handler + synthetic telemetry + isolated Mosquitto + Qt",
   "manual_command_bits": 85,
   "manual_command_bytes": 11,
   "results": [
     "Fresh PC fixture capability enables opt-in; no automatic motion commands",
-    "Reported 23 cm clearance visibly blocks START and sends no ARM; valid clearance restores local-permission workflow",
-    "ARM traverses actual Mosquitto and awaits telemetry acknowledgement",
-    "Actual D-pad mouse presses send all four binary directions; returned targets confirm each and release sends HOLD",
+    "ENABLE crosses Mosquitto and the C handler without GP20; matching ARM result unlocks directions",
+    "START works at 15 cm; close Forward stays stopped; missing range while idle stays armed",
+    "All four D-pad directions reached the C handler, each turn held targets for 2.5 s, and each release sent zero targets",
+    "Range loss disarms a held turn while MQTT remains connected and reports the exact reason",
+    "A 300 ms telemetry gap with a healthy command stream keeps an active hold",
     "STOP/disarm reaches the broker and controls do not resume automatically",
     "Correlated firmware ARM rejection crosses broker, stays visible and never enables direction buttons",
     "Stale telemetry ends the manual session and sends STOP",
-    "Stopped scan crosses real broker; partial rays and uncalibrated span reach GUI without enabling motion"
+    "Real broker loss stops held movement; same-boot reconnect requires a fresh ENABLE",
+    "Grid plus same-profile probes cross the broker without a centre fine window; both edges reach the GUI while stopped"
   ]
 }

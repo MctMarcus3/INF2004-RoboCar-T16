@@ -108,7 +108,7 @@ def decode_telemetry(payload):
         if result["feature_revision"] not in ((1,) if revision1 else (2,3)): raise ValueError("Unsupported feature revision/length")
         for name, maximum in (("auto_scan_period_offset",118),("scan_progress",18),
                 ("servo_pwm_status",5),("servo_pulse_us",2500),("imu_calibration_status",5),
-                ("imu_calibration_progress",200),("manual_result",11),("wifi_phase",6)):
+                ("imu_calibration_progress",200),("wifi_phase",6)):
             if result[name] > maximum: raise ValueError(f"Invalid {name}")
         result["auto_scan_period_ms"] = 1000 + 500 * result.pop("auto_scan_period_offset")
         for name in ("imu_calibration_bias_x", "imu_calibration_bias_y", "imu_calibration_bias_z"):

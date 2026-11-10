@@ -12,6 +12,15 @@ def face(depth=40, first=4, last=8):
 
 
 class WidthEstimateTests(unittest.TestCase):
+    def test_near_50cm_across_a_wide_sweep_flags_bearing_uncertainty(self):
+        # Synthetic fill between the five reported bearings in the screenshot.
+        samples = [54, 53, 52, 51, 51, 50, 50, 51, 51, 51, 52, 52, 52]
+        result = analyze_profile(samples, age_ms=65535)
+        self.assertTrue(result.nearly_equal_ranges)
+        self.assertFalse(result.width_available)
+        self.assertIn("historical", result.reason)
+        self.assertIn("50 cm", result.suggestion)
+
     def test_bounded_box_has_separate_sampled_span_and_edge_estimate(self):
         result = analyze_profile(face())
         self.assertTrue(result.width_available)

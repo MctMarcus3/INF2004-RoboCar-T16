@@ -15,12 +15,32 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
 {
     (void)stacd;
     (void)exinf;
+#if ROBOT_MQTT_MANUAL_TEST
+    unsigned previous_manual_operation = 7U;
+#endif
     for (;;)
     {
+        bool manual_status = false;
         /* Provisioning and explicit flash save execute in this task on core0,
          * outside all SDK callbacks. USB/network owners never wait on flash. */
         buddy1_console_poll();
         robot_diagnostics_set_session(buddy1_session_id());
+        Buddy1Link link;
+        uint64_t now = buddy4_time_us();
+        if (buddy1_link_read(&link))
+        {
+            robot_state_lock();
+            RobotState *s = robot_state_get();
+            s->wifi_connected = link.wifi_connected;
+            s->mqtt_connected = link.mqtt_connected;
+            if (s->manual_override && (!s->wifi_connected || !s->mqtt_connected))
+                robot_manual_safety_stop_locked(s, (uint32_t)(now / 1000U));
+            s->wifi_phase = (WifiPhase)link.wifi_phase;
+            s->ip_addr = link.ip_addr;
+            s->wifi_elapsed_sec = ((uint32_t)(now / 1000U)) / 1000U;
+            robot_state_unlock();
+            (void)robot_shared_update_fault(FAULT_WIFI_LOSS, !link.wifi_connected);
+        }
         for (unsigned budget = 0; budget < 16U; ++budget)
         {
             uint8_t payload[BUDDY1_MAX_COMMAND_BYTES];
@@ -32,18 +52,33 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
 #if ROBOT_MQTT_MANUAL_TEST
             if (size == MANUAL_COMMAND_BYTES)
             {
-                uint32_t stamp = (uint32_t)(buddy4_time_us() / 1000U);
-                bool accepted = robot_manual_receive_result(payload, (size_t)size,
-                    buddy1_session_id(), stamp) == MANUAL_RESULT_ACCEPTED;
+                unsigned operation = (payload[0] >> 2U) & 7U;
+                uint64_t received_at = buddy4_time_us();
+                uint32_t stamp = (uint32_t)(received_at / 1000U);
+                bool imu_ready = false;
+                if (operation == MANUAL_ARM)
+                {
+                    buddy4_snapshot_t imu = {0};
+                    uint8_t faults;
+                    imu_ready = robot_shared_read_imu(received_at, &imu, &faults) &&
+                        (imu.flags & IMU_VALID) && (imu.flags & IMU_CALIBRATED) &&
+                        !(imu.state & (1U << 5));
+                }
+                bool accepted = robot_manual_receive_checked(payload, (size_t)size,
+                    buddy1_session_id(), stamp, imu_ready) == MANUAL_RESULT_ACCEPTED;
                 uint16_t command_sequence = 0;
                 for (unsigned bit = 0; bit < 16U; ++bit)
                 {
                     command_sequence |=
                         ((uint16_t)(payload[(37U + bit) / 8U] >> ((37U + bit) % 8U)) & 1U) << bit;
                 }
-                robot_diagnostics_command(stamp, 3U, (payload[0] >> 2U) & 7U, accepted ? 0U : 1U,
-                                          command_sequence);
-                buddy1_request_status(); /* Prompt durable result/armed-state acknowledgement. */
+                if (operation <= MANUAL_ARM || operation != previous_manual_operation || !accepted)
+                    robot_diagnostics_command(stamp, 3U, operation, accepted ? 0U : 1U, command_sequence);
+                previous_manual_operation = operation;
+                /* The 10 Hz held-button stream can otherwise double the full
+                 * telemetry load. ARM and STOP get priority; other results
+                 * travel in the regularly scheduled snapshot. */
+                manual_status |= operation == MANUAL_ARM || operation == MANUAL_STOP;
                 continue;
             }
 #endif
@@ -95,20 +130,6 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
                                                           : 0,
                                       outcome, 0);
         }
-        Buddy1Link link;
-        uint64_t now = buddy4_time_us();
-        if (buddy1_link_read(&link))
-        {
-            robot_state_lock();
-            RobotState *s = robot_state_get();
-            s->wifi_connected = link.wifi_connected;
-            s->mqtt_connected = link.mqtt_connected;
-            s->wifi_phase = (WifiPhase)link.wifi_phase;
-            s->ip_addr = link.ip_addr;
-            s->wifi_elapsed_sec = ((uint32_t)(now / 1000U)) / 1000U;
-            robot_state_unlock();
-            (void)robot_shared_update_fault(FAULT_WIFI_LOSS, !link.wifi_connected);
-        }
         RobotState vehicle;
         robot_state_lock();
         vehicle = *robot_state_get();
@@ -131,6 +152,10 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
                                   buddy1_period_ms(), payload))
             {
                 buddy1_snapshot_publish(payload);
+                /* Wake the network owner after the result reaches the bridge.
+                 * Otherwise it can spend the request on the previous snapshot. */
+                if (manual_status)
+                    buddy1_request_status();
             }
         }
         (void)tk_dly_tsk(20);

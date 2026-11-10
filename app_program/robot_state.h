@@ -79,6 +79,7 @@ typedef struct
     unsigned int motor_stopped : 1;
     unsigned int ultrasonic_enabled : 1; /* acquisition enabled; not measured wiring verification */
     unsigned int range_valid : 1;
+    unsigned int range_provisional : 1; /* bench: one missed ping, original timestamp */
     unsigned int profile_ready : 1;
     unsigned int profile_valid : 1;
     unsigned int width_valid : 1;     /* physical width calibrated: false for raw acoustic span */
@@ -86,6 +87,8 @@ typedef struct
     unsigned int scan_status
         : 3; /* idle/queued/scanning/complete/partial/no returns/disabled/aborted */
     unsigned int scan_valid_rays : 4;          /* 0..13 coarse/full medians */
+    unsigned int edge_probe_mask : 12;        /* 35..145 degrees at 10-degree intervals */
+    uint8_t edge_probe_distances[14];         /* 12 packed 9-bit readings */
     unsigned int apparent_width_available : 1; /* bounded acoustic chord, not calibrated width */
     unsigned int scan_phase : 2;               /* forward/coarse/fine/full */
     unsigned int scan_angle_deg : 8;           /* 0..180 */
@@ -130,8 +133,11 @@ typedef struct
     signed int imu_calibration_bias_z : 9;
     uint16_t imu_calibration_sequence;
     unsigned int manual_result_valid : 1;
-    unsigned int manual_result : 4; /* accepted or eleven explicit rejection reasons */
+    unsigned int manual_local_stop_held : 1;
+    unsigned int manual_result : 4; /* command result or robot-side stop */
     uint16_t manual_result_sequence;
+    unsigned int manual_stop_reason : 4;
+    uint32_t manual_stop_ms;
     /* Revision 2: 0 absent, 1..101 -> first fine angle 30..130 degrees.
      * Five medians at 5-degree spacing; never measured shaft positions. */
     unsigned int scan_targeted : 1; /* mission coarse + local fine, no bypass */

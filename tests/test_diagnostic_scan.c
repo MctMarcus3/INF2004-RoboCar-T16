@@ -22,12 +22,20 @@ static unsigned trace[24], trace_count, completed_at;
 static unsigned angle_polls[5], angle_raw[5], angle_filtered[5];
 static unsigned angle_median[5], angle_valid[5], angle_attempts[5];
 static unsigned fine_polls[5], fine_median[5], fine_counts[5], fine_tries[5];
+static unsigned edge_polls[2];
+static unsigned first_probe_angle, second_probe_angle;
+static uint32_t last_forward_stamp;
 static bool mission;
 static NavigationCore mission_core;
 static int angle;
 static jmp_buf finished;
 static unsigned coarse_cm(unsigned i)
 {
+    if (scenario >= 36U)
+    {
+        const unsigned recorded[] = {25, 23, 23, 24, 83};
+        return recorded[i];
+    }
     if (scenario >= 26U) return i == 2U ? 40U : 150U;
     if (scenario == 25U) return 23U; /* Equal coarse medians select forward. */
     if (scenario >= 17U && scenario <= 19U)
@@ -36,6 +44,7 @@ static unsigned coarse_cm(unsigned i)
 }
 static unsigned expected_fine(unsigned i)
 {
+    if (scenario >= 36U) return i == 4U ? 24U : 23U;
     if (scenario >= 29U && (i == 0U || i == 4U)) return 0;
     if (scenario == 20U || (scenario == 27U && i == 0U)) return 0;
     if (scenario >= 26U) return i == 0U || i == 4U ? 150U : 40U;
@@ -44,7 +53,7 @@ static unsigned expected_fine(unsigned i)
 void robot_diagnostics_sonar_raw(uint32_t now, unsigned a, unsigned phase, int cm, unsigned attempt)
 {
     (void)now; (void)cm;
-    if (scenario >= 14U && phase == 1U)
+    if (mission && scenario >= 14U && phase == 1U)
     {
         assert(a >= 30U && a <= 150U && a % 30U == 0U);
         unsigned i = a / 30U - 1U;
@@ -56,7 +65,7 @@ void robot_diagnostics_sonar_ray(uint32_t now, unsigned a, unsigned phase, unsig
                                 unsigned count, unsigned attempts)
 {
     (void)now;
-    if (scenario >= 14U && phase == 1U)
+    if (mission && scenario >= 14U && phase == 1U)
     {
         unsigned i = a / 30U - 1U;
         assert(i < 5U && !angle_filtered[i]++);
@@ -65,7 +74,7 @@ void robot_diagnostics_sonar_ray(uint32_t now, unsigned a, unsigned phase, unsig
         angle_valid[i] = count;
         angle_attempts[i] = attempts;
     }
-    if (scenario >= 14U && phase == 2U)
+    if (mission && scenario >= 14U && phase == 2U)
     {
         unsigned start = robot_state_get()->fine_start_offset + 29U;
         unsigned i = (a-start)/5U;
@@ -75,7 +84,7 @@ void robot_diagnostics_sonar_ray(uint32_t now, unsigned a, unsigned phase, unsig
         fine_tries[i] = attempts;
     }
     if ((scenario == 13 && a == 30U) || (scenario == 23 && phase == 1U && a == 150U) ||
-        (scenario == 24 && phase == 2U))
+        (scenario == 24 && phase == 2U) || (scenario == 38U && phase == 3U))
     {
         /* Local stop after the filtered sample but before the next servo write. */
         RobotState *s = robot_state_get();
@@ -105,6 +114,7 @@ void servo_set_angle(INT value)
         trace[trace_count++] = (unsigned)(value - ROBOT_SERVO_OFFSET_DEG);
         assert(robot_state_get()->motor_stopped && !robot_state_get()->motion_busy);
     }
+    if (scenario == 39U) clock_us += 80000U; /* scheduling skew before a servo write */
     angle = value - ROBOT_SERVO_OFFSET_DEG;
     servo_written_ms = (uint32_t)(clock_us/1000U);
 }
@@ -132,7 +142,7 @@ bool robot_ultrasonic_begin(uint32_t now)
     (void)now;
     RobotState *s = robot_state_get();
     if (s->diagnostic_scan && s->scan_phase)
-        assert(clock_us/1000U-servo_written_ms >= servo_stopped_settle_ms);
+        assert(clock_us/1000U-servo_written_ms >= (servo_stopped_settle_ms > 400U ? servo_stopped_settle_ms : 400U));
     return true;
 }
 bool ultrasonic_begin(uint32_t now) { return robot_ultrasonic_begin(now); }
@@ -146,11 +156,48 @@ bool ultrasonic_poll(uint32_t now, INT *cm)
           (scenario == 9 && angle == 60) ? -1
           : angle >= 80 && angle <= 100                   ? 80
                                                           : 200;
+    if ((scenario == 42U || scenario == 43U || scenario == 47U || scenario == 48U) &&
+        (angle == 70 || angle == 110))
+        *cm = -1;
+    if (scenario >= 44U && scenario <= 46U)
+    {
+        *cm = 50;
+        if (polls == 4U) *cm = ULTRASONIC_NO_RETURN;
+        if (polls == 5U && scenario == 45U) *cm = ULTRASONIC_NO_RETURN;
+        if (polls == 5U && scenario == 46U) *cm = 15;
+    }
+    if (scenario >= 47U && scenario <= 48U && robot_state_get()->scan_phase == 2U && angle == 105)
+    {
+        unsigned attempt = edge_polls[0]++;
+        *cm = attempt < 5U ? (attempt < 2U ? 200 : -1) :
+            scenario == 47U ? 200 : ULTRASONIC_NO_RETURN;
+    }
+    if (scenario >= 49U && robot_state_get()->scan_phase == 2U && angle % 10 == 5)
+    {
+        assert(robot_state_get()->motor_stopped && !robot_state_get()->motion_busy);
+        if (!first_probe_angle) first_probe_angle = (unsigned)angle;
+        if (first_probe_angle != (unsigned)angle && !second_probe_angle) second_probe_angle = (unsigned)angle;
+        if (angle == 75)
+        {
+            unsigned attempt = edge_polls[0]++;
+            *cm = scenario == 50U && attempt >= 3U ? ULTRASONIC_NO_RETURN : 200;
+        }
+        if (angle == 105)
+        {
+            unsigned attempt = edge_polls[1]++;
+            *cm = scenario == 51U || (scenario == 52U && attempt < 5U) ? ULTRASONIC_NO_RETURN : 200;
+        }
+    }
+    if (scenario == 43U && robot_state_get()->scan_phase == 2U && angle % 10 == 5)
+        robot_state_get()->diagnostic_scan = 0; /* GP21 revokes ownership during a probe */
+    if (scenario == 53U) *cm = angle <= 130 ? 12 : 84;
+    if (scenario == 54U) *cm = 12;
+    if (scenario == 55U) *cm = ULTRASONIC_NO_RETURN;
     if (scenario == 4)
     {
         *cm = 80; /* wall/fixed sensor: edges cannot be resolved */
     }
-    if (scenario >= 14U && robot_state_get()->scan_phase == 1U)
+    if (mission && scenario >= 14U && robot_state_get()->scan_phase == 1U)
     {
         assert(angle >= 30 && angle <= 150 && angle % 30 == 0);
         unsigned i = (unsigned)angle / 30U - 1U;
@@ -162,7 +209,7 @@ bool ultrasonic_poll(uint32_t now, INT *cm)
             {0, 1, 2}, {0, 2, 1}, {1, 0, 2},
             {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
         const int values[3] = {expected - 1, expected, 350};
-        if (scenario >= 29U && i != 2U)
+        if (scenario >= 29U && scenario <= 30U && i != 2U)
         {
             assert(attempt < 5U);
             *cm = scenario == 30U && i == 1U ? -1 : ULTRASONIC_NO_RETURN;
@@ -187,7 +234,7 @@ bool ultrasonic_poll(uint32_t now, INT *cm)
             *cm = values[order[(i + (scenario == 16U ? 1U : 0U)) % 6U][attempt]];
         }
     }
-    if (scenario >= 14U && robot_state_get()->scan_phase == 2U &&
+    if (mission && scenario >= 14U && robot_state_get()->scan_phase == 2U &&
         robot_state_get()->scan_status == SCAN_ACQUIRING)
     {
         unsigned start = robot_state_get()->fine_start_offset + 29U;
@@ -220,6 +267,35 @@ bool ultrasonic_poll(uint32_t now, INT *cm)
             s->auto_scan_enabled = 0;
             ++s->control_epoch;
         }
+    }
+    if (mission && scenario >= 36U && robot_state_get()->scan_phase == 3U &&
+        robot_state_get()->scan_status == SCAN_ACQUIRING)
+    {
+        /* Only the first ten positions are from the uploaded log.
+         * The extra echoes model a background transition or an invalid hole. */
+        switch (angle)
+        {
+            case 40: *cm = 100; break;
+            case 50: *cm = scenario == 37U ? -1 : 30; break;
+            case 70: case 110: *cm = 25; break;
+            case 130: case 140: *cm = 80; break;
+            default: assert(false);
+        }
+    }
+    if (scenario >= 39U && scenario <= 41U && robot_state_get()->scan_phase == 3U &&
+        (angle == 70 || angle == 110))
+    {
+        RobotState *s = robot_state_get();
+        unsigned attempt = edge_polls[angle == 110]++;
+        assert(s->motor_stopped && !s->motion_busy && !s->is_running && !s->manual_override);
+        assert(s->scan_progress <= 13U);
+        if (attempt < 5U)
+            *cm = attempt < 2U ? 199 + (int)attempt : -1; /* two echoes do not form a median */
+        else if (scenario == 40U && angle == 110)
+            *cm = ULTRASONIC_NO_RETURN; /* earlier real echoes keep this slot unknown */
+        else
+            *cm = attempt == 5U ? 198 : attempt == 6U ? 350 : 200;
+        if (scenario == 41U && attempt == 5U) s->diagnostic_scan = 0; /* local STOP during retry */
     }
     if (scenario == 3 && polls == 5)
     {
@@ -268,7 +344,25 @@ ER tk_dly_tsk(RELTIM ms)
     assert(s->scan_angle_deg == (unsigned)angle);
     assert(s->servo_pulse_us == 1000U +
         (unsigned)(angle + ROBOT_SERVO_OFFSET_DEG) * 1000U / 180U);
-    if (scenario >= 31U)
+    if (scenario >= 44U && scenario <= 46U)
+    {
+        if (polls == 3U)
+        {
+            assert(s->range_valid && !s->range_provisional && s->front_distance_cm == 50U);
+            last_forward_stamp = s->range_timestamp_ms;
+        }
+        if (polls == 4U)
+            assert(s->range_valid && s->range_provisional && s->front_distance_cm == 50U &&
+                   s->range_timestamp_ms == last_forward_stamp);
+        if (polls == 5U)
+        {
+            assert(!s->range_provisional && s->range_timestamp_ms > last_forward_stamp);
+            assert(s->range_valid == (scenario != 45U));
+            assert(s->front_distance_cm == (scenario == 44U ? 50U : scenario == 45U ? 0U : 15U));
+            longjmp(finished, 1);
+        }
+    }
+    if (scenario >= 31U && scenario <= 35U)
     {
         assert(!s->is_running && !s->manual_override && s->motor_stopped &&
                !s->range_valid && !s->profile_ready && !s->profile_valid && !s->apparent_width_available);
@@ -319,12 +413,14 @@ static void readiness(void)
         1000;
     imu.flags = IMU_VALID | IMU_CALIBRATED;
     imu.timestamp_us = 1000000;
-    assert(robot_start_blockers(&s, &imu, 1000) == BLOCK_ASSESSMENT);
+    unsigned build = ROBOT_MQTT_MANUAL_TEST ? 0U : BLOCK_ASSESSMENT;
+    assert(robot_start_blockers(&s, &imu, 1000) == build);
     s.diagnostic_scan = 1;
-    assert(robot_start_blockers(&s, &imu, 1000) == (BLOCK_ASSESSMENT | BLOCK_SCAN));
+    assert(robot_start_blockers(&s, &imu, 1000) == (build | BLOCK_SCAN));
     s.diagnostic_scan = 0;
     s.front_distance_cm = 25;
-    assert(robot_start_blockers(&s, &imu, 1000) & BLOCK_CLEARANCE);
+    assert((robot_start_blockers(&s, &imu, 1000) & BLOCK_CLEARANCE) ==
+           (ROBOT_MQTT_MANUAL_TEST ? 0U : BLOCK_CLEARANCE));
 }
 int main(void)
 {
@@ -372,7 +468,7 @@ int main(void)
         assert(s->scan_pwm_fault == (scenario >= 6U));
         if (s->profile_ready)
         {
-            assert(s->scan_progress == 18 && s->scan_duration_ms > 0);
+            assert(s->scan_progress == (ROBOT_MQTT_MANUAL_TEST ? 13U : 18U) && s->scan_duration_ms > 0);
             assert(s->scan_duration_ms == s->profile_timestamp_ms - s->scan_started_ms);
             assert(!s->scan_elapsed_ms);
         }
@@ -389,7 +485,8 @@ int main(void)
             assert(s->apparent_width_available && s->apparent_width_cm > 0);
             /* The superseding request in scenario 5 alternates to the left
              * transition (100..110); the first requests refine 70..80. */
-            assert(s->fine_start_offset == (scenario == 5U ? 95U : 65U) - 29U);
+            assert(s->fine_start_offset == (ROBOT_MQTT_MANUAL_TEST ? 0U :
+                                            (scenario == 5U ? 95U : 65U) - 29U));
             assert(s->closest_angle_deg == 90U);
         }
         else if (scenario == 2)
@@ -422,7 +519,7 @@ int main(void)
                    !s->profile_valid && s->scan_status == SCAN_PARTIAL);
         }
     }
-    for (scenario = 8; scenario <= 30; ++scenario)
+    for (scenario = 8; scenario <= 38; scenario = scenario == 30 ? 36 : scenario + 1)
     {
         *s = (RobotState){0};
         s->application_ready = s->ultrasonic_enabled = s->motor_stopped = s->is_running = 1;
@@ -444,7 +541,7 @@ int main(void)
         polls = delays = readback_calls = 0;
         if (!setjmp(finished)) perception_task(0, NULL);
         assert(angle == 90 && !s->is_running && s->motor_stopped && !s->auto_scan_enabled);
-        if (scenario == 11 || scenario == 13 || scenario == 21 || scenario == 23 || scenario == 24)
+        if (scenario == 11 || scenario == 13 || scenario == 21 || scenario == 23 || scenario == 24 || scenario == 38)
         {
             assert(s->scan_status == SCAN_ABORTED && !s->profile_ready);
             if (scenario == 13)
@@ -452,6 +549,7 @@ int main(void)
             if (scenario == 21) assert(trace_count == 8 && fine_polls[0] == 2 && !fine_polls[1]);
             if (scenario == 23) assert(trace_count == 7 && !s->fine_start_offset && !fine_polls[0]);
             if (scenario == 24) assert(trace_count == 8 && fine_polls[0] == 3 && !fine_polls[1]);
+            if (scenario == 38) assert(trace_count == 13 && trace[11] == 40U && trace[12] == 90U);
             continue;
         }
         bool fine = scenario != 10U && scenario != 12U;
@@ -463,16 +561,43 @@ int main(void)
         if (scenario >= 26U) start = 80;
         const unsigned expected[] = {90, 30, 60, 90, 120, 150,
                                     fine ? start : 90, start+5, start+10, start+15, start+20, 90};
-        assert(trace_count == (fine ? 12U : 7U));
-        for (unsigned i = 0; i < trace_count; ++i) assert(trace[i] == expected[i]);
-        assert(s->scan_progress == (fine ? 10U : 5U) && s->profile_ready && s->profile_sequence == 1);
+        bool refined = s->scan_progress > 10U;
+        unsigned prefix = fine ? 11U : 6U;
+        for (unsigned i = 0; i < prefix; ++i) assert(trace[i] == expected[i]);
+        if (refined)
+        {
+            assert(fine && s->scan_progress == 16U);
+            for (unsigned degrees = 40U; degrees < 150U; degrees += 10U)
+                if (degrees % 30U && (degrees < start || degrees > start + 20U))
+                    assert(trace[prefix++] == degrees);
+        }
+        assert(trace_count == prefix + 1U && trace[prefix] == 90U);
+        assert((refined || s->scan_progress == (fine ? 10U : 5U)) &&
+               s->profile_ready && s->profile_sequence == 1);
         assert(s->scan_targeted && s->fine_start_offset == (fine ? start-29U : 0U));
         assert(!s->profile_valid && !s->width_valid);
         assert(!s->left_clearance_cm && !s->right_clearance_cm);
+        if (scenario >= 36U)
+        {
+            assert(refined && s->scan_valid_rays == (scenario == 36U ? 11U : 10U));
+            assert(s->apparent_width_available == (scenario == 36U));
+            assert(s->closest_angle_deg == 90U && s->closest_distance_cm == 23U);
+            assert(obstacle_distance_get(s->scan_distances,1) == 100U);
+            assert(obstacle_distance_get(s->scan_distances,2) == (scenario == 36U ? 30U : 0U));
+            assert(s->scan_duration_ms < 16000U);
+            buddy4_snapshot_t imu = {0};
+            uint8_t packet[ROBOT_FULL_BYTES];
+            assert(robot_full_encode(s, &imu, 0, 0x12345678, (uint16_t)scenario,
+                                     (uint32_t)(clock_us/1000U), 200, packet));
+            printf("REFINED_PACKET ");
+            for (unsigned i = 0; i < sizeof(packet); ++i) printf("%02x", packet[i]);
+            puts("");
+            continue;
+        }
         if (scenario >= 29U)
         {
             assert(s->apparent_width_available == (scenario == 29U));
-            assert(s->scan_status == SCAN_PARTIAL && s->scan_valid_rays == 1U);
+            assert(s->scan_status == SCAN_PARTIAL && s->scan_valid_rays == (refined ? 7U : 1U));
             assert(obstacle_is_no_return(s->scan_distances,0));
             assert(obstacle_is_no_return(s->scan_distances,3) == (scenario == 29U));
             for (unsigned i = 0; i < 5U; ++i)
@@ -489,13 +614,13 @@ int main(void)
             putchar('\n');
             continue;
         }
-        if (scenario == 26U) assert(s->apparent_width_available && s->apparent_width_cm >= 10U && s->apparent_width_cm <= 11U);
-        if (scenario == 27U) assert(!s->apparent_width_available);
+        if (scenario == 26U) assert(!refined && s->apparent_width_available && s->apparent_width_cm >= 10U && s->apparent_width_cm <= 11U);
+        if (scenario == 27U) assert(!refined && !s->apparent_width_available);
         if (scenario == 28U) assert(!s->apparent_width_available && s->scan_pwm_fault && s->servo_pwm_status == 3U);
         for (unsigned i = 0; i < 13; ++i)
-            if (i % 3U) assert(!obstacle_distance_get(s->scan_distances, i));
+            if (!refined && i % 3U) assert(!obstacle_distance_get(s->scan_distances, i));
         assert(s->scan_valid_rays == (scenario == 10 ? 0U :
-                                      scenario == 9 || scenario == 16 ? 4U : 5U));
+                                      scenario == 9 || scenario == 16 ? 4U : 5U) + (refined ? 6U : 0U));
         assert(s->scan_status == (scenario == 10 ? SCAN_NO_RETURNS :
                                   scenario == 9 || scenario == 12 || scenario == 16 || scenario == 20 || scenario == 27 || scenario == 28 ? SCAN_PARTIAL : SCAN_COMPLETE));
         assert(s->scan_pwm_fault == (scenario == 12 || scenario == 28));
@@ -552,6 +677,122 @@ int main(void)
         assert(!s->servo_hold_active && !s->diagnostic_scan && angle == 90);
     }
     puts("USB servo hold: stopped-only gating, renew, release, local STOP, sensor revoke, lease expiry and settled raw echoes without forward validity passed.");
+    for (scenario = 39; scenario <= 41; ++scenario)
+    {
+        *s = (RobotState){0};
+        s->application_ready = s->ultrasonic_enabled = s->motor_stopped = 1;
+        assert(robot_scan_request_locked(s));
+        clock_us = 1000000;
+        polls = delays = readback_calls = edge_polls[0] = edge_polls[1] = 0;
+        if (!setjmp(finished)) perception_task(0, NULL);
+        assert(angle == 90 && s->motor_stopped && !s->diagnostic_scan && !s->width_valid);
+        assert(!s->is_running && !s->manual_override);
+        if (scenario == 41U)
+        {
+            assert(s->scan_status == SCAN_ABORTED && !s->profile_ready && !s->apparent_width_available);
+            assert(edge_polls[0] == 6U && edge_polls[1] == 5U);
+            continue;
+        }
+        assert(s->profile_ready && s->scan_progress == (ROBOT_MQTT_MANUAL_TEST ? 13U : 18U));
+        assert(s->apparent_width_available == (scenario == 39U));
+        assert(s->scan_valid_rays == (scenario == 39U ? 13U : 12U));
+        assert(obstacle_distance_get(s->scan_distances, 4U) == 200U);
+        assert(obstacle_distance_get(s->scan_distances, 8U) == (scenario == 39U ? 200U : 0U));
+        assert(!obstacle_is_no_return(s->scan_distances, 8U));
+        assert(edge_polls[0] == 8U && edge_polls[1] == (scenario == 39U ? 8U : 10U));
+    }
+    puts("Stopped edge retries: recovered both boundary bearings with new medians; kept persistent misses unknown; local STOP canceled the retry.");
+#if ROBOT_MQTT_MANUAL_TEST
+    for (scenario = 42U; scenario <= 43U; ++scenario)
+    {
+        *s = (RobotState){0};
+        s->application_ready = s->ultrasonic_enabled = s->motor_stopped = 1;
+        assert(robot_scan_request_locked(s));
+        clock_us = 1000000;
+        polls = delays = readback_calls = edge_polls[0] = edge_polls[1] = 0;
+        if (!setjmp(finished)) perception_task(0, NULL);
+        assert(angle == 90 && s->motor_stopped && !s->diagnostic_scan);
+        if (scenario == 42U)
+        {
+            assert(s->profile_ready && s->edge_probe_mask == ((1U << 4) | (1U << 7)));
+            unsigned packed = (s->edge_probe_distances[7] >> 7U) | ((unsigned)s->edge_probe_distances[8] << 1U);
+            assert(packed == 200U);
+        }
+        else
+            assert(s->scan_status == SCAN_ABORTED && !s->profile_ready && !s->edge_probe_mask);
+    }
+    puts("Bench acquisition: missing left edge probed at 105°, stops after success, recentres on success and GP21 cancel.");
+    for (scenario = 44U; scenario <= 48U; ++scenario)
+    {
+        *s = (RobotState){0};
+        s->application_ready = s->ultrasonic_enabled = s->motor_stopped = 1;
+        if (scenario >= 47U) assert(robot_scan_request_locked(s));
+        clock_us = 1000000;
+        polls = delays = readback_calls = edge_polls[0] = 0;
+        if (!setjmp(finished)) perception_task(0, NULL);
+        if (scenario >= 47U)
+        {
+            assert(s->profile_ready && s->motor_stopped && angle == 90);
+            assert(s->edge_probe_mask & (1U << 7));
+            unsigned packed = (s->edge_probe_distances[7] >> 7U) | ((unsigned)s->edge_probe_distances[8] << 1U);
+            assert(packed == (scenario == 47U ? 200U : 0U));
+            assert(edge_polls[0] == (scenario == 47U ? 8U : 10U));
+        }
+    }
+    puts("Bench echo recovery: isolated forward miss retains only the original timestamp; second miss/close hit fail safe. Mixed edge batch recovers a median but cannot become no-return.");
+    for (scenario = 49U; scenario <= 52U; ++scenario)
+    {
+        *s = (RobotState){0};
+        s->application_ready = s->ultrasonic_enabled = s->motor_stopped = 1;
+        assert(robot_scan_request_locked(s));
+        /* The same scene must refine both boundaries regardless of scan ID. */
+        if (scenario % 2U == 0U) ++s->scan_request_sequence;
+        clock_us = 1000000;
+        polls = delays = readback_calls = edge_polls[0] = edge_polls[1] = 0;
+        first_probe_angle = second_probe_angle = 0;
+        if (!setjmp(finished)) perception_task(0, NULL);
+        assert(s->profile_ready && !s->fine_start_offset && s->scan_progress == 13U);
+        assert(first_probe_angle == 75U && second_probe_angle == 105U && angle == 90);
+        assert((s->edge_probe_mask & ((1U << 4) | (1U << 7))) == ((1U << 4) | (1U << 7)));
+        unsigned right = ((s->edge_probe_distances[4] >> 4U) |
+                          ((unsigned)s->edge_probe_distances[5] << 4U)) & 511U;
+        unsigned left = (s->edge_probe_distances[7] >> 7U) | ((unsigned)s->edge_probe_distances[8] << 1U);
+        assert(right == (scenario == 50U ? 0U : 200U));
+        assert(left == (scenario == 51U ? OBSTACLE_NO_RETURN : scenario == 52U ? 0U : 200U));
+        assert(edge_polls[0] == (scenario == 50U ? 8U : 6U));
+        assert(edge_polls[1] == (scenario == 51U ? 10U : scenario == 52U ? 8U : 6U));
+    }
+    puts("Both-edge refinement: consistent order across scan IDs, matching medians, confirmed no-return and conflicting repeats handled.");
+    for (scenario = 53U; scenario <= 55U; ++scenario)
+    {
+        *s = (RobotState){0};
+        s->application_ready = s->ultrasonic_enabled = s->motor_stopped = 1;
+        assert(robot_scan_request_locked(s));
+        clock_us = 1000000;
+        polls = delays = readback_calls = 0;
+        first_probe_angle = second_probe_angle = 0;
+        if (!setjmp(finished)) perception_task(0, NULL);
+        assert(s->profile_ready && s->motor_stopped && !s->diagnostic_scan && angle == 90);
+        assert(s->scan_duration_ms < 30000U && !s->apparent_width_available && !s->width_valid);
+        if (scenario == 53U)
+        {
+            assert(first_probe_angle == 35U && second_probe_angle == 135U);
+            assert(s->edge_probe_mask == ((1U << 0) | (1U << 1) | (1U << 10)));
+        }
+        else if (scenario == 54U)
+        {
+            assert(first_probe_angle == 35U && second_probe_angle == 145U);
+            assert(s->edge_probe_mask == ((1U << 0) | (1U << 1) | (1U << 10) | (1U << 11)));
+        }
+        else
+        {
+            assert(first_probe_angle == 75U && second_probe_angle == 105U);
+            assert(s->edge_probe_mask == ((1U << 4) | (1U << 7)));
+            assert(s->scan_status == SCAN_NO_RETURNS);
+        }
+    }
+    puts("Limit fallback: one or both travel endpoints and a scan without any coarse target still probe both sides.");
+#endif
     puts("Diagnostic scan: real acquisition task, complete/partial/no-echo/canceled scans, center "
          "return, coherent angle/readback, persistent/transient PWM fault rejection, stopped-only ownership "
          "and readiness masks passed; per-angle three-reading medians, all six input orders, "

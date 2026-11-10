@@ -21,13 +21,13 @@ from serial.tools import list_ports
 from common import Settings, TelemetryState, decode, encode_command, fault_labels, new_client, wire, debug_wire
 from provision_robot import encode_profile, transact
 from credential_store import forget_passwords, load_passwords, profile_identity, save_passwords
-from manual_controls import ManualSession, readiness_message
+from manual_controls import MANUAL_WHEEL_TARGETS, ManualSession, readiness_message, manual_result_message
 from sensor_logging import DebugLogStore
 from debug_log_panel import DebugLogPanel
 from obstacle_view import ObstacleView as ScanPlot
 from dashboard_theme import STYLESHEET
 from drive_pad import DrivePad
-from sonar_profile import coarse_scan
+from sonar_profile import bench_edge_scan, coarse_scan, edge_follow_up, scan_position_total
 from operator_requests import StoppedScanRequest, scan_blocker
 from sensor_readouts import ImuReadouts, IMU_READOUTS, SensorReadouts, SENSOR_READOUTS, SENSOR_RULES
 from sensor_workflows import (AutoScanPanel, CalibrationDialog, AUTO_SCAN_STATES,
@@ -79,9 +79,11 @@ class Dashboard(QMainWindow):
         self._last_robot_status = None
         self._last_manual_operation = None
         self._manual_arm_started = None
+        self._manual_arm_accepted = False
+        self._manual_intent_at = None
+        self._manual_intent_accepted = False
         self._stop_pending = False
         self._stop_request = None
-        self._manual_ack = None
         self._manual_error = None
         self._last_arm_sequence = None
         self._last_profile_analysis = None
@@ -89,7 +91,12 @@ class Dashboard(QMainWindow):
         self._feature_commands = {}
         self._manual_command_sequences = {}
         self._manual_result_key = None
+        self._manual_stop_report_key = None
+        self._robot_stop_detail = None
+        self._manual_arm_uptime = None
         self._network_snapshot = None
+        self._edge_scan_snapshot = None
+        self._wheel_snapshot = None
         self.scan_request = StoppedScanRequest()
         self.imu_readouts = ImuReadouts()
         self.sensor_readouts = SensorReadouts()
@@ -229,6 +236,7 @@ class Dashboard(QMainWindow):
             ("profiling_status", "Profiling status"), ("profile_location", "Nearest detected surface"),
             ("profile_position", "Surface position · cm"), ("profile_center", "Estimated front-face centre"),
             ("profile_width", "Estimated width · acoustic"), ("profile_width_bracket", "Angular sampling bracket"),
+            ("profile_left_edge", "Left edge angles"), ("profile_right_edge", "Right edge angles"),
             ("profile_span", "Observed surface span"), ("profile_quality", "Confidence / limits"))))
         info_layout.addWidget(self.auto_scan)
         info_layout.addWidget(sonar_info)
@@ -377,8 +385,8 @@ class Dashboard(QMainWindow):
         help_page = QWidget()
         help_layout = QVBoxLayout(help_page)
         explanation = QLabel("Flash robocar_mqtt_bench.uf2 for MQTT movement. Lift the wheels for initial tests.\n"
-            "Press and release GP20 on the robot, then START / ENABLE. Hold an arrow to request 5 cm/s; release to stop.\n"
-            "STOP disarms; GP21 is the local stop. Fresh sensors and >25 cm forward clearance are required for all directions.\n"
+            "Click START / ENABLE. Hold an arrow for 10 cm/s straight or 6 cm/s per wheel turning. Release to stop.\n"
+            "GP21 is the local stop. Arming is stationary; movement needs fresh range. Forward and turns stop at 15 cm or less.\n"
             "Connection loss, stale data, focus loss or an expired 500 ms command lease stops the session.\n"
             "The assessment image accepts diagnostic/configuration commands only.")
         explanation.setWordWrap(True)
@@ -628,6 +636,8 @@ class Dashboard(QMainWindow):
         self.sensor_readouts.reset()
         self._subscription_results.clear()
         self._network_snapshot = None
+        self._edge_scan_snapshot = None
+        self._wheel_snapshot = None
         self._manual_command_sequences.clear()
         self._manual_result_key = None
         self.debug_logs._diag_sequence.clear()
@@ -744,13 +754,14 @@ class Dashboard(QMainWindow):
             self.manual_stop()
 
     def manual_arm(self):
-        if (not self.manual.capable(self.state, time.monotonic()) or self.state.data.get("nav_state") != 9 or
-                self.state.data.get("start_blockers",0)):
+        if not self.manual.can_arm(self.state, time.monotonic()):
             self._manual_error = "ARM not sent. " + readiness_message(self.state, time.monotonic(), self.settings.heartbeat_topic)
             self.manual_status.setText(self._manual_error)
             return
-        # START is the explicit PC opt-in; physical GP20 permission is still mandatory.
+        # START is the explicit opt-in. A fresh ARM acknowledgement unlocks the arrows.
         self._manual_error = None
+        self._robot_stop_detail = None
+        self._manual_arm_uptime = self.state.data.get("uptime_ms")
         self.manual_check.setChecked(True)
         if self.manual_publish("ARM"):
             self._manual_arm_started = time.monotonic()
@@ -758,6 +769,7 @@ class Dashboard(QMainWindow):
             self._stop_request = None
             self.manual.session = self.state.data.get("session_id")
             self.manual.arm_pending = True
+            self._manual_arm_accepted = False
             self.manual.direction = "HOLD"
             self.manual_status.setText("ARM queued; waiting for robot MANUAL ARMED acknowledgement…")
         else:
@@ -766,14 +778,21 @@ class Dashboard(QMainWindow):
 
     def manual_press(self, operation):
         if self.manual.active:
+            self._manual_error = None
             self.manual.direction = operation
+            self._manual_intent_at = time.monotonic()
+            self._manual_intent_accepted = False
             if not self.manual_publish(operation):
+                self._manual_error = f"{operation} could not be sent. Check fresh telemetry and reconnect."
                 self.manual_stop()
 
     def manual_release(self, operation):
         if self.manual.direction == operation:
             self.manual.direction = "HOLD"
+            self._manual_intent_at = time.monotonic()
+            self._manual_intent_accepted = False
             if self.manual.active and not self.manual_publish("HOLD"):
+                self._manual_error = "Release could not send zero targets. Use GP21 and check the connection."
                 self.manual_stop()
 
     def manual_stop(self):
@@ -783,6 +802,9 @@ class Dashboard(QMainWindow):
             self._stop_pending = self.manual_publish("STOP")
             self._stop_request = (self.state.data.get("session_id"), self.state.sequence, time.monotonic()) if self._stop_pending else None
         self._manual_arm_started = None
+        self._manual_arm_accepted = False
+        self._manual_intent_at = None
+        self._manual_intent_accepted = False
 
     def manual_tick(self, now):
         self.handle_manual_result(now)
@@ -790,28 +812,28 @@ class Dashboard(QMainWindow):
         same_session = self.manual.session == self.state.data.get("session_id")
         if (self.manual.active or self.manual.arm_pending) and (
                 not capable or not same_session or not self.isActiveWindow() or not self.manual_check.isChecked()):
-            if self.manual.arm_pending:
-                reason = ("robot permission or fresh data was lost" if not capable else
-                          "robot boot changed" if not same_session else
-                          "dashboard lost focus" if not self.isActiveWindow() else "session was unchecked")
-                self._manual_error = "ARM cancelled: " + reason + "."
-                self.debug_logs.add("commands", "WARN", "arm_cancelled", {"reason":reason}, source="gui")
+            reason = ("Robot boot changed." if not same_session else
+                      readiness_message(self.state, now, self.settings.heartbeat_topic) if not capable else
+                      "Dashboard lost focus." if not self.isActiveWindow() else "Bench session disabled.")
+            self._manual_error = "Manual session ended. " + reason
+            self.debug_logs.add("commands", "WARN", "manual_session_ended", {"reason":reason}, source="gui")
             self.manual_stop()
         nav = self.state.data.get("nav_state")
-        if self.manual.arm_pending and capable and same_session and nav in (10, 11):
+        if (self.manual.arm_pending and self._manual_arm_accepted and capable and
+                same_session and nav == 10):
             self.manual.arm_pending = False
             self.manual.active = True
             self._manual_arm_started = None
+            self._manual_intent_at = now
             self.debug_logs.add("commands", "INFO", "manual_armed_ack", {"nav_state":nav},
                                 session_id=self.state.data.get("session_id"), source="pico_telemetry")
         if self.manual.arm_pending and self._manual_arm_started is not None and now-self._manual_arm_started > 1:
             self.debug_logs.add("commands", "WARN", "arm_ack_timeout", source="gui")
             self._manual_error = "ARM timed out without robot acknowledgement; session disarmed."
             self.manual_stop()
-        if self.manual.arm_pending:
-            # ARM is already an explicit user request. Renew only zero-speed
-            # HOLD while awaiting telemetry acknowledgement; firmware rejects
-            # HOLD before ARM/local permission and can never arm from it.
+        if self.manual.arm_pending and self._manual_arm_accepted:
+            # Preserve the ARM result until the dashboard has read it. Once
+            # accepted, only zero-speed HOLD can renew an unconfirmed session.
             if not self.manual_publish("HOLD"):
                 self.manual_stop()
         stop_ack = False
@@ -827,29 +849,47 @@ class Dashboard(QMainWindow):
             self._stop_pending = False
             self._stop_request = None
             self.debug_logs.add("commands", "INFO", "disarmed_and_stopped_ack", source="pico_telemetry")
+        elif self._stop_pending and self._stop_request and now - self._stop_request[2] > 1.5:
+            self._stop_pending = False
+            self._stop_request = None
+            detail = "STOP acknowledgement timed out. Check the robot and use GP21 to stop locally."
+            self._manual_error = f"{self._manual_error} {detail}" if self._manual_error else detail
         if self.manual.active:
             if self.manual.direction != "HOLD" and not self.manual_buttons[self.manual.direction].isDown():
-                self.manual.direction = "HOLD"
+                self.manual_release(self.manual.direction)
             # No stale direction is restored on reconnect or when focus returns.
-            if nav not in (10, 11) or not self.manual_publish(self.manual.direction):
+            if self.manual.active and nav not in (10, 11):
+                code = self.state.data.get("manual_result") if self.state.data.get("manual_result_valid") else None
+                self._manual_error = ("Robot disarmed. " + manual_result_message(code, self.state.data.get("start_blockers", 0))
+                                      if code in (7, 8, 12, 13, 14, 15) else
+                                      "Robot disarmed. Check readiness and click START / ENABLE again.")
+                self.manual.reset()
+            elif self.manual.active and not self.manual_publish(self.manual.direction):
+                self._manual_error = "Movement command could not be published. Check the broker connection."
                 self.manual_stop()
-        self.manual_start.setEnabled(capable and nav == 9
-                                     and not self.state.data.get("start_blockers",0)
+        self.manual_start.setEnabled(self.manual.can_arm(self.state, now)
                                      and not self.manual.active and not self.manual.arm_pending and not self._stop_pending)
         for button in self.manual_buttons.values():
             button.setEnabled(self.manual.active)
+        confirmed = False
         if self.manual.active:
             direction = self.manual.direction
-            expected = {"HOLD":(0,0), "FORWARD":(5,5), "BACKWARD":(-5,-5), "LEFT":(-5,5), "RIGHT":(5,-5)}[direction]
+            expected = MANUAL_WHEEL_TARGETS[direction]
             measured_target = (self.state.data.get("left_target"), self.state.data.get("right_target"))
-            confirmed = measured_target == expected
-            acknowledgement = "ROBOT TARGET CONFIRMED" if confirmed else "waiting for robot target"
-            self.manual_status.setText(f"ARMED • {direction} • {acknowledgement} • release to stop • GP21 local stop")
+            confirmed = self._manual_intent_accepted and measured_target == expected
+            acknowledgement = (f"Accepted · ROBOT TARGET CONFIRMED {expected[0]:+d}/{expected[1]:+d} cm/s" if confirmed else
+                               "Accepted · waiting for wheel targets" if self._manual_intent_accepted else
+                               "Sent · waiting for robot acceptance")
+            self.manual_status.setText(self._manual_error if direction == "HOLD" and self._manual_error else
+                                       f"{direction} · {acknowledgement}")
         elif self._stop_pending:
             self.manual_status.setText((self._manual_error + " " if self._manual_error else "") +
                                        "STOP sent • waiting for robot DISARMED and motors-stopped acknowledgement")
         elif not self.manual.arm_pending:
-            self.manual_status.setText((self._manual_error + " " if self._manual_error else "") +
+            detail = self._robot_stop_detail
+            stop = (f"Robot stop: {detail[1]}. " if detail and nav == 0 and
+                    detail[0] == self.state.data.get("session_id") else "")
+            self.manual_status.setText(stop + (self._manual_error + " " if self._manual_error else "") +
                                        readiness_message(self.state, now, self.settings.heartbeat_topic))
 
         reason = self.manual_status.toolTip() or self.manual_status.text()
@@ -857,13 +897,20 @@ class Dashboard(QMainWindow):
         if denied and not capable:
             reason = "Broker subscription failed for " + ", ".join(denied) + ". Check broker ACL/topic permissions and reconnect."
         self.manual_panel.set_indicator(armed=self.manual.active, pending=self.manual.arm_pending,
-            direction=self.manual.direction, can_start=self.manual_start.isEnabled(), reason=reason)
+            direction=self.manual.direction if confirmed else "HOLD", can_start=self.manual_start.isEnabled(), reason=reason)
         packet_age = now-self.state.received_at if self.state.received_at is not None else None
         range_value = self.state.data.get("distance") if self.state.data.get("range_valid") else None
         range_text = f"{range_value} cm" if range_value is not None else "invalid"
         age_text = f"{packet_age:.1f} s" if packet_age is not None else "—"
-        self.manual_panel.feedback_label.setText(f"Range: {range_text} · need >25 cm\nTelemetry: {age_text} · need ≤0.5 s")
-        self.manual_panel.feedback_label.setToolTip("Last complete robot packet; these readiness values are never taken from the held display cache.")
+        pwm_text = "PWM L/R: waiting for wheel report"
+        if self._wheel_snapshot and self.state.connected and packet_age is not None and packet_age <= .5:
+            session, arrived, uptime, left, right = self._wheel_snapshot
+            age_ms = (self.state.data.get("uptime_ms", 0) - uptime) & 0xffffffff
+            if (session == self.state.data.get("session_id") and now - arrived <= .75 and age_ms <= 750):
+                pwm_text = f"PWM L/R: {left:+d}% / {right:+d}%"
+        self.manual_panel.feedback_label.setText(f"Range: {range_text} · forward/turn stop ≤15 cm  |  Telemetry: {age_text}\n{pwm_text}")
+        self.manual_panel.feedback_label.setToolTip(
+            "Telemetry must be at most 0.5 s old to drive. PWM shows the firmware's requested duty on each wheel.")
         line_test = self.state.data.get("nav_state") in (12, 13, 14)
         self.manual_panel.setTitle("Local line-follow test" if line_test else "Manual MQTT controls")
         self.manual_start.setText("GP20 · START LOCALLY" if line_test else "START / ENABLE")
@@ -871,7 +918,7 @@ class Dashboard(QMainWindow):
         self.manual_stop_button.setEnabled(not line_test)
         self.manual_stop_button.setToolTip("Use the physical GP21 button on the robot. This image does not accept MQTT STOP." if line_test else "Stop motion and disarm the manual session.")
         self.manual_panel.hold_caption.setText("Use physical GP20 to start;\nGP21 stops on the robot." if line_test else "Hold a direction to move;\nrelease stops.")
-        self.manual_panel.steps_label.setText("GP20 starts · GP21 stops\nOne run per robot restart" if line_test else "1  Press local GP20\n2  ENABLE → hold an arrow")
+        self.manual_panel.steps_label.setText("GP20 starts · GP21 stops\nOne run per robot restart" if line_test else "ENABLE → hold an arrow\nGP21 stops on the robot")
         if line_test:
             self.manual_start.setEnabled(False)
             self.manual_panel.feedback_label.setText("NO OBSTACLE PROTECTION\n5 s maximum · physical GP21 stops")
@@ -891,8 +938,13 @@ class Dashboard(QMainWindow):
 
     def handle_command_diagnostic(self, diagnostic):
         self.scan_request.diagnostic(diagnostic)
-        self._manual_ack = diagnostic
         fields = diagnostic.get("fields", {})
+        if diagnostic.get("event") == "robot_manual_safety_stop":
+            stop = fields["stop_uptime_ms"]
+            arm = self._manual_arm_uptime
+            if arm is None or (stop is not None and ((stop-arm) & 0xffffffff) < 0x80000000):
+                self._robot_stop_detail = (diagnostic["session_id"], fields["reason"])
+            return
         if (self.manual.arm_pending and fields.get("opcode") == 3 and fields.get("operation") == 1 and
                 fields.get("command_sequence") == self._last_arm_sequence and fields.get("outcome") != 0):
             self._manual_error = "Robot rejected ARM; check current readiness and the Commands log."
@@ -906,29 +958,53 @@ class Dashboard(QMainWindow):
             return
         sequence = data.get("manual_result_sequence")
         key = (data.get("session_id"), sequence, data.get("manual_result"))
+        if data.get("nav_state") == 0 and data.get("manual_result") in (12, 13, 14):
+            # The robot can report a Wi-Fi/broker loss only after reconnecting.
+            if key != self._manual_stop_report_key:
+                self._manual_stop_report_key = key
+                self._manual_error = manual_result_message(data["manual_result"])
+                self.debug_logs.add("commands", "WARN", "robot_manual_stop",
+                                    {"result":data["manual_result"]}, session_id=data.get("session_id"),
+                                    robot_uptime_ms=data.get("uptime_ms"), source="pico_telemetry")
+            return
         if key == self._manual_result_key:
             return
         queued = self._manual_command_sequences.get(sequence)
         if not queued or queued[1] != data.get("session_id") or self.state.received_at <= queued[2]:
             return
         self._manual_result_key = key
-        operation, _, _ = queued
+        operation, _, sent = queued
         result = data.get("manual_result")
+        if self.manual.active and data.get("nav_state") == 0 and result in (7, 8, 12, 13, 14, 15):
+            return  # manual_tick shows the robot-side stop rather than a command rejection
         # Accepted means the command passed validation; actual targets and the
         # DISARMED/motor-stopped telemetry acknowledgement are checked separately.
         self.debug_logs.add("commands", "INFO" if result == 0 else "WARN", "robot_manual_command_result",
                             {"operation":operation, "command_sequence":sequence, "result":result,
                              "start_blockers":data.get("start_blockers",0)}, session_id=data.get("session_id"),
                             robot_uptime_ms=data.get("uptime_ms"), source="pico_telemetry")
-        if result:
-            from manual_controls import manual_result_message
+        if result == 0:
+            if self.manual.arm_pending and operation == "ARM" and sequence == self._last_arm_sequence:
+                self._manual_arm_accepted = True
+            if (self.manual.active and operation == self.manual.direction and
+                    self._manual_intent_at is not None and sent >= self._manual_intent_at):
+                self._manual_intent_accepted = True
+        else:
             reason = manual_result_message(result, data.get("start_blockers",0))
             self._manual_error = f"Robot rejected {operation}: {reason}"
-            if operation != "STOP" and (self.manual.active or self.manual.arm_pending):
+            if (self.manual.active and data.get("nav_state") == 10 and result in (7, 15)
+                    and operation in MANUAL_WHEEL_TARGETS and operation != "HOLD"):
+                self.manual_panel.cancel_hold()
+                self.manual_release(operation)
+            elif operation != "STOP" and (self.manual.active or self.manual.arm_pending):
                 self.manual_stop()
 
     def event(self, event):
         if event.type() == QEvent.Type.WindowDeactivate and hasattr(self, "manual"):
+            if self.manual.active or self.manual.arm_pending:
+                self._manual_error = "Dashboard lost focus. Click START / ENABLE again."
+                self.debug_logs.add("commands", "WARN", "manual_session_ended",
+                                    {"reason": "Dashboard lost focus"}, source="gui")
             self.manual_stop()
         return super().event(event)
 
@@ -1030,11 +1106,17 @@ class Dashboard(QMainWindow):
         if name == "manual_result_sequence" and not data.get("manual_result_valid"):
             return "— no manual result"
         if name == "scan_progress":
-            return f"{value} / {10 if data.get('scan_targeted') else 5 if coarse_scan(data) else 18} filtered positions"
+            if bench_edge_scan(data):
+                return f"{value} / 13 grid positions · targeted probes counted separately"
+            return f"{value} / {scan_position_total(data)} filtered positions"
         if name == "fine_window" or name.startswith("fine_sample_") or name == "fine_location":
             start = data.get("fine_start_deg", 0)
             values = data.get("fine_distances_cm", [0]*5)
             if not start:
+                if bench_edge_scan(data):
+                    if name == "fine_window": return "Both edges · targeted 5° probes"
+                    if name == "fine_location": return "Nearest grid return · see obstacle location"
+                    return "— see edge probes below the plot"
                 return ("Skipped · no usable coarse region / PWM fault" if data.get("profile_ready") and data.get("scan_targeted")
                         else "— waiting for coarse scan" if data.get("feature_revision",0) >= 2 else "— older firmware")
             if name == "fine_window": return f"{start}°–{start+20}° · median of 3 per angle"
@@ -1044,7 +1126,8 @@ class Dashboard(QMainWindow):
                 sample = "No in-range echo · 5 attempts" if data.get("fine_no_return_mask",0) & (1 << i) else f"{values[i]} cm" if values[i] else "— no median yet / invalid"
                 return f"{start+5*i}°: " + sample + (" · historical" if historical else "")
             coarse_values = data.get("scan_distances_cm", [0]*13)
-            coarse_candidates = [(cm,abs(30+i*10-90),30+i*10) for i,cm in enumerate(coarse_values) if cm]
+            coarse_candidates = [(cm, abs(30+i*10-90), 30+i*10) for i, cm in enumerate(coarse_values)
+                                 if cm and (not data.get("scan_targeted") or i % 3 == 0)]
             center = min(coarse_candidates)[2] if coarse_candidates else start+10
             valid = [(cm, abs(start+i*5-center), i) for i,cm in enumerate(values) if cm]
             if not valid: return "No fine returns · coarse location retained"
@@ -1072,6 +1155,12 @@ class Dashboard(QMainWindow):
             return f"{value} µs · register value" if value else "— no pulse compare reported"
         if name == "scan_duration_ms":
             return f"{value / 1000:.2f} s · firmware timer" if value else "— not measured yet"
+        if name == "profile_age_ms":
+            if not data.get("profile_ready"):
+                return "— no completed scan"
+            if value == 65535:
+                return "65.5 s or older · historical"
+            return f"{value / 1000:.2f} s" + (" · historical" if value > 15000 else "")
         if name == "scan_elapsed_ms":
             return f"{value / 1000:.2f} s" if data.get("scan_status") in (1,2) else "Idle"
         if name == "auto_scan_period_ms":
@@ -1112,12 +1201,14 @@ class Dashboard(QMainWindow):
                 return "— no valid returns"
         if name == "scan_status":
             if data.get("scan_targeted"):
+                if edge_follow_up(data):
+                    return "STAGE 3 · EDGE FOLLOW-UP" if value in (1, 2) else "EDGE FOLLOW-UP · " + self.enum_label(value, SCAN_STATUS)
                 if value in (1,2): return "STAGE 2 · FINE" if data.get("fine_start_deg") else "STAGE 1 · COARSE"
                 return "COARSE + FINE · " + self.enum_label(value, SCAN_STATUS)
             if coarse_scan(data):
                 return "COARSE SCANNING" if value in (1, 2) else f"COARSE COMPLETE · {data.get('scan_valid_rays', 0)}/5 valid"
             return self.enum_label(value, SCAN_STATUS)
-        if name == "scan_valid_rays": return f"{value} / {5 if coarse_scan(data) else 13}"
+        if name == "scan_valid_rays": return f"{value} / {11 if edge_follow_up(data) else 5 if coarse_scan(data) else 13}"
         if name == "ultrasonic_enabled":
             return "ENABLED" if value else "DISABLED"
         if name in ("left_speed", "right_speed", "left_target", "right_target"):
@@ -1139,6 +1230,12 @@ class Dashboard(QMainWindow):
         if name == "motion_event":
             return self.enum_label(value, MOTION_EVENTS)
         if name == "scan_phase":
+            if value == 2 and data.get("diagnostic_scan") and bench_edge_scan(data):
+                return "REFINING BOTH EDGES"
+            if value == 3 and data.get("diagnostic_scan") and data.get("scan_progress") == 18:
+                return "SEARCHING FOR MISSING EDGES"
+            if value == 3 and data.get("diagnostic_scan") and data.get("scan_progress") == 13:
+                return "RECHECKING EDGE READINGS"
             if coarse_scan(data) and data.get("profile_ready") and value == 2:
                 return "RETURNING TO 90°"
             return self.enum_label(value, SCAN_PHASES)
@@ -1151,6 +1248,16 @@ class Dashboard(QMainWindow):
         if name in ("safety_stop", "motor_stopped", "motion_busy", "motion_failed"):
             return "YES" if value else "NO"
         return str(value)
+
+    def scan_with_probes(self, snapshot):
+        data = dict(snapshot)
+        edge_scan = self._edge_scan_snapshot
+        if edge_scan and data.get("profile_ready") and edge_scan[0] == data.get("session_id"):
+            fields = edge_scan[1]
+            if fields["profile_sequence"] == data.get("profile_sequence"):
+                data["edge_probes"] = {angle: fields[f"probe_{angle}"]
+                    for i, angle in enumerate(range(35, 146, 10)) if fields["mask"] & (1 << i)}
+        return data
 
     def tick(self):
         for _ in range(64):
@@ -1172,7 +1279,16 @@ class Dashboard(QMainWindow):
             if kind == "connection":
                 connected, reason = value
                 self.state.connection_changed(connected, received)
-                self.debug_logs.add("network", "INFO" if connected else "WARN", "broker_connection", {"connected":connected})
+                if self.manual.active or self.manual.arm_pending:
+                    self.manual_stop()
+                    self._manual_error = f"Dashboard broker connection changed ({reason}). Click START / ENABLE again."
+                self._stop_pending = False
+                self._stop_request = None
+                self._manual_command_sequences.clear()
+                self._manual_result_key = None
+                self._wheel_snapshot = None
+                self.debug_logs.add("network", "INFO" if connected else "WARN", "broker_connection",
+                                    {"connected":connected, "reason":reason})
                 if connected:
                     self.setup_toggle.setChecked(False)
                 self.log.appendPlainText(f"Broker: {'connected' if value[0] else 'disconnected'} ({reason})")
@@ -1194,21 +1310,30 @@ class Dashboard(QMainWindow):
                         if self.debug_logs.ingest_diagnostic(diagnostic, self.state, received, retained):
                             if diagnostic.get("kind") == 14:
                                 self._body_scan_snapshot = (diagnostic.get("session_id"), received, dict(diagnostic["fields"]))
+                            if diagnostic.get("kind") == 15:
+                                self._edge_scan_snapshot = (diagnostic.get("session_id"), diagnostic["fields"])
                             if diagnostic.get("event") == "link_status":
                                 self._network_snapshot = (diagnostic.get("session_id"), received,
                                                           dict(diagnostic.get("fields", {})))
+                            if diagnostic.get("event") == "wheel_feedback":
+                                fields = diagnostic["fields"]
+                                self._wheel_snapshot = (diagnostic["session_id"], received, diagnostic["uptime_ms"],
+                                                        fields["left_pwm_percent"], fields["right_pwm_percent"])
                             if diagnostic.get("subsystem") == "commands":
                                 self.handle_command_diagnostic(diagnostic)
                         continue  # Diagnostics never refresh main telemetry, sequences or heartbeat.
                     data = decode(payload, packet_kind)
                     accepted = self.state.receive(packet_kind, data, received, retained)
                     if accepted and packet_kind == "telemetry":
+                        self.handle_manual_result(time.monotonic())
                         self.debug_logs.ingest_telemetry(data, received)
                         self.log.appendPlainText(f"{time.strftime('%H:%M:%S')} {topic}: binary {len(payload)} B"
                                                  f" • seq {data['sequence']} • source {data.get('source', 'unknown')}")
                 except (ValueError, UnicodeError, OverflowError) as exc:
                     self.log.appendPlainText(f"Rejected {packet_kind}: {exc}")
         now = time.monotonic()
+        # Renew the lease before plotting, resizing and refreshing debug views.
+        self.manual_tick(now)
         age = now - self.state.received_at if self.state.received_at is not None else None
         fresh = self.state.telemetry_fresh(now) and self.state.robot_status(now) == "ONLINE"
         broker = "CONNECTED" if self.state.connected else "RETRYING" if self.client else "DISCONNECTED"
@@ -1238,14 +1363,15 @@ class Dashboard(QMainWindow):
         # Advance acquisition ages locally between MQTT packets.
         self.imu_readouts.update(data, self.state.received_at)
         self.sensor_readouts.update(data, self.state.received_at)
-        data = dict(data)
+        data = self.scan_with_probes(data)
         for key in ("profile_age_ms", "imu_age_ms", "motion_age_ms", "line_age_ms", "range_age_ms"):
             if key in data: data[key] = min(65535, data[key] + max(0, int((age or 0)*1000)))
         normalized = dict(data)
         normalized.update({f"scan_{angle}_cm": 1 for angle in (30, 60, 90, 120, 150)})
         normalized.update(fine_window=1, fine_location=1, **{f"fine_sample_{i}":1 for i in range(5)})
         normalized.update(**{name:1 for name in ("profiling_status","profile_location","profile_position",
-            "profile_center","profile_width","profile_width_bracket","profile_span","profile_quality")})
+            "profile_center","profile_width","profile_width_bracket","profile_span","profile_quality",
+            "profile_left_edge","profile_right_edge")})
         normalized.update(imu_health=1, imu_calibration=1, imu_heading_source=1,
                           broker_state=1, robot_heartbeat=1, fault_labels=1,
                           telemetry_age_ms=65535 if age is None else min(65535, max(0, int(age * 1000))))
@@ -1258,7 +1384,7 @@ class Dashboard(QMainWindow):
         normalized.setdefault("network_age_ms", 65535)
         data["network_age_ms"] = normalized["network_age_ms"]
         normalized["state"] = self.enum_label(data.get("nav_state"), NAV_STATES) if "nav_state" in data else data.get("state")
-        if coarse_scan(data) and data.get("profile_ready") and not data.get("running"):
+        if (data.get("scan_targeted") or coarse_scan(data)) and data.get("profile_ready") and not data.get("running"):
             normalized["act"] = "STAGE 3 · PROFILE READY · STOPPED" if data.get("scan_targeted") else "COARSE SCAN COMPLETE · STOPPED"
         normalized["barcode"] = data.get("code", data.get("barcode"))
         normalized["line_left"], normalized["line_right"] = data.get("l"), data.get("r")
@@ -1339,8 +1465,9 @@ class Dashboard(QMainWindow):
         analysis = self.scan_plot.analysis
         has_estimate = analysis.width_available and analysis.estimated_width_cm is not None
         width_qualifier = analysis.calibration_label or (
-            "low confidence · acoustic detection only" if analysis.nearly_equal_ranges else
-            "low confidence · no-return edges" if analysis.inferred_edges else "uncalibrated")
+            "uncalibrated · original grid" if "coarse_grid_fallback" in analysis.reason_codes else
+            "uncalibrated · low confidence (similar ranges)" if analysis.nearly_equal_ranges else
+            "uncalibrated · low confidence (no-return edges)" if analysis.inferred_edges else "uncalibrated")
         profile_done = bool(data.get("profile_ready"))
         location_valid = profile_done and fresh and analysis.current and bool(data.get("closest_distance_cm"))
         def show_profile(name,text,tip=""):
@@ -1356,12 +1483,12 @@ class Dashboard(QMainWindow):
             import math
             cm,angle = data["closest_distance_cm"],data["closest_angle_deg"]
             right,forward = cm*math.cos(math.radians(angle)),cm*math.sin(math.radians(angle))
-            if self.scan_plot.geometry and analysis.points:
+            if analysis.calibration_label and analysis.points:
                 point = min(analysis.points, key=lambda p:(p.range_cm,abs(p.angle_deg-90)))
                 cm,angle,right,forward = point.range_cm,point.angle_deg,point.right_cm,point.forward_cm
             show_profile("profile_location",f"{angle}° · {cm} cm slant", "Nearest sampled acoustic surface; not the centre of the whole object.")
             show_profile("profile_position",f"x {right:+.1f}, y {forward:.1f}","Robot origin (0,0); x positive to the right, y forward. Commanded servo angles, not measured shaft feedback.")
-            if self.scan_plot.geometry:
+            if analysis.calibration_label:
                 show_profile("profile_location",f"{angle:.1f}° · {cm:g} cm path/2", "Measured servo mapping; reflector bearing within the beam remains unknown.")
                 show_profile("profile_position",f"x {right:+.1f}, y {forward:.1f}", "Servo pivot origin (0,0). Conditional axis projection with Tx/Rx spacing and measured mounting offset.")
         else:
@@ -1378,6 +1505,38 @@ class Dashboard(QMainWindow):
             show_profile("profile_center","— both edges required")
             show_profile("profile_width","Unresolved · see reason below")
             show_profile("profile_width_bracket","— edges not bracketed")
+        observed_edges = {edge.side: edge for edge in analysis.boundaries}
+        possible_edges = {edge.side: edge for edge in analysis.edge_candidates}
+        historical = ("stale_profile" in analysis.reason_codes and not any(code in analysis.reason_codes
+            for code in ("servo_signal_fault", "scan_pwm_fault", "hardware_disabled", "scan_in_progress",
+                         "scan_required", "invalid_profile_length", "invalid_no_return_evidence")))
+        for side in ("left", "right"):
+            text = "Awaiting current scan"
+            evidence = ""
+            candidate = possible_edges.get(side)
+            if profile_done and (analysis.current or historical):
+                edge = observed_edges.get(side) or candidate
+                if edge:
+                    low, high = edge.angle_interval
+                    label = ("Search interval · no echo" if candidate is edge and edge.inferred else
+                             "Possible · missed echo" if candidate is edge else
+                             "Tentative · repeated no return" if edge.inferred else "Observed transition")
+                    age_prefix = "Historical · " if historical else ""
+                    text = f"{age_prefix}{low:g}–{high:g}° · {label}"
+                    inside = f"{edge.inner.range_cm:g} cm at {edge.inner.angle_deg:g}°"
+                    if edge.second_no_return_deg is not None:
+                        outside = (f"clean no returns at {edge.outer.angle_deg:g}° and "
+                                   f"{edge.second_no_return_deg:g}°")
+                    elif edge.inferred:
+                        outside = f"clean no returns at {edge.outer.angle_deg:g}°; intervening edge evidence incomplete"
+                    else:
+                        outside = f"{edge.outer.range_cm:g} cm at {edge.outer.angle_deg:g}°"
+                    evidence = f"Face echo {inside}. Exterior evidence {outside}. {analysis.suggestion}"
+                elif analysis.current:
+                    text = ("Unresolved · scan limit" if f"scan_limit_{side}" in analysis.reason_codes else
+                            "Unresolved · missing echo" if f"missing_neighbour_{side}" in analysis.reason_codes else
+                            "Unresolved · no farther return")
+            show_profile(f"profile_{side}_edge", text, evidence)
         show_profile("profile_span",f"{analysis.observed_span_cm:.1f} cm · sampled" if profile_done and analysis.current and analysis.observed_span_cm is not None else "— no current sampled span")
         show_profile("profile_quality",analysis.confidence if profile_done else "Waiting for Stage 3")
         estimated = (f"≈ {analysis.estimated_width_cm:.0f} cm · {width_qualifier}" if has_estimate else "Unresolved")
@@ -1404,10 +1563,13 @@ class Dashboard(QMainWindow):
             if body.get("phase") == 7: text += " · " + body.get("reason_label", "aborted")
             self.width_summary.setText(text + " | Physical width pending turn/beam calibration")
             self.width_summary.setToolTip("Body rays are recorded separately with wheel displacement and magnetic heading. Commanded wheel angles are provisional; the servo stays at 90°.")
+        probe_values = data.get("edge_probes", {})
+        probe_summary = ", ".join(f"{angle}° " + ("no return" if cm == 401 else f"{cm} cm" if cm else "ambiguous")
+                                  for angle, cm in probe_values.items())
         self.scan_explanation.setText(self.scan_plot.details.text() + " " + analysis.suggestion + " "
-                                      + analysis.confidence)
+                                      + analysis.confidence + (f"\nEdge probes · {probe_summary}" if probe_summary else ""))
         analysis_key = (data.get("session_id"), data.get("profile_sequence"), data.get("scan_status"), fresh,
-                        self.scan_plot.analysis.current)
+                        self.scan_plot.analysis.current, tuple(probe_values.items()))
         if analysis_key != self._last_profile_analysis and data.get("profile_ready"):
             self._last_profile_analysis = analysis_key
             analysis = self.scan_plot.analysis
@@ -1440,7 +1602,6 @@ class Dashboard(QMainWindow):
             self.debug_logs.add("network", "INFO" if robot_status == "ONLINE" else "WARN", "robot_liveness",
                                 {"status":robot_status, "broker_connected":self.state.connected})
             self._last_robot_status = robot_status
-        self.manual_tick(now)
         self.debug_panel.refresh(now)
 
     def closeEvent(self, event):

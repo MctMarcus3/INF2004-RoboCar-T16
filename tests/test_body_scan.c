@@ -237,7 +237,7 @@ ER tk_dly_tsk(RELTIM ms)
 }
 static void actuator(void)
 {
-    for (unsigned i = 2; i <= 9U; ++i)
+    for (volatile unsigned i = 2; i <= 9U; ++i)
     {
         baseline(1000); assert(robot_body_scan_start_locked(&state, &imu, now)); injection=i;
         if (i == 9) state.left_kp_gain=state.right_kp_gain=14000; /* force saturation */

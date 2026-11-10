@@ -118,6 +118,11 @@ int main(int argc, char **argv)
         s.apparent_width_cm = 28;
         s.apparent_width_available = 1;
         s.profile_sequence = 17;
+        s.profile_ready = 1;
+        s.edge_probe_mask = 1U | (1U << 11U);
+        s.edge_probe_distances[0] = 52;
+        s.edge_probe_distances[12] = (uint8_t)(401U << 3U);
+        s.edge_probe_distances[13] = (uint8_t)(401U >> 5U);
         s.left_clearance_cm = 99;
         s.right_clearance_cm = 88;
         imu.timestamp_us = 998000;
@@ -170,6 +175,8 @@ int main(int argc, char **argv)
     assert(!robot_diagnostics_encode(DIAG_SONAR_RAW, 0, 0, 1, 1, 0, values, 4, frame));
     assert(!robot_diagnostics_encode(DIAG_SONAR_RAW, 0, 1, 1, 1, 0, values, 3, frame));
     values[2] = 401;
+    assert(robot_diagnostics_encode(DIAG_SONAR_RAW, 0, 1, 1, 1, 0, values, 4, frame) == sizeof(golden));
+    values[2] = 402;
     assert(!robot_diagnostics_encode(DIAG_SONAR_RAW, 0, 1, 1, 1, 0, values, 4, frame));
     values[2] = 37;
     assert(!robot_diagnostics_log(0, DIAG_SONAR_RAW, 0, 1000, values, 4));

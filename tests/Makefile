@@ -192,9 +192,13 @@ test_diagnostic_scan: test_diagnostic_scan.c fake_kernel.c ../app_program/task_p
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config $^ -pthread -o $@
 
 TARGETS += test_diagnostic_scan_settled
+TARGETS += test_diagnostic_scan_bench
 all: test_diagnostic_scan_settled
+all: test_diagnostic_scan_bench
 test_diagnostic_scan_settled: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DTEST_STOPPED_SETTLE_MS=1000 $^ -pthread -o $@
+test_diagnostic_scan_bench: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_MQTT_MANUAL_TEST=1 $^ -pthread -o $@
 
 
 test_lsm303_driver: test_lsm303_driver.c ../app_program/lsm303dlhc_utk.c

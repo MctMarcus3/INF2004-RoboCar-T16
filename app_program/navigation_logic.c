@@ -265,7 +265,9 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
                 enter(n, NAV_BYPASS, now);
                 bypass_next(n, now);
             }
-            else if ((uint32_t)(now - n->since_ms) > 10000U)
+            /* A stopped follow-up can add six bearings, each with up to five
+             * bounded echo attempts. Keep a finite watchdog for the sweep. */
+            else if ((uint32_t)(now - n->since_ms) > 16000U)
             {
                 enter(n, NAV_FAULT, now);
             }

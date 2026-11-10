@@ -67,7 +67,7 @@ class DrivePad(QGroupBox):
         self.start_button.clicked.connect(self.arm_requested)
         self.start_button.setFixedHeight(34)
         self.start_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        steps = QLabel("1  Press local GP20\n2  ENABLE  →  hold an arrow", self)
+        steps = QLabel("ENABLE → hold an arrow\nGP21 stops on the robot", self)
         steps.setObjectName("driveCaption")
         steps.setWordWrap(True)
         steps.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -90,8 +90,8 @@ class DrivePad(QGroupBox):
         grid.setVerticalSpacing(4)
         for operation, label, row, col in (
             ("FORWARD", "↑  FORWARD", 0, 1),
-            ("LEFT", "←  LEFT", 1, 0),
-            ("RIGHT", "RIGHT  →", 1, 2),
+            ("LEFT", "←  TURN LEFT", 1, 0),
+            ("RIGHT", "TURN RIGHT  →", 1, 2),
             ("BACKWARD", "↓  BACKWARD", 2, 1),
         ):
             button = QPushButton(label, pad)
@@ -103,7 +103,6 @@ class DrivePad(QGroupBox):
             button.setAccessibleName(operation.capitalize() + ": hold to move, release to stop")
             button.setToolTip("Hold to request " + operation.lower() + "; release to stop.")
             button.installEventFilter(self)
-            button.pressed.connect(lambda op=operation: self._press(op))
             button.released.connect(lambda op=operation: self._release(op))
             self.buttons[operation] = button
             grid.addWidget(button, row, col)
@@ -251,8 +250,14 @@ class DrivePad(QGroupBox):
 
     def eventFilter(self, watched, event):
         operation = watched.property("direction")
+        event_type = event.type()
+        # Qt can emit pressed again when a held pointer re-enters a button.
+        # Only a new mouse press or space-key press may start a direction.
+        if ((event_type in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick) and
+             event.button() == Qt.MouseButton.LeftButton) or
+            (event_type == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Space and not event.isAutoRepeat())):
+            self._press(operation)
         if operation == self._held:
-            event_type = event.type()
             if (event_type in (QEvent.Type.FocusOut, QEvent.Type.Hide, QEvent.Type.Leave)
                     or (event_type == QEvent.Type.EnabledChange and not watched.isEnabled())):
                 self.cancel_hold()

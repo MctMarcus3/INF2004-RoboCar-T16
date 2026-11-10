@@ -35,7 +35,7 @@ static void command(unsigned operation)
     put(p, 5, 32, session);
     put(p, 37, 16, sender_sequence++);
     put(p, 53, 32, (uint32_t)(clock_us / 1000U));
-    assert(robot_manual_receive_result(p, sizeof(p), session, (uint32_t)(clock_us / 1000U)) ==
+    assert(robot_manual_receive_checked(p, sizeof(p), session, (uint32_t)(clock_us / 1000U), true) ==
            MANUAL_RESULT_ACCEPTED);
 }
 uint64_t buddy4_time_us(void)
@@ -55,7 +55,9 @@ void motion_feedback_update(MotionFeedback *feedback, uint64_t now)
     feedback->sample_us = now;
     RobotState *s = robot_state_get();
     s->encoder_valid = s->encoder_calibrated = 1;
-    s->left_speed_dcms = s->right_speed_dcms = 0;
+    int speed = scenario == 4U && step == 2U ? 90 : 0;
+    s->left_speed_dcms = feedback->left_dcms = speed;
+    s->right_speed_dcms = feedback->right_dcms = speed;
     s->range_timestamp_ms = s->navigation_timestamp_ms = (uint32_t)(now / 1000U);
 }
 void robot_motion_read(MotionRequest *out)
@@ -67,7 +69,7 @@ void robot_motion_read(MotionRequest *out)
 }
 void motor_set_speed(INT left, INT right)
 {
-    assert(abs(left) <= 25 && abs(right) <= 25);
+    assert(abs(left) <= 35 && abs(right) <= 35);
     output_left = left;
     output_right = right;
 }
@@ -80,8 +82,10 @@ static void direction(int left, int right)
 {
     const RobotState *s = robot_state_get();
     assert(s->nav_state == MANUAL_DRIVING);
-    assert(s->left_target_dcms == 50 * left && s->right_target_dcms == 50 * right);
-    assert(output_left * left > 0 && output_right * right > 0);
+    int target = left == right ? 100 : 60;
+    int limit = left == right ? 35 : 30;
+    assert(s->left_target_dcms == target * left && s->right_target_dcms == target * right);
+    assert(output_left * left == limit && output_right * right == limit);
 }
 ER tk_dly_tsk(RELTIM delay_ms)
 {
@@ -105,10 +109,10 @@ ER tk_dly_tsk(RELTIM delay_ms)
             direction(-1, -1);
             break;
         case 5:
-            direction(-1, 1);
+            direction(1, -1);
             break;
         case 6:
-            direction(1, -1);
+            direction(-1, 1);
             break;
         default:
             zero();
@@ -147,11 +151,20 @@ ER tk_dly_tsk(RELTIM delay_ms)
             {
                 s->range_valid = 0;
             }
+            if (scenario == 5U) s->front_distance_cm = 15;
+            if (scenario == 6U) s->manual_local_stop_held = 1;
+        }
+        else if (scenario == 4U && step == 3U)
+        {
+            assert(s->left_target_dcms == 100 && s->right_target_dcms == 100);
+            assert(output_left > 0 && output_left < 4 && output_right > 0 && output_right < 4);
+            clock_us += (uint64_t)delay_ms * 1000U;
+            command(MANUAL_HOLD);
         }
         else
         {
             zero();
-            assert(!s->manual_override && s->safety_stop);
+            if (scenario != 4U) assert(!s->manual_override && s->safety_stop);
             longjmp(finished, 1);
         }
     }
@@ -163,13 +176,13 @@ static void run(unsigned choice)
     RobotState *s = robot_state_get();
     scenario = choice;
     step = sender_sequence = 0;
-    clock_us = UINT64_C(1000000);
+    clock_us = UINT64_C(1000000) + choice * UINT64_C(2000000);
     s->application_ready = s->wifi_connected = s->mqtt_connected = 1;
     s->encoder_valid = s->encoder_calibrated = s->ultrasonic_enabled = s->range_valid = 1;
-    s->front_distance_cm = 100;
-    s->range_timestamp_ms = s->navigation_timestamp_ms = s->motion_timestamp_ms = 1000;
-    robot_manual_enable_locked(s, 1000);
-    assert(s->nav_state == MANUAL_READY);
+    s->front_distance_cm = 20;
+    s->range_timestamp_ms = s->navigation_timestamp_ms = s->motion_timestamp_ms =
+        s->line_timestamp_ms = (uint32_t)(clock_us / 1000U);
+    assert(!s->manual_override && s->safety_stop);
     command(MANUAL_ARM);
     if (!setjmp(finished))
     {
@@ -178,12 +191,12 @@ static void run(unsigned choice)
 }
 int main(void)
 {
-    for (unsigned choice = 0; choice < 4U; ++choice)
+    for (unsigned choice = 0; choice < 7U; ++choice)
     {
         run(choice);
     }
     puts("Manual actuator pipeline: binary ARM/all directions/HOLD/STOP, signed wheel targets, "
-         "real PID-to-motor calls, stopped acknowledgement, lease/network/range-loss zero output "
+         "capped breakaway duty and normal gains after rotation, stopped acknowledgement, lease/network/range-loss zero output "
          "passed (time/feedback/MMIO simulated; no robot).");
     return 0;
 }

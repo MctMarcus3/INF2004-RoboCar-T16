@@ -25,6 +25,9 @@ class ObstacleProfilingTests(unittest.TestCase):
         cls.frames = [wire.decode_telemetry(bytes.fromhex(line.split()[1]))
                       for line in run.stdout.splitlines() if line.startswith("PROFILE_PACKET ")]
         for d in cls.frames: d["profile_age_ms"] = 0
+        cls.refined = [wire.decode_telemetry(bytes.fromhex(line.split()[1]))
+                       for line in run.stdout.splitlines() if line.startswith("REFINED_PACKET ")]
+        for d in cls.refined: d["profile_age_ms"] = 0
 
     def test_actual_c_acquisition_profile_encode_and_pc_geometry_agree(self):
         self.assertEqual(len(self.frames),3)
@@ -59,6 +62,21 @@ class ObstacleProfilingTests(unittest.TestCase):
         self.assertFalse(p.width_available)
         self.assertIn("no_background_right",p.reason_codes)
         self.assertIsNotNone(p.observed_span_cm)
+
+    def test_actual_c_follow_up_uses_measured_brackets_and_preserves_invalid_holes(self):
+        complete, missing = self.refined
+        p = analyze_targeted_profile(complete)
+        self.assertEqual(complete["scan_progress"], 16)
+        self.assertTrue(complete["apparent_width_available"] and p.width_available)
+        self.assertEqual(p.edge_angle_intervals, ((40, 50), (120, 130)))
+        self.assertLessEqual(abs(complete["apparent_width_cm"] - p.estimated_width_cm), 1)
+        self.assertFalse(complete["running"] or complete["profile_valid"] or complete["width_valid"])
+        unresolved = analyze_targeted_profile(missing)
+        self.assertFalse(missing["apparent_width_available"] or unresolved.width_available)
+        self.assertIn("missing_neighbour_right", unresolved.reason_codes)
+        self.assertEqual([(edge.side, edge.angle_interval) for edge in unresolved.edge_candidates],
+                         [("right", (40, 60))])
+        self.assertFalse(analyze_targeted_profile(missing, current=False).edge_candidates)
 
     def test_invalid_fine_replaces_an_older_duplicate_coarse_reading(self):
         d=dict(self.frames[0],fine_distances_cm=[150,40,0,40,150])
@@ -119,10 +137,19 @@ class ObstacleProfilingTests(unittest.TestCase):
             self.assertIn("Unresolved",window.values["profile_width"].text())
             self.assertIn("40 cm",window.values["profile_location"].text())
             detailed=dict(self.frames[0],sequence=28,scan_targeted=0,scan_progress=18,
-                scan_distances_cm=[150,150,150,150,40,40,40,40,40,150,150,150,150])
+                scan_distances_cm=[150,150,150,150,50,50,50,50,50,150,150,150,150],
+                fine_start_deg=55, fine_distances_cm=[150,150,50,0,50])
             window.state.receive("telemetry",detailed,time.monotonic())
             window.tick()
-            self.assertNotIn("Waiting",window.values["profiling_status"].text())
+            self.assertIn("original grid", window.values["profile_width"].text())
+            self.assertIn("60–70°", window.values["profile_right_edge"].text())
+            self.assertIn("110–120°", window.values["profile_left_edge"].text())
+            window.state.receive("telemetry", self.refined[1], time.monotonic())
+            window.tick()
+            self.assertIn("40–60° · Possible", window.values["profile_right_edge"].text())
+            self.assertIn("120–130° · Observed", window.values["profile_left_edge"].text())
+            self.assertIn("Unresolved", window.values["profile_width"].text())
+            window.scan_plot.canvas.grab()
         finally:
             window.manual.reset()
             window.close()

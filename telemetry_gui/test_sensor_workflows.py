@@ -145,6 +145,28 @@ class SensorWorkflowTests(unittest.TestCase):
         self.assertIn("5/5",self.window.scan_plot.status.text())
         self.window.client.publish.assert_not_called()
 
+    def test_stopped_scan_shows_edge_retry_after_grid(self):
+        self.window.state.data.update(diagnostic_scan=1, scan_status=2,
+                                      scan_phase=3, scan_progress=13)
+        self.window.tick()
+        self.assertIn("RECHECKING EDGE READINGS", self.window.values["scan_phase"].text())
+        self.assertIn("13 / 18", self.window.values["scan_progress"].text())
+
+    def test_saturated_scan_age_is_labelled_historical(self):
+        self.window.state.data.update(profile_ready=1, profile_age_ms=65535)
+        self.window.tick()
+        self.assertIn("65.5 s or older", self.window.values["profile_age_ms"].text())
+
+    def test_historical_no_echo_search_interval_is_visible_without_width(self):
+        self.window.state.data.update(feature_revision=3, profile_ready=1, profile_age_ms=65535,
+            scan_status=4, scan_progress=18, servo_pwm_status=1,
+            scan_distances_cm=[0,0,0,22,21,21,20,21,21,22,0,0,0], scan_no_return_mask=4097,
+            fine_start_deg=125, fine_distances_cm=[23,0,0,0,0], fine_no_return_mask=30)
+        self.window.tick()
+        self.assertIn("Historical · 30–60° · Search interval", self.window.values["profile_right_edge"].text())
+        self.assertIn("Historical · 125–130°", self.window.values["profile_left_edge"].text())
+        self.assertIn("Unresolved", self.window.values["estimated_object_width"].text())
+
     def test_coarse_failed_echo_and_detailed_scan_restore_correct_counts(self):
         ranges=[0]*13
         for i in (0,6,9,12): ranges[i]=50
@@ -289,7 +311,7 @@ class SensorWorkflowTests(unittest.TestCase):
         self.window.state.received_at = now+.01
         self.window.handle_manual_result(now+.01)
         self.assertIn("Robot rejected ARM", self.window._manual_error)
-        self.assertIn("GP20", self.window._manual_error)
+        self.assertIn("remote arming", self.window._manual_error)
 
     def test_calibration_dialog_pages_remain_accessible_at_laptop_size(self):
         dialog = CalibrationDialog(self.window)

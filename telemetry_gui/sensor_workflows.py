@@ -7,7 +7,7 @@ import time
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from sonar_profile import coarse_scan
+from sonar_profile import scan_position_total
 from calibration_checks import RangeTrial, IrSurfaceTrial
 from scan_geometry_panel import ScanGeometryPanel
 
@@ -118,7 +118,7 @@ class AutoScanPanel(QGroupBox):
         now = time.monotonic() if now is None else now
         supported = data.get("feature_revision", 0) >= 1
         self.apply.setEnabled(bool(fresh and supported and data.get("source") == "pico"))
-        total = 10 if data.get("scan_targeted") else 5 if coarse_scan(data) else 18
+        total = scan_position_total(data)
         self.progress.setRange(0, total)
         self.progress.setFormat(f"%v / {total} filtered scan positions")
         self.progress.setValue(min(total, max(0, int(data.get("scan_progress", 0)))))
@@ -323,10 +323,10 @@ class CalibrationDialog(QDialog):
         state = self.dashboard.state
         now = time.monotonic()
         fresh = state.telemetry_fresh(now) and state.robot_status(now) == "ONLINE"
-        data = dict(state.data)
+        data = self.dashboard.scan_with_probes(state.data)
         age = max(0, int((now - state.received_at) * 1000)) if state.received_at is not None else 65535
         data["_packet_elapsed_ms"] = age
-        for key in ("range_age_ms", "motion_age_ms", "line_age_ms"):
+        for key in ("range_age_ms", "motion_age_ms", "line_age_ms", "profile_age_ms"):
             data[key] = min(65535, data.get(key, 65535) + age)
         return data, fresh
 

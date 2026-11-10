@@ -16,10 +16,10 @@ The later overhead photos suggest reduced physical travel. The separate
 preserving the existing forward pulse. Validate that travel before fitting
 the beam; previously entered command labels are not measured bearings.
 
-Use the separate image `build_make/robocar_width_calibration.uf2` and the
-dashboard from this checkout. The previous open-space image correctly retained
-repeated no-return evidence, but the box scans did not bracket both edges.
-Changing the width formula cannot create those missing observations.
+Use the current MQTT bench image and dashboard for the 20 cm setup. The bench
+image supports the stopped USB angle holds and publishes extra edge probes.
+The dashboard matches those probes to the same boot and scan before including
+them in the geometry and beam fit.
 
 ## Why the two openings matter
 
@@ -39,9 +39,8 @@ independently verified; the servo model remains unknown.
 
 ## 1. Measure the actual head angles
 
-1. Flash the new calibration UF2 with the wheels raised. Leave GP20 untouched;
-   it still starts the autonomous mission. Keep the robot DISARMED and Auto scan
-   OFF. This image does not change servo pulse limits or drive the motors.
+1. Keep the wheels raised, the robot DISARMED and Auto scan OFF. The angle
+   holds command the sensor head within its existing travel.
 2. Reopen the dashboard, reconnect to the usual broker, and select the normal
    USB serial port in Connection / USB (`/dev/cu.usbmodemMTK3PICO1` on this Mac).
 3. Open **Calibrate → Ultrasonic / servo**. The new object-width panel is first.
@@ -72,6 +71,14 @@ mapping interpolates between measured anchors; include nonlinearity/backlash
 in the angle tolerance and check intermediate angles separately.
 
 ## 2. Measure effective detection margins
+
+For the bench's 20 cm setup, start with a flat, square, centred **20 cm wide**
+reference at a measured **20 cm pivot-to-face distance**. The dashboard
+prefills these two reference values. Enter the actual ruler measurements if
+they differ. Use a fresh stopped scan, then check a different known width
+at the same distance. A far-out clean no-echo reading provides a search
+interval when intervening samples are missing. The fit requires narrower
+edge evidence from the actual sweep or its extra probes.
 
 1. Centre the measured 15 cm box with its flat face square to the robot and
    open space beside it. A background wall is unnecessary. Measure the

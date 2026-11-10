@@ -12,7 +12,7 @@ It provides Wi-Fi/broker profiles, USB setup, independent broker and robot
 heartbeat status, all five buddies' telemetry, an ultrasonic scan plot and
 diagnostic/configuration commands. The default assessment firmware has no MQTT
 driving. The persistent **Manual MQTT controls** panel works only with the separate
-`robocar_mqtt_bench.uf2`, local GP20 permission and fresh safety inputs. See
+`robocar_mqtt_bench.uf2`, an explicit dashboard enable and fresh safety inputs. See
 `../docs/MQTT_MANUAL_TEST.md` for flashing, controls,
 software evidence and unverified physical behaviour. Close/reopen the GUI after
 an update. No real robot motion was tested during development of this panel.
@@ -31,7 +31,8 @@ any lock and confirms returned motor targets. IMU numbers retain marked last-val
 values for up to three seconds, with separate validity/age, to avoid flickering
 into long error text. Wheel/IR/range readouts use the same bounded display policy;
 held values never satisfy control freshness. The pad shows last reported range
-and packet age (required >25 cm / ≤500 ms) beside any lock reason.
+and packet age (500 ms manual freshness limit) beside any lock reason.
+Forward and turning use a separate 15 cm close-range stop in the bench image.
 Stopped scans show queued/acquiring/completed/rejected/timeout feedback; a failed
 request is never automatically retried. The calibration menu opens sensor-specific
 steps with ten-reading range comparisons, manual wheel trials, IR surface checks

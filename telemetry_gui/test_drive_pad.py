@@ -93,6 +93,7 @@ class DrivePadTests(unittest.TestCase):
         button = self.pad.buttons["BACKWARD"]
         QTest.mousePress(button, Qt.MouseButton.LeftButton)
         self.app.sendEvent(button, QEvent(QEvent.Type.Leave))
+        button.pressed.emit()  # Qt may emit this on re-entry without a new click.
         self.app.sendEvent(button, QEvent(QEvent.Type.FocusOut))
         QTest.mouseRelease(button, Qt.MouseButton.LeftButton)
         self.assertEqual(self.events, [("press", "BACKWARD"), ("release", "BACKWARD")])

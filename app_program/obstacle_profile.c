@@ -36,7 +36,7 @@ unsigned obstacle_distance_get(const uint8_t p[OBSTACLE_PACKED_BYTES], unsigned 
      * farther return that could falsely close an obstacle boundary. */
     return cm <= 400U ? cm : 0U;
 }
-bool obstacle_is_no_return(const uint8_t *p, unsigned index)
+bool obstacle_is_no_return(const uint8_t p[OBSTACLE_PACKED_BYTES], unsigned index)
 {
     if (!p || index >= OBSTACLE_SCAN_COUNT) return false;
     unsigned value = 0;
@@ -44,7 +44,7 @@ bool obstacle_is_no_return(const uint8_t *p, unsigned index)
         value |= ((unsigned)(p[(index*9U+bit)/8U] >> ((index*9U+bit)%8U)) & 1U) << bit;
     return value == OBSTACLE_NO_RETURN;
 }
-bool obstacle_no_return_set(uint8_t *p, unsigned index)
+bool obstacle_no_return_set(uint8_t p[OBSTACLE_PACKED_BYTES], unsigned index)
 {
     if (!obstacle_distance_set(p,index,0)) return false;
     for (unsigned bit = 0; bit < 9U; ++bit)
@@ -82,9 +82,8 @@ static bool exterior_observed(const uint8_t *p, unsigned edge, unsigned exterior
     int32_t a = projection(p, edge, true), b = projection(p, exterior, true);
     return b - a > depth_tolerance(a, a);
 }
-unsigned obstacle_refinement_center(const uint8_t p[OBSTACLE_PACKED_BYTES], bool prefer_left)
+static unsigned nearest_index(const uint8_t *p)
 {
-    if (!p) return 0;
     unsigned best = OBSTACLE_SCAN_COUNT, nearest = 0;
     for (unsigned i = 0; i < OBSTACLE_SCAN_COUNT; ++i)
     {
@@ -97,10 +96,59 @@ unsigned obstacle_refinement_center(const uint8_t p[OBSTACLE_PACKED_BYTES], bool
             best = i;
         }
     }
+    return best;
+}
+static void surface_span(const uint8_t *p, unsigned seed, unsigned *lo, unsigned *hi)
+{
+    *lo = *hi = seed;
+    while (*lo && same_surface(p, *lo, *lo - 1U)) --*lo;
+    while (*hi + 1U < OBSTACLE_SCAN_COUNT && same_surface(p, *hi, *hi + 1U)) ++*hi;
+}
+static unsigned edge_gaps(const uint8_t *p, unsigned lo, unsigned hi)
+{
+    unsigned mask = 0;
+    if (lo >= 2U && !obstacle_distance_get(p, lo - 1U) &&
+        !obstacle_is_no_return(p, lo - 1U) && exterior_observed(p, lo, lo - 2U))
+        mask |= 1U << (lo - 1U);
+    if (hi + 2U < OBSTACLE_SCAN_COUNT && !obstacle_distance_get(p, hi + 1U) &&
+        !obstacle_is_no_return(p, hi + 1U) && exterior_observed(p, hi, hi + 2U))
+        mask |= 1U << (hi + 1U);
+    return mask;
+}
+unsigned obstacle_edge_retry_mask(const uint8_t p[OBSTACLE_PACKED_BYTES], bool bench)
+{
+    unsigned best = nearest_index(p), lo, hi;
     if (best == OBSTACLE_SCAN_COUNT) return 0;
-    unsigned lo = best, hi = best;
-    while (lo && same_surface(p, lo, lo - 1U)) --lo;
-    while (hi + 1U < OBSTACLE_SCAN_COUNT && same_surface(p, hi, hi + 1U)) ++hi;
+    surface_span(p, best, &lo, &hi);
+    unsigned mask = edge_gaps(p, lo, hi);
+    if (bench)
+    {
+        const int edge[2] = {(int)lo, (int)hi};
+        for (int side = 0; side < 2; ++side)
+        {
+            int step = side ? 1 : -1;
+            int miss = edge[side] + step, beyond = miss + step, second = beyond + step;
+            if (beyond < 0 || beyond >= (int)OBSTACLE_SCAN_COUNT ||
+                obstacle_distance_get(p, miss) || obstacle_is_no_return(p, miss)) continue;
+            if (same_surface(p, edge[side], beyond) ||
+                (second >= 0 && second < (int)OBSTACLE_SCAN_COUNT &&
+                 obstacle_is_no_return(p, beyond) && obstacle_is_no_return(p, second)))
+                mask |= 1U << miss;
+        }
+    }
+    return mask;
+}
+unsigned obstacle_refinement_center(const uint8_t p[OBSTACLE_PACKED_BYTES], bool prefer_left)
+{
+    unsigned best = nearest_index(p), lo, hi;
+    if (best == OBSTACLE_SCAN_COUNT) return 0;
+    surface_span(p, best, &lo, &hi);
+    /* Refine an unresolved slot first when farther background was measured. */
+    unsigned gaps = edge_gaps(p, lo, hi);
+    bool right_gap = lo && (gaps & (1U << (lo - 1U)));
+    bool left_gap = (gaps & (1U << (hi + 1U))) != 0U;
+    if (left_gap && (prefer_left || !right_gap)) return 40U + hi * 10U;
+    if (right_gap) return 20U + lo * 10U;
     bool right = lo && (obstacle_is_no_return(p, lo - 1U) || exterior_observed(p, lo, lo - 1U));
     bool left = hi + 1U < OBSTACLE_SCAN_COUNT &&
         (obstacle_is_no_return(p, hi + 1U) || exterior_observed(p, hi, hi + 1U));
@@ -110,24 +158,13 @@ unsigned obstacle_refinement_center(const uint8_t p[OBSTACLE_PACKED_BYTES], bool
 ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
 {
     ObstacleProfile out = {0};
-    unsigned best = OBSTACLE_SCAN_COUNT;
-    for (unsigned i = 0; i < OBSTACLE_SCAN_COUNT; ++i)
-    {
-        unsigned cm = obstacle_distance_get(p, i);
-        unsigned center_distance = i > 6U ? i - 6U : 6U - i;
-        unsigned best_distance = best > 6U ? best - 6U : 6U - best;
-        if (cm && (!out.closest_cm || cm < out.closest_cm ||
-                   (cm == out.closest_cm && center_distance < best_distance)))
-        {
-            out.closest_cm = cm;
-            best = i;
-        }
-    }
+    unsigned best = nearest_index(p);
     if (best == OBSTACLE_SCAN_COUNT)
     {
         return out;
     }
     out.valid = 1;
+    out.closest_cm = obstacle_distance_get(p, best);
     out.closest_angle = 30U + 10U * best;
     /* A side ray is a slant range, not lateral free space. Project it onto the
      * lateral axis before comparing with the robot's width. Round down and take
@@ -151,17 +188,10 @@ ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
     }
     out.left_clearance_cm = left;
     out.right_clearance_cm = right;
-    unsigned lo = best, hi = best;
+    unsigned lo, hi;
     /* Slant range rises toward the edges of a flat face. Group by projected
      * forward-depth continuity, with bounded noise tolerance, not radius. */
-    while (lo && same_surface(p, lo, lo - 1U))
-    {
-        --lo;
-    }
-    while (hi + 1U < OBSTACLE_SCAN_COUNT && same_surface(p, hi, hi + 1U))
-    {
-        ++hi;
-    }
+    surface_span(p, best, &lo, &hi);
     out.boundary_open = lo == 0 || hi == OBSTACLE_SCAN_COUNT - 1U ||
                         !exterior_observed(p, lo, lo - 1U) || !exterior_observed(p, hi, hi + 1U);
     bool right_inferred = lo >= 2U && obstacle_is_no_return(p,lo-1U) && obstacle_is_no_return(p,lo-2U);
@@ -209,8 +239,7 @@ ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
     return out;
 }
 
-/* Ten transient observations at most: angle offset 0..120 in 7 bits and
- * range 0..400 in 9 bits. This is arithmetic workspace, not retained state. */
+/* Transient samples pack the 7-bit angle offset and 9-bit range or marker. */
 static unsigned sample_angle(uint16_t sample) { return 30U + (sample & 127U); }
 static unsigned sample_cm(uint16_t sample) { return (sample >> 7U) <= 400U ? sample >> 7U : 0U; }
 static bool sample_no_return(uint16_t sample) { return (sample >> 7U) == OBSTACLE_NO_RETURN; }
@@ -227,28 +256,138 @@ static unsigned fine_cm(const uint8_t *p, unsigned index)
         cm |= ((unsigned)(p[(index * 9U + bit) / 8U] >> ((index * 9U + bit) % 8U)) & 1U) << bit;
     return cm; /* Caller distinguishes distance, typed no-return and invalid. */
 }
+unsigned obstacle_next_edge_probe(const uint8_t *grid, const uint8_t *extra, unsigned sampled,
+                                  bool prefer_left)
+{
+    unsigned grid_seed = nearest_index(grid);
+    if (grid_seed == OBSTACLE_SCAN_COUNT)
+    {
+        /* With no coarse target, make one check on each side of forward. */
+        const unsigned right = 4U, left = 7U; /* 75 and 105 degrees */
+        unsigned first = prefer_left ? left : right, second = prefer_left ? right : left;
+        if (!(sampled & (1U << first))) return 35U + 10U*first;
+        if (!(sampled & (1U << second))) return 35U + 10U*second;
+        return 0;
+    }
+    unsigned grid_lo, grid_hi;
+    surface_span(grid, grid_seed, &grid_lo, &grid_hi);
+    uint16_t ordered[25];
+    unsigned count = 0, seed = 0;
+    for (unsigned i = 0; i < OBSTACLE_SCAN_COUNT; ++i)
+    {
+        if (i == grid_seed) seed = count;
+        ordered[count++] = (uint16_t)((fine_cm(grid, i) << 7U) | (10U*i));
+        if (i < OBSTACLE_EDGE_PROBE_COUNT && (sampled & (1U << i)))
+        {
+            unsigned cm = fine_cm(extra, i);
+            /* Keep ambiguous probes visited, but use any wider grid evidence. */
+            if (cm) ordered[count++] = (uint16_t)((cm << 7U) | (10U*i + 5U));
+        }
+    }
+    int step = prefer_left ? 1 : -1;
+    for (unsigned side = 0; side < 2U; ++side, step = -step)
+    {
+        int inner = (int)seed, outer = inner + step;
+        while (outer >= 0 && outer < (int)count)
+        {
+            int neighbour = outer, beyond = outer + step;
+            /* A hit just past one ambiguous observation can guide the next
+             * probe. The width estimator still requires exterior evidence. */
+            if (!sample_cm(ordered[outer]) && !sample_no_return(ordered[outer]) &&
+                beyond >= 0 && beyond < (int)count)
+            {
+                int gap_deg = (int)sample_angle(ordered[beyond]) - (int)sample_angle(ordered[inner]);
+                if (gap_deg >= -15 && gap_deg <= 15) neighbour = beyond;
+            }
+            if (!sample_cm(ordered[neighbour])) break;
+            int32_t a = sample_projection(ordered[inner], true), b = sample_projection(ordered[neighbour], true);
+            int32_t gap = a > b ? a - b : b - a;
+            if (gap > depth_tolerance(a, b)) break;
+            inner = neighbour;
+            outer = inner + step;
+        }
+        bool at_limit = outer < 0 || outer >= (int)count;
+        if (at_limit || (step < 0 ? grid_lo == 0U : grid_hi + 1U == OBSTACLE_SCAN_COUNT))
+        {
+            /* Look just inside the travel limit even if the coarse foreground
+             * fills the sweep on this side. The endpoint is still evidence. */
+            unsigned near = step < 0 ? 0U : OBSTACLE_EDGE_PROBE_COUNT - 1U;
+            unsigned next = (unsigned)((int)near - step);
+            if (!(sampled & (1U << near))) return 35U + 10U*near;
+            if (!(sampled & (1U << next))) return 35U + 10U*next;
+            if (at_limit) continue;
+        }
+        int32_t depth = sample_projection(ordered[inner], true);
+        int farther = outer + step;
+        bool supported = sample_projection(ordered[outer], true) - depth > depth_tolerance(depth, depth);
+        if (sample_no_return(ordered[outer]) && farther >= 0 && farther < (int)count)
+        {
+            /* One clean midpoint can sit inside an existing measured bracket. */
+            supported = sample_no_return(ordered[farther]) ||
+                (sample_angle(ordered[outer]) % 10U &&
+                 sample_projection(ordered[farther], true) - depth > depth_tolerance(depth, depth));
+        }
+        int hit_slot = (int)((sample_angle(ordered[inner]) - 30U)/5U);
+        /* Tighten even a supported coarse edge. When a grid slot is unknown,
+         * look for the first actual exterior observation beyond it. */
+        for (int i = outer; i >= 0 && i < (int)count; i += step)
+        {
+            if (!sample_cm(ordered[i]) && !sample_no_return(ordered[i])) continue;
+            if (!sample_no_return(ordered[i]) &&
+                sample_projection(ordered[i], true) - depth <= depth_tolerance(depth, depth))
+                break;
+            int end = (int)((sample_angle(ordered[i]) - 30U)/5U);
+            int best = -1, best_delta = 25;
+            for (int slot = hit_slot + step; slot != end; slot += step)
+            {
+                int delta = 2 * slot - hit_slot - end;
+                if (delta < 0) delta = -delta;
+                if ((slot & 1) && !(sampled & (1U << (slot/2))) && delta < best_delta)
+                {
+                    best = slot;
+                    best_delta = delta;
+                }
+            }
+            if (best >= 0) return 30U + 5U*(unsigned)best;
+            break;
+        }
+        if (supported) continue;
+        for (int slot = hit_slot + step;
+             slot > 0 && slot < 24; slot += step)
+            if ((slot & 1) && !(sampled & (1U << (slot/2)))) return 30U + 5U*(unsigned)slot;
+    }
+    return 0;
+}
 static int32_t face_x(int32_t depth_q15, unsigned angle_cd)
 {
     int32_t sine, cosine;
     fx_sincos_q15((int32_t)angle_cd, &sine, &cosine);
     return sine ? (int32_t)((int64_t)depth_q15 * cosine / sine) : 0;
 }
+static bool grid_gap(uint16_t a, uint16_t b)
+{
+    return (sample_angle(a) / 10U + 1U) * 10U < sample_angle(b);
+}
 ObstacleProfile obstacle_targeted_profile(const uint8_t coarse[OBSTACLE_PACKED_BYTES],
-                                         const uint8_t fine[6], unsigned start)
+                                         const uint8_t fine[6], unsigned start, bool refined)
 {
     ObstacleProfile out = {0};
     if (!coarse || !fine) return out;
-    ObstacleProfile before = obstacle_profile_analyze(coarse);
+    /* Keep the coarse seed stable when the supplementary rays are added. */
+    uint8_t initial[OBSTACLE_PACKED_BYTES] = {0};
+    for (unsigned i = 0; i < OBSTACLE_SCAN_COUNT; i += 3U)
+        (void)obstacle_distance_set(initial, i, obstacle_distance_get(coarse, i));
+    ObstacleProfile before = obstacle_profile_analyze(initial);
     out.closest_cm = before.closest_cm;
     out.closest_angle = before.closest_angle;
     out.valid = before.valid;
     out.boundary_open = 1;
     if (start < 30U || start > 130U || (fine[5] & 0xe0U)) return out;
-    uint16_t samples[10];
-    unsigned count = 5U;
-    for (unsigned i = 0; i < 5U; ++i)
-        samples[i] = (uint16_t)(((obstacle_is_no_return(coarse,i*3U) ? OBSTACLE_NO_RETURN :
-                                obstacle_distance_get(coarse,i*3U)) << 7U) | (i*30U));
+    uint16_t samples[OBSTACLE_SCAN_COUNT + 5U];
+    unsigned count = 0;
+    for (unsigned i = 0; i < OBSTACLE_SCAN_COUNT; i += refined ? 1U : 3U)
+        samples[count++] = (uint16_t)(((obstacle_is_no_return(coarse, i) ? OBSTACLE_NO_RETURN :
+                                      obstacle_distance_get(coarse, i)) << 7U) | (i * 10U));
     unsigned center = before.valid ? before.closest_angle : start + 10U;
     unsigned nearest = 0, nearest_angle = center, valid_fine = 0;
     for (unsigned i = 0; i < 5U; ++i)
@@ -311,8 +450,18 @@ ObstacleProfile obstacle_targeted_profile(const uint8_t coarse[OBSTACLE_PACKED_B
         sample_projection(samples[lo-1U],true)-right_depth > depth_tolerance(right_depth,right_depth));
     bool left_edge = left_inferred || (sample_cm(samples[hi+1U]) &&
         sample_projection(samples[hi+1U],true)-left_depth > depth_tolerance(left_depth,left_depth));
-    if (!right_edge || !left_edge) return out;
-    int32_t depths[10], minimum = INT32_MAX, maximum = INT32_MIN;
+    if (!right_edge || !left_edge)
+    {
+        /* An unknown immediately adjacent to the foreground stays unknown.
+         * Probe only if an unsampled grid angle can supply missing evidence. */
+        bool right_gap = grid_gap(samples[lo-1U], samples[lo]) ||
+            (lo >= 2U && sample_no_return(samples[lo-1U]) && grid_gap(samples[lo-2U], samples[lo-1U]));
+        bool left_gap = grid_gap(samples[hi], samples[hi+1U]) ||
+            (hi+2U < count && sample_no_return(samples[hi+1U]) && grid_gap(samples[hi+1U], samples[hi+2U]));
+        out.refine_edges = !refined && (right_edge || right_gap) && (left_edge || left_gap);
+        return out;
+    }
+    int32_t depths[OBSTACLE_SCAN_COUNT + 5U], minimum = INT32_MAX, maximum = INT32_MIN;
     unsigned used = 0;
     for (unsigned i = lo; i <= hi; ++i)
     {

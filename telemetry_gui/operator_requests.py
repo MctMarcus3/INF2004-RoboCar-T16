@@ -1,5 +1,6 @@
 """Bounded feedback for an explicit stopped scan, with no I/O or retries."""
 
+from sonar_profile import bench_edge_scan, scan_position_total
 
 def scan_blocker(data, fresh, packet_age=None):
     if not fresh or data.get("source") != "pico":
@@ -73,7 +74,10 @@ class StoppedScanRequest:
         status = data.get("scan_status")
         if new_frame and (data.get("diagnostic_scan") or status in (1, 2)):
             self.phase = "SCANNING"
-            self.message = (f"Robot reports scanning: {data.get('scan_progress', 0)}/18 positions; "
+            progress = ("refining both edges after the 13 grid positions" if
+                        bench_edge_scan(data) and data.get("scan_phase") == 2 else
+                        f"{data.get('scan_progress', 0)}/{scan_position_total(data)} positions")
+            self.message = (f"Robot reports scanning: {progress}; "
                             f"requested angle {data.get('scan_angle_deg', 90)}°. Physical rotation has no feedback sensor.")
         elif new_frame and data.get("profile_sequence") != request["profile"] and status in (3, 4, 5):
             self.phase = "COMPLETE"

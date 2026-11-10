@@ -44,7 +44,7 @@ void robot_hardware_confirm(bool confirmed)
     s->profile_valid = 0;
     if (!confirmed)
     {
-        robot_manual_stop_locked(s);
+        robot_manual_safety_stop_locked(s, (uint32_t)(buddy4_time_us() / 1000U));
         s->is_running = 0;
         s->safety_stop = 1;
     }
@@ -60,7 +60,7 @@ bool robot_ultrasonic_begin(uint32_t now_us)
     robot_state_unlock();
     return started;
 }
-void robot_local_mission_stop(void)
+static void stop_mission(RobotManualStop reason)
 {
     robot_state_lock();
     RobotState *s = robot_state_get();
@@ -73,7 +73,7 @@ void robot_local_mission_stop(void)
     s->is_running = 0;
     s->auto_scan_enabled = 0;
     s->auto_scan_state = AUTO_SCAN_OFF;
-    robot_manual_stop_locked(s);
+    robot_manual_fault_stop_locked(s, (uint32_t)(buddy4_time_us() / 1000U), reason);
     s->manual_override = 0;
     s->safety_stop = 1;
     s->current_action = ACT_STOP;
@@ -83,6 +83,10 @@ void robot_local_mission_stop(void)
     robot_body_scan_stop_locked(s, BODY_LOCAL_STOP);
 #endif
     robot_state_unlock();
+}
+void robot_local_mission_stop(void)
+{
+    stop_mission(MANUAL_STOP_GP21);
 }
 void robot_local_mission_start(void)
 {
@@ -257,6 +261,9 @@ void safety_task(INT code, void *arg)
         bool valid = robot_shared_read_imu(now, &imu, &faults) && (imu.flags & IMU_VALID) &&
                      (imu.flags & IMU_CALIBRATED) && !(imu.state & (1U << 5));
         robot_state_lock();
+#if ROBOT_MQTT_MANUAL_TEST
+        robot_state_get()->manual_local_stop_held = buttons.stop_count != 0U;
+#endif
         RobotState s = *robot_state_get();
         robot_state_unlock();
         bool scanning = s.nav_state == NAV_SCAN || s.nav_state == NAV_OBSTACLE_STOP ||
@@ -291,10 +298,14 @@ void safety_task(INT code, void *arg)
              robot_sample_age_ms(ms, s.motion_timestamp_ms) > 100U ||
              robot_sample_age_ms(ms, s.navigation_timestamp_ms) > 100U ||
              robot_sample_age_ms(ms, s.line_timestamp_ms) > 100U ||
-             (!scanning && (!s.range_valid || robot_sample_age_ms(ms, s.range_timestamp_ms) > 300U ||
+             (s.is_running && !scanning && (!s.range_valid || robot_sample_age_ms(ms, s.range_timestamp_ms) > 300U ||
                             s.front_distance_cm <= 15U))))
         {
-            robot_local_mission_stop();
+            RobotManualStop reason = !valid || s.imu_calibrating ? MANUAL_STOP_IMU :
+                !s.ultrasonic_enabled ? MANUAL_STOP_SONAR_DISABLED :
+                s.servo_pwm_status >= 2U ? MANUAL_STOP_SERVO :
+                !s.encoder_valid || !s.encoder_calibrated ? MANUAL_STOP_ENCODER : MANUAL_STOP_TASK_STALE;
+            stop_mission(reason);
         }
 #endif
         (void)tk_dly_tsk(10);

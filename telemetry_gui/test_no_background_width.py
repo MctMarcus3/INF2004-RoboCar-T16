@@ -4,6 +4,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 import time
 import unittest
 from unittest.mock import patch
@@ -134,7 +135,8 @@ class NoBackgroundWidthTests(unittest.TestCase):
             self.assertIn("No in-range echo",window.values["fine_sample_0"].text())
             self.assertIn("No in-range echo",window.values["scan_30_cm"].text())
             window.source.setText("SYNTHETIC TEST · NO ROBOT I/O")
-            self.assertTrue(window.grab().save("/private/tmp/robocar-no-background-preview.png"))
+            with TemporaryDirectory() as folder:
+                self.assertTrue(window.grab().save(str(Path(folder) / "no-background-preview.png")))
         finally:
             window.close()
 

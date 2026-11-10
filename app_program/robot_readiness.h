@@ -59,6 +59,7 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
     {
         flags |= BLOCK_SONAR_GATE;
     }
+#if !ROBOT_MQTT_MANUAL_TEST
     if (!s->range_valid || robot_sample_age_ms(now, s->range_timestamp_ms) > 300U)
     {
         flags |= BLOCK_RANGE;
@@ -67,6 +68,7 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
     {
         flags |= BLOCK_CLEARANCE;
     }
+#endif
 #endif
     if (!s->motor_stopped || s->motion_busy || s->is_running)
     {
@@ -85,7 +87,7 @@ static inline unsigned robot_start_blockers(const RobotState *s, const buddy4_sn
     {
         flags |= BLOCK_LINE;
     }
-    if (s->motion_failed
+    if (s->motion_failed || (ROBOT_MQTT_MANUAL_TEST && s->manual_local_stop_held)
 #if ROBOT_LINE_FOLLOW_TEST
         || s->nav_state == NAV_LINE_TEST_DONE
 #endif

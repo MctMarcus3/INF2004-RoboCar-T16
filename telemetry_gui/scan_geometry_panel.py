@@ -55,13 +55,13 @@ class ScanGeometryPanel(QGroupBox):
         layout.addLayout(row)
         note = QLabel("After applying geometry, release the head. Place a measured box centrally with its face square "
             "to the robot and open space on both sides; take one stopped scan. Both edges must be bracketed. "
-            "Measure distance from the servo pivot to the face. A beam fit uses this box as calibration; "
-            "check another width and distance separately before relying on the result.")
+            "Start with the 20 cm reference setup. Measure the actual distance from the servo pivot to the face. "
+            "A beam fit uses this box as calibration. Check another width at the same distance before relying on the result.")
         note.setWordWrap(True)
         layout.addWidget(note)
         form = QFormLayout()
-        self.width = self.spin(form, "Reference box width", 1, 200, 15, " cm")
-        self.distance = self.spin(form, "Pivot-to-face distance", 2, 400, 35, " cm")
+        self.width = self.spin(form, "Reference box width", 1, 200, 20, " cm")
+        self.distance = self.spin(form, "Pivot-to-face distance", 2, 400, 20, " cm")
         layout.addLayout(form)
         fit = QPushButton("Fit beam from latest stopped scan")
         fit.clicked.connect(self.fit)

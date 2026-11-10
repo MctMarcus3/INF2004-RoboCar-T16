@@ -159,7 +159,8 @@ def inspect(elf_path, uf2_path):
                 flash_critical_functions={name: hex(symbols[name]["address"] & ~1)
                                           for name in ("park_in_sram", "flash_program_sector")},
                 linked_subsystems=list(required),
-                mqtt_manual_test_linked="robot_manual_receive_result" in symbols,
+                mqtt_manual_test_linked=any(name in symbols for name in
+                    ("robot_manual_receive_checked", "robot_manual_receive_result")),
                 line_follow_test_linked="robot_line_test_start_locked" in symbols,
                 servo_pulse_profile=servo_profile,
                 stopped_edge_focus_linked="obstacle_refinement_center" in symbols,

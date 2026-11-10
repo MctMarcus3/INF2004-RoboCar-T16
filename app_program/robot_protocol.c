@@ -3,7 +3,6 @@
 #include "manual_test.h"
 #include "robot_readiness.h"
 #include "robot_time.h"
-#include "body_scan.h"
 #include <string.h>
 bool robot_command_decode(const uint8_t *p, size_t size, RobotCommand *out)
 {
@@ -127,7 +126,10 @@ bool robot_full_encode(const RobotState *s, const buddy4_snapshot_t *imu, uint8_
     uint8_t legacy[ROBOT_TELEMETRY_BYTES];
     if (!s || !imu || !out || period < 100U || period > 10000U ||
         !robot_telemetry_encode(s, faults, sequence, legacy) ||
-        s->nav_state > (ROBOT_BODY_SCAN ? NAV_BODY_SCAN : ROBOT_LINE_FOLLOW_TEST ? 14U : ROBOT_MQTT_MANUAL_TEST ? MANUAL_DRIVING : 8U) || s->line_state > 5U ||
+#if !ROBOT_BODY_SCAN
+        s->nav_state > (ROBOT_LINE_FOLLOW_TEST ? 14U : ROBOT_MQTT_MANUAL_TEST ? MANUAL_DRIVING : 8U) ||
+#endif
+        s->line_state > 5U ||
         s->scan_angle_deg > 180U || s->closest_distance_cm > 400U || s->closest_angle_deg > 180U ||
         s->apparent_width_cm > 800U || s->left_clearance_cm > 400U ||
         s->right_clearance_cm > 400U || s->scan_valid_rays > 13U || imu->pitch_cd < -9000 ||
@@ -141,7 +143,7 @@ bool robot_full_encode(const RobotState *s, const buddy4_snapshot_t *imu, uint8_
         s->imu_calibration_bias_x < -153 || s->imu_calibration_bias_x > 153 ||
         s->imu_calibration_bias_y < -153 || s->imu_calibration_bias_y > 153 ||
         s->imu_calibration_bias_z < -153 || s->imu_calibration_bias_z > 153 ||
-        s->manual_result > 11U || s->wifi_phase > WIFI_PHASE_FAILED ||
+        s->wifi_phase > WIFI_PHASE_FAILED ||
         s->fine_start_offset > 101U || (s->fine_distances[5] & 0xe0U))
     {
         return false;

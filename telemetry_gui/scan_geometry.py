@@ -13,7 +13,7 @@ import math
 
 from sonar_profile import (ANGLES, BoundaryEvidence, ProfileAnalysis, ReturnGroup,
                            ReturnPoint, SampleAngle, analyze_profile, coarse_scan,
-                           depth_tolerance)
+                           depth_tolerance, search_toward_no_return)
 
 
 def number(value, name, low, high):
@@ -133,6 +133,10 @@ def _observations(data, geometry):
         for i, value in enumerate(fine):
             # Later fine measurements supersede coarse data, including misses.
             observed[start+i*5] = (13+i, value, bool(fmask & (1 << i)))
+    for command, value in data.get("edge_probes", {}).items():
+        if not start and not value:
+            continue  # Use independent grid evidence when a midpoint is ambiguous.
+        observed[command] = (18+(command-35)//10, 0 if value == 401 else value, value == 401)
     result = []
     for command in sorted(observed, key=geometry.angle):
         index, value, missing = observed[command]
@@ -173,6 +177,11 @@ def analyze_geometry(data, geometry, *, current=True):
                    for g in groups_list)
     selected = min(range(len(groups)), key=lambda i: (groups[i].nearest_cm,
                    min(abs(p.angle_deg-90) for p in groups[i].points))) if groups else None
+    if data.get("edge_probes") and not data.get("fine_start_deg"):
+        anchor = min((p for p in points if p.index < len(ANGLES)),
+                     key=lambda p: (p.range_cm, abs(p.index-6), p.index), default=None)
+        if anchor is not None:
+            selected = next(i for i, group in enumerate(groups) if anchor in group.points)
     front = groups[selected] if selected is not None else None
     codes = [code for code in base.reason_codes if code in {
         "servo_signal_fault", "scan_pwm_fault", "hardware_disabled", "scan_in_progress",
@@ -182,11 +191,17 @@ def analyze_geometry(data, geometry, *, current=True):
     if type(fmask) is not int or not 0 <= fmask < 32 or any(fmask & (1 << i) and v != 0 for i, v in enumerate(fine)):
         codes.append("invalid_no_return_evidence")
     usable = not codes
+    show_candidates = usable or set(codes) == {"stale_profile"}
     edges = []
+    candidates = []
     if front:
+        probe_only = bool(data.get("edge_probes") and not data.get("fine_start_deg"))
+        reversed_head = geometry.angle(30) > geometry.angle(150)
         for side, endpoint, step in (("right", front.first, -1), ("left", front.last, 1)):
             at = next(i for i, row in enumerate(ordered) if row[2] is endpoint) + step
-            if not 0 <= at < len(ordered):
+            command_side = ("left" if side == "right" else "right") if reversed_head else side
+            if ((probe_only and "scan_limit_"+command_side in base.reason_codes) or
+                not 0 <= at < len(ordered)):
                 codes.append("scan_limit_"+side)
                 continue
             angle, index, neighbor, missing = ordered[at]
@@ -196,13 +211,23 @@ def analyze_geometry(data, geometry, *, current=True):
                     continue
                 edges.append(BoundaryEvidence(side, endpoint, neighbor, front.depth_cm))
             elif missing and 0 <= at+step < len(ordered) and ordered[at+step][3]:
-                edges.append(BoundaryEvidence(side, endpoint, SampleAngle(index, angle), front.depth_cm, True))
+                edges.append(BoundaryEvidence(side, endpoint, SampleAngle(index, angle), front.depth_cm,
+                                              True, second_no_return_deg=ordered[at+step][0]))
+            elif (missing and index >= 18 and not data.get("fine_start_deg") and
+                  0 <= at+step < len(ordered) and ordered[at+step][2] and
+                  ordered[at+step][2].forward_cm > endpoint.forward_cm + depth_tolerance(endpoint.forward_cm)):
+                edges.append(BoundaryEvidence(side, endpoint, ordered[at+step][2], front.depth_cm))
             else:
                 codes.append("missing_neighbour_"+side)
+                if len(front.points) >= 2:
+                    candidate = search_toward_no_return(side, endpoint, [row[2] for row in ordered],
+                        [row[0] for row in ordered], {row[0] for row in ordered if row[3]}, at, front.depth_cm)
+                    if candidate is not None:
+                        candidates.append(candidate)
     beam = geometry.beam_at(front.depth_cm) if front else None
     estimate = interval = None
     corrected = []
-    enough_fine = not data.get("scan_targeted") or (front and sum(p.index >= 13 for p in front.points) >= 2)
+    enough_fine = not data.get("scan_targeted") or (front and sum(13 <= p.index < 18 for p in front.points) >= 2)
     if not enough_fine:
         codes.append("insufficient_fine_returns")
     if front and len(front.points) >= 2 and enough_fine and usable and len(edges) == 2 and beam:
@@ -262,7 +287,8 @@ def analyze_geometry(data, geometry, *, current=True):
         "Conditional measured model; parameter/sampling bounds, not a statistical accuracy guarantee" if estimate is not None else "Unresolved",
         base.nearly_equal_ranges, estimate, span, tuple(corrected or edges),
         calibration_label="conditional measured model · low confidence" if any(e.inferred for e in edges) else "measured model · conditional",
-        sample_order=tuple(row[1] for row in ordered))
+        sample_order=tuple(row[1] for row in ordered),
+        edge_candidates=tuple(candidates) if show_candidates else ())
 
 
 def _edge_x(geometry, head, bearing, depth):
