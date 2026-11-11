@@ -78,7 +78,7 @@ static inline void robot_auto_scan_configure_locked(RobotState *s, bool enabled,
                                                      unsigned offset, uint32_t now)
 {
     /* Never auto-repeat a scan that moves the wheels. */
-    s->auto_scan_enabled = enabled && !ROBOT_BODY_SCAN && !ROBOT_WIDTH_SWEEP;
+    s->auto_scan_enabled = enabled && !ROBOT_BODY_SCAN && !ROBOT_WIDTH_SWEEP_BENCH;
     s->auto_scan_period_offset = offset <= 118U ? offset : 2U;
     s->auto_scan_next_ms = now;
     s->auto_scan_state = s->auto_scan_enabled ? AUTO_SCAN_WAITING : AUTO_SCAN_OFF;
@@ -111,6 +111,6 @@ static inline bool robot_scan_owned(const RobotState *s, uint16_t sequence)
     return !s->servo_hold_active && s->ultrasonic_enabled && !s->imu_calibrating && s->motor_stopped && !s->motion_busy &&
            s->scan_request_sequence == sequence &&
            ((s->diagnostic_scan && !s->is_running && !s->manual_override) ||
-            (s->is_running && s->nav_state == NAV_SCAN));
+            (!ROBOT_WIDTH_SWEEP && s->is_running && s->nav_state == NAV_SCAN));
 }
 #endif

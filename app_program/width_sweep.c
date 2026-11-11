@@ -1,4 +1,5 @@
 #include "width_sweep.h"
+#include "navigation_logic.h"
 #include "robot_scan.h"
 #include "robot_time.h"
 #include "robot_hardware.h"
@@ -98,10 +99,20 @@ int32_t width_sweep_calibrated_mm(int32_t geometric_mm)
 }
 static unsigned health(const WidthSweep *w, const RobotState *s, uint32_t now)
 {
-    if (s->control_epoch != w->epoch || !s->diagnostic_scan || s->manual_override || s->is_running ||
-        s->manual_local_stop_held || s->servo_hold_active)
-        return SWEEP_ABORT_EPOCH;
-    if (!s->wifi_connected || !s->mqtt_connected) return SWEEP_ABORT_LINK;
+    if (w->mission)
+    {
+        /* Mission: GP21/STOP clears is_running or bumps the epoch. */
+        if (s->control_epoch != w->epoch || !s->is_running || s->safety_stop || s->manual_override ||
+            s->servo_hold_active)
+            return SWEEP_ABORT_EPOCH;
+    }
+    else
+    {
+        if (s->control_epoch != w->epoch || !s->diagnostic_scan || s->manual_override || s->is_running ||
+            s->manual_local_stop_held || s->servo_hold_active)
+            return SWEEP_ABORT_EPOCH;
+        if (!s->wifi_connected || !s->mqtt_connected) return SWEEP_ABORT_LINK;
+    }
     if (!s->encoder_calibrated) return SWEEP_ABORT_ENCODER;
     if (!s->encoder_valid && w->encoder_bad_ms && (uint32_t)(now - w->encoder_bad_ms) > SWEEP_ENCODER_GRACE_MS)
         return SWEEP_ABORT_ENCODER;
@@ -121,6 +132,8 @@ static void finish(WidthSweep *w, RobotState *s, uint32_t now, unsigned reason, 
     w->reason = reason;
     s->sweep_reason = reason;
     s->sweep_active = s->sweep_sampling = 0;
+    if (s->sweep_mission) ++s->sweep_event_seq; /* reported with sweep_reason */
+    s->sweep_mission = 0;
     s->sweep_head_deg = 90;
     s->sweep_phase = SWEEP_IDLE;
     s->diagnostic_scan = 0;
@@ -158,9 +171,20 @@ static void finish(WidthSweep *w, RobotState *s, uint32_t now, unsigned reason, 
     ++s->profile_sequence;
     s->profile_ready = 1;
 }
+static bool start_common(WidthSweep *w, RobotState *s, uint32_t now, bool mission);
 bool width_sweep_start_locked(WidthSweep *w, RobotState *s, uint32_t now)
 {
+    return start_common(w, s, now, false);
+}
+bool width_sweep_start_mission_locked(WidthSweep *w, RobotState *s, uint32_t now)
+{
+    return start_common(w, s, now, true);
+}
+static bool start_common(WidthSweep *w, RobotState *s, uint32_t now, bool mission)
+{
     memset(w, 0, sizeof(*w));
+    w->mission = mission ? 1U : 0U;
+    s->sweep_mission = w->mission; /* so a refused mission start is reported too */
     w->request_sequence = s->scan_request_sequence;
     w->motion_sequence = (uint16_t)(s->motion_sequence + 100U);
     w->epoch = s->control_epoch;
@@ -169,13 +193,20 @@ bool width_sweep_start_locked(WidthSweep *w, RobotState *s, uint32_t now)
     s->scan_started_ms = now;
     s->scan_targeted = 0;
     s->profile_ready = s->apparent_width_available = 0;
-    bool ready = s->diagnostic_scan && !s->manual_override && !s->is_running && s->motor_stopped &&
-        !s->motion_busy && !s->motion_failed && s->encoder_valid && s->encoder_calibrated &&
-        s->wifi_connected && s->mqtt_connected && s->ultrasonic_enabled && s->servo_pwm_status <= 1U &&
-        !s->imu_calibrating && !s->servo_hold_active && !s->manual_local_stop_held;
+    bool common = !s->manual_override && s->motor_stopped && !s->motion_busy && !s->motion_failed &&
+        s->encoder_valid && s->encoder_calibrated && s->ultrasonic_enabled && s->servo_pwm_status <= 1U &&
+        !s->imu_calibrating && !s->servo_hold_active;
+    bool ready = mission ? common && s->is_running && !s->safety_stop
+                         : common && s->diagnostic_scan && !s->is_running && s->wifi_connected &&
+                               s->mqtt_connected && !s->manual_local_stop_held;
     if (!ready)
     {
-        finish(w, s, now, SWEEP_ABORT_SENSOR, &ignored);
+        /* Say which precondition failed (mission reports it as 24 + reason). */
+        unsigned why = !s->encoder_valid || !s->encoder_calibrated ? SWEEP_ABORT_ENCODER :
+            !s->motor_stopped || s->motion_busy || s->motion_failed ? SWEEP_ABORT_MOTION :
+            mission && (!s->is_running || s->safety_stop) ? SWEEP_ABORT_EPOCH :
+            !mission && (!s->wifi_connected || !s->mqtt_connected) ? SWEEP_ABORT_LINK : SWEEP_ABORT_SENSOR;
+        finish(w, s, now, why, &ignored);
         return false;
     }
     if (!s->range_valid || robot_sample_age_ms(now, s->range_timestamp_ms) > 300U ||
@@ -185,9 +216,12 @@ bool width_sweep_start_locked(WidthSweep *w, RobotState *s, uint32_t now)
         return false;
     }
     w->start_cm = s->front_distance_cm;
+    w->imu_home_valid = s->sweep_imu_ok;
+    w->imu_home_cd = s->sweep_imu_heading_cd;
     w->last_left_mm = s->left_distance_mm;
     w->last_right_mm = s->right_distance_mm;
     s->sweep_active = 1;
+    s->sweep_mission = w->mission;
     s->sweep_sampling = 0;
     s->sweep_epoch = w->epoch;
     s->sweep_reason = SWEEP_OK;
@@ -196,13 +230,35 @@ bool width_sweep_start_locked(WidthSweep *w, RobotState *s, uint32_t now)
     s->scan_progress = 0;
     return true;
 }
+/* Physical heading (cd, positive left) on the IMU compass relative to the start. */
+static int32_t imu_left_cd(const WidthSweep *w, const RobotState *s)
+{
+    int32_t d = (int32_t)s->sweep_imu_heading_cd - (int32_t)w->imu_home_cd;
+    while (d > 18000) d -= 36000;
+    while (d <= -18000) d += 36000;
+    return SWEEP_IMU_LEFT_SIGN * d;
+}
+/* Rotate in place toward a physical direction (+1 left) at the compass speed. */
+static void rotate(WidthSweep *w, MotionRequest *out, int physical)
+{
+    int planner = SWEEP_CHASSIS_TURN_SIGN * physical; /* planner turn: left wheel -, right wheel + */
+    emit(w, out, MOTION_SPEED, 0, 0);
+    out->left_dcms = -planner * SWEEP_IMU_TURN_DCMS;
+    out->right_dcms = planner * SWEEP_IMU_TURN_DCMS;
+}
 static void begin_side(WidthSweep *w, RobotState *s, uint32_t now, MotionRequest *out)
 {
     s->sweep_sampling = 0;
     s->sweep_head_deg = w->side ? SWEEP_HEAD_LEFT_DEG : SWEEP_HEAD_RIGHT_DEG;
     /* Physical turn away from the head direction: left for the right-edge pass. */
-    int physical = w->side ? -SWEEP_TURN_LEFT_PASS_DDEG : SWEEP_TURN_RIGHT_PASS_DDEG;
-    emit(w, out, MOTION_TURN, SWEEP_CHASSIS_TURN_SIGN * physical, SWEEP_TURN_DCMS);
+    w->imu_turn = w->imu_home_valid && s->sweep_imu_ok;
+    if (w->imu_turn)
+        rotate(w, out, w->side ? -1 : 1);
+    else
+    {
+        int physical = w->side ? -SWEEP_TURN_LEFT_PASS_DDEG : SWEEP_TURN_RIGHT_PASS_DDEG;
+        emit(w, out, MOTION_TURN, SWEEP_CHASSIS_TURN_SIGN * physical, SWEEP_TURN_DCMS);
+    }
     enter(w, s, SWEEP_TURN_OUT, now);
 }
 /* Predicted face reading (mm) at sensor forward position y from the fitted line. */
@@ -431,7 +487,26 @@ void width_sweep_step_locked(WidthSweep *w, RobotState *s, uint32_t now, MotionR
         begin_side(w, s, now, out);
         return;
     case SWEEP_TURN_OUT:
-        if (!primitive_done(w, s)) break;
+        if (w->imu_turn)
+        {
+            if (!s->sweep_imu_ok)
+            {
+                finish(w, s, now, SWEEP_ABORT_SENSOR, out); /* lost the compass mid-turn */
+                return;
+            }
+            int32_t turned = imu_left_cd(w, s) * (w->side ? -1 : 1);
+            if (turned < SWEEP_IMU_TURN_CD - SWEEP_IMU_COAST_CD)
+            {
+                if ((uint32_t)(now - w->phase_ms) > SWEEP_IMU_TURN_MS)
+                {
+                    finish(w, s, now, SWEEP_ABORT_MOTION, out);
+                    return;
+                }
+                break;
+            }
+        }
+        else if (!primitive_done(w, s))
+            break;
         emit(w, out, MOTION_STOP, 0, 0);
         enter(w, s, SWEEP_SETTLE, now);
         return;
@@ -449,6 +524,8 @@ void width_sweep_step_locked(WidthSweep *w, RobotState *s, uint32_t now, MotionR
         s->sweep_sampling = 1;
         w->reverse_dsum_mm = s->right_distance_mm - s->left_distance_mm;
         w->hold_dcms = 0;
+        w->stall_mm = 0;
+        w->stall_ms = now;
         emit(w, out, MOTION_SPEED, -SWEEP_REVERSE_DCMS, 0);
         enter(w, s, SWEEP_REVERSE, now);
         return;
@@ -461,6 +538,16 @@ void width_sweep_step_locked(WidthSweep *w, RobotState *s, uint32_t now, MotionR
         }
         int32_t reversed = -((s->left_distance_mm - w->reverse_left_mm) +
                              (s->right_distance_mm - w->reverse_right_mm)) / 2;
+        if ((uint32_t)(now - w->stall_ms) >= SWEEP_STALL_MS)
+        {
+            if (reversed - w->stall_mm < SWEEP_STALL_MM)
+            {
+                finish(w, s, now, SWEEP_ABORT_MOTION, out); /* wheels commanded, robot not moving */
+                return;
+            }
+            w->stall_mm = reversed;
+            w->stall_ms = now;
+        }
         if (!(w->resolved & (1U << w->side)) && reversed < SWEEP_MAX_REVERSE_MM)
         {
             /* Heading hold: positive error means the right wheel has gone back
@@ -491,7 +578,7 @@ void width_sweep_step_locked(WidthSweep *w, RobotState *s, uint32_t now, MotionR
         /* Retrace slightly short: wheel coast/overshoot then errs away from the face. */
         if (w->reversed_mm > SWEEP_RETURN_SHORT_MM + 2)
         {
-            emit(w, out, MOTION_DISTANCE, w->reversed_mm - SWEEP_RETURN_SHORT_MM, SWEEP_MOVE_DCMS);
+            emit(w, out, MOTION_DISTANCE, w->reversed_mm - SWEEP_RETURN_SHORT_MM, SWEEP_RETURN_DCMS);
             enter(w, s, SWEEP_RETURN, now);
             return;
         }
@@ -499,6 +586,20 @@ void width_sweep_step_locked(WidthSweep *w, RobotState *s, uint32_t now, MotionR
         /* fallthrough */
     case SWEEP_RETURN:
         if (w->phase == SWEEP_RETURN && !primitive_done(w, s)) break;
+        if (w->imu_home_valid && s->sweep_imu_ok)
+        {
+            w->imu_turn = 1;
+            /* Square again on the compass (the encoder retrace inherits the
+             * turn-out error). */
+            int32_t off = imu_left_cd(w, s);
+            if (off > SWEEP_IMU_BACK_TOL_CD || off < -SWEEP_IMU_BACK_TOL_CD)
+            {
+                rotate(w, out, off > 0 ? -1 : 1);
+                enter(w, s, SWEEP_TURN_BACK, now);
+                return;
+            }
+        }
+        else
         {
             int32_t back = -heading_ddeg(w->dsum_mm); /* planner (encoder) convention */
             if (back >= 5 || back <= -5)
@@ -510,7 +611,36 @@ void width_sweep_step_locked(WidthSweep *w, RobotState *s, uint32_t now, MotionR
         }
         /* fallthrough */
     case SWEEP_TURN_BACK:
-        if (w->phase == SWEEP_TURN_BACK && !primitive_done(w, s)) break;
+        if (w->phase == SWEEP_TURN_BACK && w->imu_turn)
+        {
+            if (!s->sweep_imu_ok)
+            {
+                finish(w, s, now, SWEEP_ABORT_SENSOR, out);
+                return;
+            }
+            int32_t off = imu_left_cd(w, s);
+            /* Rotating toward zero: done once it reaches the tolerance band or crosses. */
+            bool left_turn = out->right_dcms * SWEEP_CHASSIS_TURN_SIGN > 0;
+            bool done = left_turn ? off >= -SWEEP_IMU_BACK_TOL_CD : off <= SWEEP_IMU_BACK_TOL_CD;
+            if (!done)
+            {
+                if ((uint32_t)(now - w->phase_ms) > SWEEP_IMU_TURN_MS)
+                {
+                    finish(w, s, now, SWEEP_ABORT_MOTION, out);
+                    return;
+                }
+                break;
+            }
+            emit(w, out, MOTION_STOP, 0, 0);
+            if (!s->motor_stopped)
+            {
+                /* Wait for the stop like an encoder turn (primitive_done below). */
+                w->imu_turn = 0;
+                enter(w, s, SWEEP_TURN_BACK, now);
+                return;
+            }
+        }
+        else if (w->phase == SWEEP_TURN_BACK && !primitive_done(w, s)) break;
         if (!w->side)
         {
             w->side = 1;
@@ -533,9 +663,11 @@ void width_sweep_step_locked(WidthSweep *w, RobotState *s, uint32_t now, MotionR
 }
 bool width_sweep_motion_permitted_locked(const RobotState *s, uint32_t now, int left, int right)
 {
-    return s->sweep_active && s->diagnostic_scan && s->control_epoch == s->sweep_epoch &&
-        !s->manual_override && !s->is_running && !s->manual_local_stop_held &&
-        s->wifi_connected && s->mqtt_connected && s->encoder_valid && s->encoder_calibrated &&
+    bool owner = s->sweep_mission ? s->is_running && !s->safety_stop
+                                  : s->diagnostic_scan && !s->is_running && !s->manual_local_stop_held &&
+                                        s->wifi_connected && s->mqtt_connected;
+    return s->sweep_active && owner && s->control_epoch == s->sweep_epoch && !s->manual_override &&
+        s->encoder_valid && s->encoder_calibrated &&
         s->ultrasonic_enabled && s->servo_pwm_status <= 1U && !s->imu_calibrating &&
         robot_sample_age_ms(now, s->navigation_timestamp_ms) <= 100U &&
         abs(left) <= SWEEP_MOVE_DCMS && abs(right) <= SWEEP_MOVE_DCMS;
@@ -549,7 +681,21 @@ bool robot_width_sweep_navigation_locked(RobotState *s, uint32_t now, MotionRequ
         width_sweep_step_locked(&sweep, s, now, out);
         return true;
     }
-    if (!s->diagnostic_scan || s->servo_hold_active || s->scan_request_sequence == sweep.request_sequence)
+    if (s->sweep_mission_pending)
+    {
+        /* Mission obstacle stop (navigation_logic NAV_SCAN) asked for a sweep. */
+        if (s->is_running && s->nav_state == NAV_SCAN && !s->encoder_valid)
+            return false; /* brief encoder glitch: keep the request (watchdog stops after 300 ms) */
+        s->sweep_mission_pending = 0;
+        if (!s->is_running || s->nav_state != NAV_SCAN) return false;
+        if (!width_sweep_start_mission_locked(&sweep, s, now)) return false;
+        width_sweep_step_locked(&sweep, s, now, out);
+        return true;
+    }
+    /* Dashboard-started sweeps exist only in the bench image (no remote motion
+     * in the mission image). */
+    if (!ROBOT_WIDTH_SWEEP_BENCH || !s->diagnostic_scan || s->servo_hold_active ||
+        s->scan_request_sequence == sweep.request_sequence)
         return false;
     if (!width_sweep_start_locked(&sweep, s, now)) return false;
     width_sweep_step_locked(&sweep, s, now, out);

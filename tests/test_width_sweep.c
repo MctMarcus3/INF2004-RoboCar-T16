@@ -33,7 +33,12 @@ static uint32_t glitch_at_ms, glitch_ms; /* encoder_valid false for glitch_ms fr
 static int mix_zone; /* bench edge zone: alternate face/background just past the edge */
 static unsigned stray_every; /* bench: isolated echoes from objects beside the box */
 static double reverse_mismatch; /* right wheel this fraction slower while reversing */
-static int jitter; /* bench set h: oblique face readings jump +3/+4 cm (31 34 32 34 35 34 38) */
+static int jitter;
+static uint32_t blocked_at_ms; /* robot stops moving (backed into something) from this time */
+static int mission_mode;
+static int no_imu;          /* run without a compass heading (encoder turns) */
+static double turn_slip = 1.0; /* body rotation / encoder-reported rotation in place */
+static double max_reverse_heading_deg; /* body angle seen during reverse legs */ /* start as the GP20 mission does: running, no Wi-Fi/broker */ /* bench set h: oblique face readings jump +3/+4 cm (31 34 32 34 35 34 38) */
 static int corner_mode; /* 1: +5 cm corner step past the edge; 2: gradual corner rise;
                           3: bench 12 Nov runs 3/4, a 4 cm corner zone 4-8 cm above the face line */
 static int stray_pair_at = -1; /* bench 12 Nov run 5: two far echoes at this ping count */
@@ -104,7 +109,8 @@ static unsigned run(const Scene *c, int32_t *width_mm, unsigned *reason, uint32_
     MotionPlan plan = {0};
     MotionRequest request = {0};
     state.application_ready = state.ultrasonic_enabled = 1;
-    state.wifi_connected = state.mqtt_connected = 1;
+    state.wifi_connected = state.mqtt_connected = mission_mode ? 0 : 1;
+    state.is_running = mission_mode ? 1 : 0;
     state.encoder_valid = state.encoder_calibrated = 1;
     state.motor_stopped = 1;
     state.servo_pwm_status = 1;
@@ -113,19 +119,40 @@ static unsigned run(const Scene *c, int32_t *width_mm, unsigned *reason, uint32_
     uint32_t now = 1000;
     state.range_timestamp_ms = now;
     state.navigation_timestamp_ms = now;
-    assert(robot_scan_request_locked(&state));
-    assert(width_sweep_start_locked(&sweep, &state, now));
+    state.sweep_imu_ok = !no_imu; /* the navigation task sets the compass before starting */
+    state.sweep_imu_heading_cd = no_imu ? 0U : 12300U;
+    if (mission_mode)
+    {
+        assert(width_sweep_start_mission_locked(&sweep, &state, now));
+    }
+    else
+    {
+        assert(robot_scan_request_locked(&state));
+        assert(width_sweep_start_locked(&sweep, &state, now));
+    }
     unsigned pings = 0, sweep_ping_due = 0, stopped_ticks = 10;
     double reverse_heading = 0;
     int reversing = 0;
     max_reverse_drift_deg = 0;
+    max_reverse_heading_deg = 0;
     double min_range_mm = 1e9;
     for (unsigned tick = 0; tick < 3000U && state.sweep_active; ++tick, now += 20U)
     {
-        if (c->abort_at_ms && now >= c->abort_at_ms && now < c->abort_at_ms + 20U) ++state.control_epoch;
+        if (c->abort_at_ms && now >= c->abort_at_ms && now < c->abort_at_ms + 20U)
+        {
+            if (mission_mode) state.is_running = 0; /* GP21 in the mission */
+            else ++state.control_epoch;
+        }
         if (c->drop_link_at_ms && now >= (uint32_t)c->drop_link_at_ms) state.mqtt_connected = 0;
         state.encoder_valid = !(glitch_ms && now >= glitch_at_ms && now < glitch_at_ms + glitch_ms);
         state.navigation_timestamp_ms = now;
+        {
+            double deg = SWEEP_IMU_LEFT_SIGN * p.heading * 180.0 / PI + 123.0; /* arbitrary north */
+            while (deg < 0) deg += 360.0;
+            while (deg >= 360.0) deg -= 360.0;
+            state.sweep_imu_ok = !no_imu;
+            state.sweep_imu_heading_cd = no_imu ? 0U : (uint16_t)lround(deg * 100.0) % 36000U;
+        }
         width_sweep_step_locked(&sweep, &state, now, &request);
         if (!state.sweep_active) break;
         bool permitted = width_sweep_motion_permitted_locked(&state, now, 0, 0);
@@ -136,6 +163,7 @@ static unsigned run(const Scene *c, int32_t *width_mm, unsigned *reason, uint32_
         /* 1 dcms = 1 mm/s; one 20 ms release moves 0.02 mm per dcms. */
         /* Encoder-unit travel (the wheel loops close on encoder speed). */
         double dl = lt * 0.02, dr = rt * 0.02;
+        if (blocked_at_ms && now >= blocked_at_ms) dl = dr = 0.0; /* wheels blocked */
         /* Bench 12 Nov: wheels diverge while reversing on equal targets. */
         if (reverse_mismatch != 0.0 && lt < 0 && rt < 0) dr *= 1.0 - reverse_mismatch;
         /* Bench robot as measured: encoders over-read true travel (true = enc x
@@ -143,6 +171,7 @@ static unsigned run(const Scene *c, int32_t *width_mm, unsigned *reason, uint32_
          * car physically right. */
         double odo = odometry_scale, pl = dl * odo, pr = dr * odo;
         double ds = (pl + pr) / 2.0, dpsi = chassis_sign * (pr - pl) / track_mm;
+        if ((lt < 0) != (rt < 0)) dpsi *= turn_slip; /* in-place turns slip */
         double mid = p.heading + dpsi / 2.0;
         p.x -= ds * sin(mid);
         p.y += ds * cos(mid);
@@ -154,6 +183,7 @@ static unsigned run(const Scene *c, int32_t *width_mm, unsigned *reason, uint32_
         stopped_ticks = (lt || rt) ? 0U : stopped_ticks + 1U;
         if (sweep.phase == SWEEP_REVERSE)
         {
+            if (fabs(p.heading) * 180.0 / PI > max_reverse_heading_deg) max_reverse_heading_deg = fabs(p.heading) * 180.0 / PI;
             if (!reversing) reverse_heading = p.heading;
             reversing = 1;
             double drift = fabs(p.heading - reverse_heading) * 180.0 / PI;
@@ -377,6 +407,58 @@ int main(void)
         glitch_ms = 600;
         assert(run(&c, &width, &reason, &duration) == SCAN_ABORTED && reason == SWEEP_ABORT_ENCODER);
         glitch_ms = 0;
+    }
+    /* Mission mode: runs with Wi-Fi and broker down, measures the same, and
+     * GP21 (is_running cleared) stops it immediately with no result. */
+    mission_mode = 1;
+    {
+        Scene c = {125, 0, 278, 90, 0, 0, 0};
+        int32_t width;
+        unsigned reason;
+        uint32_t duration;
+        unsigned status = run(&c, &width, &reason, &duration);
+        if (status != SCAN_COMPLETE || fabs(width - 125.0) > 15.0)
+            fprintf(stderr, "mission: status %u reason %u width %d\n", status, reason, (int)width);
+        assert(status == SCAN_COMPLETE && fabs(width - 125.0) <= 15.0);
+        Scene stop = {125, 0, 278, 90, 0, 6000, 0};
+        assert(run(&stop, &width, &reason, &duration) == SCAN_ABORTED && reason == SWEEP_ABORT_EPOCH && !width);
+        assert(!state.sweep_active && !state.sweep_mission);
+    }
+    mission_mode = 0;
+    /* 12 Nov evening: in-place turns came out 12 / 20 deg for a 12.5 deg command.
+     * With the compass the body reaches 15 deg however the wheels slip, and
+     * the width stays right; the encoder-only turn under-turns. */
+    for (unsigned k = 0; k < 2U; ++k)
+    {
+        turn_slip = k ? 0.6 : 1.4;
+        Scene c = {215, 0, 278, 90, 0, 0, 0};
+        int32_t width;
+        unsigned reason;
+        uint32_t duration;
+        unsigned status = run(&c, &width, &reason, &duration);
+        if (status != SCAN_COMPLETE || fabs(width - 215.0) > 15.0 || fabs(max_reverse_heading_deg - 15.0) > 2.5)
+            fprintf(stderr, "turn slip %.1f: status %u width %d body %.1f deg\n", turn_slip, status, (int)width,
+                    max_reverse_heading_deg);
+        assert(status == SCAN_COMPLETE && fabs(width - 215.0) <= 15.0);
+        assert(fabs(max_reverse_heading_deg - 15.0) <= 2.5);
+        no_imu = 1;
+        (void)run(&c, &width, &reason, &duration);
+        assert(fabs(max_reverse_heading_deg - 15.0) > 2.5); /* encoder turn misses 15 deg */
+        no_imu = 0;
+    }
+    turn_slip = 1.0;
+    /* 12 Nov: backed into something; the wheels stop. Abort within about a
+     * second instead of pushing until the time cap. */
+    {
+        Scene c = {125, 0, 278, 90, 0, 0, 0};
+        int32_t width;
+        unsigned reason;
+        uint32_t duration;
+        blocked_at_ms = 5000;
+        assert(run(&c, &width, &reason, &duration) == SCAN_ABORTED && reason == SWEEP_ABORT_MOTION && !width);
+        if (duration > 6500U) fprintf(stderr, "stall abort took %u ms\n", (unsigned)duration);
+        assert(duration <= 6500U);
+        blocked_at_ms = 0;
     }
     /* Intermittent echo faults are ignored, not counted as background. */
     {

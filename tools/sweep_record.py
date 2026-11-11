@@ -29,9 +29,10 @@ TELEMETRY_KEYS = (
     "safety_stop", "nav_state", "calibrated", "valid", "scan_elapsed_ms", "scan_duration_ms",
     "apparent_width_cm", "apparent_width_available", "left_clearance_cm", "right_clearance_cm",
     "scan_valid_rays", "scan_targeted", "profile_ready", "wifi_connected", "mqtt_connected",
-    "closest_distance_cm", "session_id")
+    "closest_distance_cm", "session_id", "impact_count", "imu_flags", "start_blockers", "line_state",
+    "line_left", "line_right", "faults", "heading_cd", "heading_deg", "turn_ddps")
 DIAGNOSTIC_EVENTS = ("raw_echo", "command_outcome", "state_safety", "wheel_feedback",
-                     "profile_decision", "filtered_ray")
+                     "profile_decision", "filtered_ray", "robot_manual_safety_stop", "motion_hump_event", "orientation_health")
 
 
 def main():

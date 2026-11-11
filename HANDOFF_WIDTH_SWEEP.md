@@ -2,6 +2,19 @@
 
 Continue from here on any machine. Full design notes: [docs/WIDTH_SIDEWAYS_SWEEP.md](docs/WIDTH_SIDEWAYS_SWEEP.md).
 
+## Update, adaptive bypass (current mission image; newer than the 12 Nov entries below)
+
+The mission image no longer runs the width sweep at the obstacle stop. It scans
+with the head (coarse, then fine), then goes round in short checked steps
+without reversing and reacquires the line: see
+[docs/ADAPTIVE_BYPASS.md](docs/ADAPTIVE_BYPASS.md) (design, state machine, what
+to measure, floor test procedure). Mission image
+`899f66395ef3e4e3623e246189236a530ad6d4c57838a3e247708b0c638fb1ce`, bench
+`a208d996...` (width sweep unchanged, no bypass), line test `6205b791...`.
+**Host-tested only, not yet run on the robot.** `ROBOT_ADAPTIVE_BYPASS=0`
+restores the sweep + fixed bypass described below. `tests/test_width_sweep`
+fails at line 219 and did so before this change (compass-turn work on the sweep).
+
 ## Update 12 Nov 2026 (MacBook session)
 
 Bench image rebuilt, SHA-256 `fa0baa0149c49fc9c1a130ee4b532be9e76f2394b72da8ef6a8bc83fe119ba31`
@@ -21,6 +34,17 @@ edges from +3/+4 cm jitter. Changes in `app_program/width_sweep.*`:
 Test: box 11.8 cm at **20-22 cm**, wall >= 30 cm behind, 70 cm free behind the robot,
 5 runs; then a second box width. Refit formula in docs/WIDTH_SIDEWAYS_SWEEP.md.
 New regression in `tests/test_width_sweep.c` (face jitter) fails on the old rule.
+
+## Update 12 Nov 2026, mission bypass
+
+Mission image `a14a3ad185c124929881be2c6e2209636ecaef7d2bcf54106f195baec10fbb2f` now runs the
+width sweep at the obstacle stop, bypasses around the nearer measured edge and
+reacquires the straight line: see [docs/MISSION_BYPASS.md](docs/MISSION_BYPASS.md).
+Bench image `caf51827...` (unchanged behaviour), line test `5bee71e9...`. Dashboard
+scans in the mission image stay head-only and disarmed (`ROBOT_WIDTH_SWEEP_BENCH`).
+Host-tested only; the bypass turn angle and IR-to-axle distance still need checking on
+the robot. Note: barcode turns in the mission still use the planner's sign, which the
+bench showed to be physically reversed on this car (motion/barcode owners to confirm).
 
 ## Update 12 Nov 2026, calibrated (current)
 

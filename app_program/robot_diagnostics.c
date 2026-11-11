@@ -4,6 +4,9 @@
 #include "robot_hardware.h"
 #include "obstacle_profile.h"
 #include "ultrasonic.h"
+#if ROBOT_ADAPTIVE_BYPASS
+#include "avoid_logic.h"
+#endif
 #include <stdatomic.h>
 #include <string.h>
 typedef struct
@@ -391,6 +394,59 @@ void robot_diagnostics_snapshot(uint32_t now, const RobotState *s, const buddy4_
                                   stop_age >= UINT16_MAX ? UINT16_MAX : (uint16_t)stop_age);
     reported_stop_reason = s->manual_stop_reason;
     reported_stop_ms = s->manual_stop_ms;
+#elif !ROBOT_LINE_FOLLOW_TEST && !ROBOT_BODY_SCAN
+    /* Mission stop evidence (12 Nov 2026) on the same command_outcome event:
+     * operation 8 + watchdog/GP21 stop reason, 24 + sweep_reason when a
+     * mission sweep ends, 40.. navigation fault. Each is repeated for 3 s so
+     * a broker reconnect does not lose it. */
+    static uint32_t reported_stop_ms, evidence_until;
+    static unsigned reported_stop_reason;
+    static uint8_t reported_nav_seq, reported_sweep_seq;
+    bool changed = reported_stop_reason != s->manual_stop_reason || reported_stop_ms != s->manual_stop_ms ||
+                   reported_nav_seq != s->nav_event_seq || reported_sweep_seq != s->sweep_event_seq;
+    if (changed) evidence_until = now + 3000U;
+    if (changed || (due && (int32_t)(evidence_until - now) > 0))
+    {
+        if (s->manual_stop_reason)
+            robot_diagnostics_command(now, 3U, 8U + s->manual_stop_reason, 3U, (uint16_t)s->nav_event_seq);
+        if (s->sweep_event_seq)
+            robot_diagnostics_command(now, 3U, 24U + s->sweep_reason, 3U, s->sweep_event_seq);
+        if (s->nav_event_seq)
+            robot_diagnostics_command(now, 3U, s->nav_event, 3U, s->nav_event_seq);
+    }
+    reported_stop_reason = s->manual_stop_reason;
+    reported_stop_ms = s->manual_stop_ms;
+    reported_nav_seq = s->nav_event_seq;
+    reported_sweep_seq = s->sweep_event_seq;
+#if ROBOT_ADAPTIVE_BYPASS
+    /* Adaptive bypass status on the same command_outcome event (operations
+     * 33..39 and 57..59, value in the sequence field; avoid_logic.h). An item
+     * is sent when it changes, and all of them once a second while a bypass
+     * is running or has just ended, so a lost QoS 0 record is repaired. */
+    static uint16_t avoid_sent[AVOID_OP_COUNT];
+    static uint32_t avoid_until;
+    static bool avoid_reported;
+    uint16_t avoid_words[AVOID_OP_COUNT];
+    uint8_t avoid_ops[AVOID_OP_COUNT];
+    avoid_status_words(s, avoid_words, avoid_ops);
+    bool avoid_busy = s->avoid_state != AV_IDLE && s->avoid_state != AV_DONE && s->avoid_state != AV_FAILED;
+    if (avoid_reported && (avoid_busy || avoid_words[0] != avoid_sent[0] || avoid_words[1] != avoid_sent[1]))
+        avoid_until = now + 5000U;
+    if (!avoid_reported)
+    {
+        /* First snapshot after boot: the idle values are the baseline. */
+        for (unsigned i = 0; i < AVOID_OP_COUNT; ++i) avoid_sent[i] = avoid_words[i];
+        avoid_reported = true;
+        if (!avoid_busy) avoid_until = now;
+    }
+    bool avoid_all = due && (int32_t)(avoid_until - now) > 0;
+    for (unsigned i = 0; i < AVOID_OP_COUNT; ++i)
+        if (avoid_all || avoid_words[i] != avoid_sent[i])
+        {
+            robot_diagnostics_command(now, 3U, avoid_ops[i], 3U, avoid_words[i]);
+            avoid_sent[i] = avoid_words[i];
+        }
+#endif
 #endif
     if (due || links != previous.link)
     {

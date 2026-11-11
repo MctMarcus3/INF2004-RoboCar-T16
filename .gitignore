@@ -109,3 +109,13 @@ tests/test_diagnostic_scan_settled
 
 tests/test_scan_scheduler
 tests/test_motor_output
+
+# Adaptive bypass host-test binaries
+tests/test_adaptive_bypass
+tests/test_avoid_logic
+tests/test_probe_perception
+tests/test_scan_profile
+tests/test_scan_profile_wide
+tests/test_width_sweep
+tests/test_mission_bypass
+tests/test_diagnostic_scan_bench

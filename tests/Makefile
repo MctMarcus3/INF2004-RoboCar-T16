@@ -72,11 +72,12 @@ test_mqtt_manual: test_mqtt_manual.c fake_kernel.c ../app_program/manual_test.c 
 test_manual_assessment: test_mqtt_manual.c fake_kernel.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
 
+# Head-scan (no width sweep) configuration; the sweep path has test_width_sweep and test_mission_bypass.
 test_sonar_gate: test_sonar_gate.c ../app_program/robot_navigation.c ../app_program/robot_state.c ../app_program/ultrasonic.c ../app_program/navigation_logic.c ../app_program/robot_actions.c ../app_program/robot_values.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DULTRASONIC_HOST_TEST -include stubs/sonar_mmio.h $^ -pthread -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DULTRASONIC_HOST_TEST -DROBOT_WIDTH_SWEEP=0 -DROBOT_ADAPTIVE_BYPASS=0 -include stubs/sonar_mmio.h $^ -pthread -o $@
 
 test_navigation_integration: test_navigation_integration.c ../app_program/motion_plan.c ../app_program/navigation_logic.c ../app_program/obstacle_profile.c ../app_program/barcode_decode.c ../app_program/robot_values.c ../app_program/fixed_math.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config $^ -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_WIDTH_SWEEP=0 -DROBOT_ADAPTIVE_BYPASS=0 $^ -o $@
 
 test_barcode_capture: test_barcode_capture.c ../app_program/barcode.c ../app_program/barcode_decode.c ../app_program/robot_values.c ../app_program/encoder.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DBARCODE_HOST_TEST $^ -pthread -o $@
@@ -132,7 +133,7 @@ test_robot_state: test_robot_state.c fake_kernel.c ../app_program/robot_state.c
 buddy4_layout_report: buddy4_layout_report.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -o $@
 syntax:
-	$(CC) $(CFLAGS) -Wno-unused-parameter -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/buddy4_runtime.c ../app_program/mqtt_client.c ../app_program/buddy4_utk.c ../app_program/PID.c ../app_program/task_motion.c ../app_program/encoder.c ../app_program/encoder_rp2040.c ../app_program/motion_feedback.c ../app_program/task_perception.c ../app_program/task_display.c ../app_program/task_telemetry.c ../app_program/barcode.c ../app_program/motor.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c ../app_program/mqtt_receive.c ../app_program/robot_navigation.c ../app_program/motion_plan.c ../app_program/navigation_logic.c ../app_program/obstacle_profile.c ../app_program/barcode_decode.c ../app_program/task_perception.c ../app_program/ultrasonic.c
+	$(CC) $(CFLAGS) -Wno-unused-parameter -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/buddy4_runtime.c ../app_program/mqtt_client.c ../app_program/buddy4_utk.c ../app_program/PID.c ../app_program/task_motion.c ../app_program/encoder.c ../app_program/encoder_rp2040.c ../app_program/motion_feedback.c ../app_program/task_perception.c ../app_program/task_display.c ../app_program/task_telemetry.c ../app_program/barcode.c ../app_program/motor.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c ../app_program/mqtt_receive.c ../app_program/robot_navigation.c ../app_program/motion_plan.c ../app_program/navigation_logic.c ../app_program/obstacle_profile.c ../app_program/barcode_decode.c ../app_program/task_perception.c ../app_program/ultrasonic.c ../app_program/avoid_logic.c ../app_program/scan_profile.c ../app_program/robot_diagnostics.c
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DTK_SUPPORT_SMP=1 -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DROBOT_OFFLINE_TEST=0 -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/task_motion.c ../app_program/task_display.c ../app_program/task_telemetry.c ../app_program/mqtt_client.c
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DROBOT_WHEEL_SPEED_TEST=0 -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/task_motion.c ../app_program/task_display.c
@@ -188,15 +189,16 @@ test_imu_recalibration: test_imu_recalibration.c fake_kernel.c ../app_program/te
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -lm -o $@
 
 
+# Head-scan (no width sweep) configuration, as test_diagnostic_scan_bench.
 test_diagnostic_scan: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config $^ -pthread -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_WIDTH_SWEEP=0 -DROBOT_ADAPTIVE_BYPASS=0 $^ -pthread -o $@
 
 TARGETS += test_diagnostic_scan_settled
 TARGETS += test_diagnostic_scan_bench
 all: test_diagnostic_scan_settled
 all: test_diagnostic_scan_bench
 test_diagnostic_scan_settled: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DTEST_STOPPED_SETTLE_MS=1000 $^ -pthread -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DTEST_STOPPED_SETTLE_MS=1000 -DROBOT_WIDTH_SWEEP=0 -DROBOT_ADAPTIVE_BYPASS=0 $^ -pthread -o $@
 test_diagnostic_scan_bench: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_MQTT_MANUAL_TEST=1 -DROBOT_WIDTH_SWEEP=0 $^ -pthread -o $@
 
@@ -223,11 +225,30 @@ test_obstacle_profiling: test_obstacle_profiling.c ../app_program/obstacle_profi
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
 
 all: test_servo_output test_scan_scheduler
-all: test_width_sweep
+all: test_width_sweep test_mission_bypass
+# The earlier fixed-distance bypass after a width sweep (ROBOT_ADAPTIVE_BYPASS=0).
+test_mission_bypass: test_mission_bypass.c ../app_program/navigation_logic.c ../app_program/motion_plan.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_ADAPTIVE_BYPASS=0 $^ -lm -o $@
 test_width_sweep: test_width_sweep.c ../app_program/width_sweep.c ../app_program/motion_plan.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_MQTT_MANUAL_TEST=1 -DSWEEP_CAL_SCALE_PERMILLE=1000 -DSWEEP_CAL_OFFSET_MM=0 $^ -lm -o $@
 test_servo_output: test_servo_output.c ../app_program/servo.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -include stubs/servo_mmio.h $^ -o $@
 
 test_scan_scheduler: test_scan_scheduler.c fake_kernel.c ../app_program/robot_state.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
+
+# Adaptive bypass (mission configuration): stopped-scan profile, planning and
+# gates, the closed-loop simulation and the perception probe mode.
+AVOID_SOURCES = ../app_program/avoid_logic.c ../app_program/scan_profile.c ../app_program/fixed_math.c
+TARGETS += test_scan_profile test_scan_profile_wide test_avoid_logic test_adaptive_bypass test_probe_perception
+all: test_scan_profile test_scan_profile_wide test_avoid_logic test_adaptive_bypass test_probe_perception
+test_scan_profile: test_scan_profile.c ../app_program/scan_profile.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -lm -o $@
+test_scan_profile_wide: test_scan_profile.c ../app_program/scan_profile.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DWIDE_HEAD -DAVOID_HEAD_RIGHT_PHYS_DEG=60 -DAVOID_HEAD_LEFT_PHYS_DEG=60 -DAVOID_BEAM_HALF_DEG=15 $^ -lm -o $@
+test_avoid_logic: test_avoid_logic.c $(AVOID_SOURCES)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -lm -o $@
+test_adaptive_bypass: test_adaptive_bypass.c ../app_program/navigation_logic.c ../app_program/motion_plan.c $(AVOID_SOURCES)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -lm -o $@
+test_probe_perception: test_probe_perception.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@

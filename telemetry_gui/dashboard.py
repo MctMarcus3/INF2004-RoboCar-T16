@@ -29,6 +29,7 @@ from dashboard_theme import STYLESHEET
 from drive_pad import DrivePad
 from sonar_profile import bench_edge_scan, coarse_scan, edge_follow_up, scan_position_total, sweep_result, sweep_running
 from operator_requests import StoppedScanRequest, scan_blocker
+from bypass_status import BypassStatus, CARD_FIELDS as BYPASS_FIELDS
 from sensor_readouts import ImuReadouts, IMU_READOUTS, SensorReadouts, SENSOR_READOUTS, SENSOR_RULES
 from sensor_workflows import (AutoScanPanel, CalibrationDialog, AUTO_SCAN_STATES,
     CALIBRATION_STATES, SERVO_PWM_STATES, label_enum)
@@ -98,6 +99,7 @@ class Dashboard(QMainWindow):
         self._edge_scan_snapshot = None
         self._wheel_snapshot = None
         self.scan_request = StoppedScanRequest()
+        self.bypass = BypassStatus()
         self.imu_readouts = ImuReadouts()
         self.sensor_readouts = SensorReadouts()
         self._subscription_results = {}
@@ -175,6 +177,8 @@ class Dashboard(QMainWindow):
             ("motor_stopped", "Motors stopped"), ("motion_busy", "Motion request"),
             ("motion_failed", "Motion failure"), ("fault_labels", "Reported faults"),
             ("manual_result", "Last manual command result"), ("manual_result_sequence", "Manual result sequence"))), 2, 1)
+        # Mission firmware only: adaptive bypass and line recovery (bypass_status.py).
+        overview_grid.addWidget(self._data_card("Obstacle bypass / line recovery · mission", BYPASS_FIELDS), 3, 0, 1, 2)
         self.faults = QLabel("Faults: unknown")
         self.faults.setWordWrap(True)
         self.faults.setStyleSheet("padding: 12px; background: #ffffff; border: 1px solid #dbe4ed; border-radius: 7px;")
@@ -937,6 +941,13 @@ class Dashboard(QMainWindow):
             self.manual_panel.state_badge.setText("BODY SCAN ACTIVE" if self.state.data.get("running") else "BODY SCAN · LOCAL START")
 
     def handle_command_diagnostic(self, diagnostic):
+        changed = self.bypass.ingest(diagnostic, time.monotonic())
+        if "state" in changed or "reason" in changed or "event_seq" in changed:
+            stopped = self.bypass.fields.get("state") == 19
+            self.debug_logs.add("navigation", "WARN" if stopped else "INFO", "bypass_status",
+                                {"summary": self.bypass.summary(), **{key: value for key, value in self.bypass.fields.items()
+                                                                      if key in ("state", "side", "plan", "reason")}},
+                                source="pico")
         self.scan_request.diagnostic(diagnostic)
         fields = diagnostic.get("fields", {})
         if diagnostic.get("event") == "robot_manual_safety_stop":
@@ -1449,6 +1460,10 @@ class Dashboard(QMainWindow):
                 text = self.display_value(name, 1, self.state.data, fresh)
                 tip = "Validity reported in the latest packet. See IMU age for current sample age; " \
                       "values older than 100 ms cannot satisfy control checks."
+            elif name.startswith("bypass_"):
+                text, tip = self.bypass.display(name, now, data.get("session_id"))
+                if not fresh and self.bypass.updated is not None:
+                    text += " · link stale"
             else:
                 text = self.display_value(name, normalized.get(name), data, fresh)
                 tip = ("Latest complete snapshot; sensor age includes time since the last packet. "

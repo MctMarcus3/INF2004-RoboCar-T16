@@ -2,6 +2,10 @@
 #define ROBOCAR_NAVIGATION_LOGIC_H
 #include "robot_state.h"
 #include "motion_plan.h"
+#include "robot_hardware.h"
+#if ROBOT_ADAPTIVE_BYPASS
+#include "avoid_logic.h"
+#endif
 enum
 {
     NAV_DISARMED,
@@ -29,11 +33,15 @@ typedef struct
     uint32_t since_ms;
     uint16_t barcode_sequence, profile_sequence;
     unsigned int state : 4;
-    unsigned int stage : 3;
+    unsigned int stage : 4;      /* bypass uses 0..8 (sweep), recovery 0..6 */
     unsigned int left_side : 1;
     unsigned int search_left : 1;
     unsigned int line_confirmations : 3;
     unsigned int offset_mm : 9; /* body width 50..500 mm: half-width + 200 <= 450 */
+    uint16_t forward_mm;        /* sweep bypass: leg alongside the obstacle */
+#if ROBOT_ADAPTIVE_BYPASS
+    AvoidCore avoid;            /* adaptive bypass and line recovery (avoid_logic.c) */
+#endif
 } NavigationCore;
 void navigation_core_init(NavigationCore *core);
 void navigation_core_step(NavigationCore *core, RobotState *snapshot, RobotAction mapped_barcode,

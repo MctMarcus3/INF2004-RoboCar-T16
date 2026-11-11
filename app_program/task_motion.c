@@ -12,6 +12,9 @@
 #include "line_follow_test.h"
 #include "body_scan.h"
 #include "width_sweep.h"
+#if ROBOT_ADAPTIVE_BYPASS
+#include "avoid_logic.h"
+#endif
 #include <stdlib.h>
 static int pwm_round(int milli)
 {
@@ -51,6 +54,9 @@ void robocar_motion_task(INT code, void *arg)
         bool sweep = false;
 #endif
         (void)sweep; /* unused by the line/body test controllers */
+        /* A bypass guard is set: slow-move duty caps and start assist apply. */
+        bool avoid_active = ROBOT_ADAPTIVE_BYPASS && s.is_running && s.avoid_guard != 0U;
+        (void)avoid_active;
         robot_state_unlock();
         MotionRequest request;
         robot_motion_read(&request);
@@ -66,12 +72,24 @@ void robocar_motion_task(INT code, void *arg)
             abs(request.left_dcms) <= BODY_SPEED_DCMS && abs(request.right_dcms) <= BODY_SPEED_DCMS;
         robot_state_unlock();
 #else
+#if ROBOT_ADAPTIVE_BYPASS
+        /* Adaptive bypass (avoid_logic.h): while a guard is set the navigation
+         * task names the only kind of motion allowed. Standing looks permit
+         * none; turns on the spot and the short reverse do not need a forward
+         * range (the car may be turned toward the obstacle it is passing);
+         * legs are bounded steps with their own fresh-range rule. */
+        bool avoid = feedback.valid && !feedback.stalled && avoid_motion_permitted(&s, ms, &request);
+        bool mission_gate = s.avoid_guard == AVG_NONE;
+#else
+        bool avoid = false, mission_gate = true;
+#endif
         bool permitted = (sweep && feedback.valid && !feedback.stalled &&
                           abs(request.left_dcms) <= SWEEP_MOVE_DCMS && abs(request.right_dcms) <= SWEEP_MOVE_DCMS &&
                           (request.mode != MOTION_DISTANCE || request.speed_dcms <= SWEEP_MOVE_DCMS) &&
                           (request.mode != MOTION_TURN || request.speed_dcms <= SWEEP_MOVE_DCMS)) ||
+                         avoid ||
                          (!s.safety_stop && !s.imu_calibrating && feedback.valid && !feedback.stalled &&
-                         (manual || (s.is_running && s.ultrasonic_enabled && s.servo_pwm_status < 2U && s.range_valid &&
+                         (manual || (mission_gate && s.is_running && s.ultrasonic_enabled && s.servo_pwm_status < 2U && s.range_valid &&
                          robot_sample_age_ms(ms, s.range_timestamp_ms) <= 300U &&
                          s.front_distance_cm > (request.mode == MOTION_TURN ? 15U : 25U) &&
                          robot_sample_age_ms(ms, s.navigation_timestamp_ms) <= 100U)));
@@ -101,8 +119,10 @@ void robocar_motion_task(INT code, void *arg)
         int limit = body_scan_profile[4] * 1000;
 #else
         int manual_limit = lt == rt ? MANUAL_STRAIGHT_PWM_LIMIT_PERCENT : MANUAL_TURN_PWM_LIMIT_PERCENT;
+        /* Bypass manoeuvres use the slow-move duty caps the width sweep
+         * proved on the floor, not the line-following cap. */
         int limit = ROBOT_LINE_FOLLOW_TEST ? ROBOT_LINE_TEST_PWM_PERCENT * 1000 :
-                    manual || sweep ? manual_limit * 1000 : 55000;
+                    manual || sweep || avoid_active ? manual_limit * 1000 : 55000;
 #endif
 #if ROBOT_LINE_FOLLOW_TEST
         /* Independent hard target cap, even for a corrupted/new request. */
@@ -118,14 +138,14 @@ void robocar_motion_task(INT code, void *arg)
          * neither the selected hard PWM cap nor any watchdog/pose/STOP gate. */
         if (lc.kp < body_scan_profile[7]) lc.kp = body_scan_profile[7];
         if (rc.kp < body_scan_profile[7]) rc.kp = body_scan_profile[7];
-#elif ROBOT_MQTT_MANUAL_TEST
+#elif ROBOT_MQTT_MANUAL_TEST || ROBOT_WIDTH_SWEEP || ROBOT_ADAPTIVE_BYPASS
         /* A stopped wheel can need more duty than the normal low-speed PID
          * initially produces. Assist only a permitted, nearly stopped wheel.
          * Encoder motion restores its normal gains, and the existing duty
          * cap, stall detection and final output interlock still apply. */
-        if ((manual || sweep) && lt && abs(s.left_speed_dcms) <= 2 && lc.kp < MANUAL_START_KP)
+        if ((manual || sweep || avoid_active) && lt && abs(s.left_speed_dcms) <= 2 && lc.kp < MANUAL_START_KP)
             lc.kp = MANUAL_START_KP;
-        if ((manual || sweep) && rt && abs(s.right_speed_dcms) <= 2 && rc.kp < MANUAL_START_KP)
+        if ((manual || sweep || avoid_active) && rt && abs(s.right_speed_dcms) <= 2 && rc.kp < MANUAL_START_KP)
             rc.kp = MANUAL_START_KP;
 #endif
         int left = lt ? pwm_round(pid_update(&left_pid, &lc, (lt - s.left_speed_dcms) * 100,

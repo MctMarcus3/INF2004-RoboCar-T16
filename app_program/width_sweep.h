@@ -50,6 +50,19 @@
  * box, so command 12.5 deg (about 15 deg) on both sides. */
 #define SWEEP_TURN_RIGHT_PASS_DDEG 125 /* turn left ~15 deg, head right, reverse -> sensor moves right */
 #define SWEEP_TURN_LEFT_PASS_DDEG 125  /* turn right ~15 deg, head left, reverse -> sensor moves left */
+/* IMU-closed turns (12 Nov 2026, evening): with the same 12.5 deg command the
+ * body turned about 12 deg on the right pass and 20 deg on the left (encoders
+ * and IMU compass agreed), outside the ~13..18 deg window the sweep needs, and
+ * no edges were found. When the IMU heading is valid the sweep now rotates
+ * until the compass has moved SWEEP_IMU_TURN_CD, and turns back to the start
+ * heading the same way; otherwise it uses the encoder turn above. On this
+ * robot the compass heading increases for a physical left turn. */
+#define SWEEP_IMU_TURN_CD 1500          /* 15.0 deg physical body turn */
+#define SWEEP_IMU_COAST_CD 100          /* stop this early: the body coasts about 1 deg */
+#define SWEEP_IMU_BACK_TOL_CD 100       /* square again within 1 deg */
+#define SWEEP_IMU_LEFT_SIGN 1           /* compass change sign for a physical left turn */
+#define SWEEP_IMU_TURN_DCMS 50          /* wheel speed while rotating on the compass */
+#define SWEEP_IMU_TURN_MS 5000U         /* give up (abort) if the turn takes longer */
 #define SWEEP_HEAD_RIGHT_DEG 30U       /* commanded head angle for the right-edge pass */
 #define SWEEP_HEAD_LEFT_DEG 150U       /* commanded head angle for the left-edge pass */
 #define SWEEP_REVERSE_DCMS 60          /* 6 cm/s while sampling (about 2 mm lateral per ping) */
@@ -63,12 +76,22 @@
  * (per wheel), at most 15 mm/s. */
 #define SWEEP_HOLD_GAIN_DCMS_PER_MM 2
 #define SWEEP_HOLD_MAX_DCMS 15
-#define SWEEP_MOVE_DCMS 100            /* return leg; same as manual straight driving */
+/* Stall: abort if the reverse moves under SWEEP_STALL_MM in SWEEP_STALL_MS
+ * (12 Nov: the robot backed into something at 6 cm/s, the wheels stopped and
+ * the motion stall check did not trip at that speed). */
+#define SWEEP_STALL_MS 1000U
+#define SWEEP_STALL_MM 5
+#define SWEEP_MOVE_DCMS 100            /* speed cap for sweep motion (manual straight-driving cap) */
+/* Return leg speed. At 10 cm/s the reverse-to-forward start from rest jolted
+ * the IMU past its 1.5 g collision threshold, and the mission watchdog stopped
+ * the mission at the start of every return leg (12 Nov 2026, 3 of 3 runs; the
+ * impact count rose by one each time). The 6 cm/s reverse starts never did. */
+#define SWEEP_RETURN_DCMS 60
 #define SWEEP_TURN_DCMS 60
 #define SWEEP_MAX_REVERSE_MM 800 /* encoder mm (about 69 cm true): a 15 deg pass moves the sensor sideways only about 0.26 mm per mm */
 #define SWEEP_RETURN_SHORT_MM 5 /* 15 crept the robot back ~2.5 cm per sweep */
 #define SWEEP_HEAD_SETTLE_MS 600U
-#define SWEEP_LIMIT_MS 60000U /* longer reverses with the shallower turns */
+#define SWEEP_LIMIT_MS 90000U /* two full 69 cm reverses plus 6 cm/s returns take about 62 s (12 Nov: 60 s cut the last return short) */
 /* Encoder feedback may glitch invalid briefly (seen 11 Nov mid-sweep); the
  * motion task already stops the wheels while invalid. Abort only if it stays
  * invalid longer than this. */
@@ -184,6 +207,8 @@ typedef struct
     int32_t reversed_mm;         /* measured reverse length for the return leg */
     int32_t reverse_dsum_mm;     /* (right - left) encoder travel when the reverse began */
     int16_t hold_dcms;           /* current heading-hold correction */
+    int32_t stall_mm;            /* reverse progress at the last stall check */
+    uint32_t stall_ms;
     int32_t face_x_mm, bg_x_mm;  /* sensor lateral at last face / first background ping */
     /* Last 5 classified pings (aligned with history bits): lateral position,
      * and the last face lateral/reading before each. */
@@ -207,11 +232,21 @@ typedef struct
     unsigned int cls_next : 3;   /* classified-ping ring write index (0..4) */
     unsigned int resolved : 2;   /* bit per side */
     unsigned int reason : 4;
+    unsigned int mission : 1;    /* started by the mission (see width_sweep_start_mission_locked) */
+    unsigned int imu_turn : 1;   /* current turn is closed on the IMU compass */
+    unsigned int imu_home_valid : 1;
+    uint16_t imu_home_cd;        /* compass heading at the sweep start (square to the face) */
 } WidthSweep;
 
 /* Start a sweep for the queued diagnostic request if every precondition holds.
  * Returns false and finishes the request (status set) when it cannot start. */
 bool width_sweep_start_locked(WidthSweep *w, RobotState *s, uint32_t now);
+/* Mission variant: the robot is running (GP20 mission) and stopped at an
+ * obstacle. Same motion and edge logic; it aborts on GP21/STOP, safety stop,
+ * motion or sensor faults and the time cap, but not on Wi-Fi/broker loss (the
+ * mission must work without remote control). Returns false (status set) when
+ * it cannot start. */
+bool width_sweep_start_mission_locked(WidthSweep *w, RobotState *s, uint32_t now);
 /* One 20 ms navigation release while s->sweep_active. Emits the motion request. */
 void width_sweep_step_locked(WidthSweep *w, RobotState *s, uint32_t now, MotionRequest *out);
 /* Motion-task gate: active sweep, same epoch, healthy, bounded wheel targets. */

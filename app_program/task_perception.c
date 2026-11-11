@@ -13,6 +13,9 @@
 #include "body_scan.h"
 #include "manual_test.h"
 #include "width_sweep.h"
+#if ROBOT_ADAPTIVE_BYPASS
+#include "avoid_logic.h"
+#endif
 #include <stdlib.h>
 #include <string.h>
 #define BENCH_SCAN_LIMIT_MS 30000U
@@ -122,6 +125,15 @@ void perception_task(INT code, void *arg)
 #endif
 #if ROBOT_BODY_SCAN
     bool body_owned = false;
+#endif
+#if ROBOT_ADAPTIVE_BYPASS
+    /* Navigation-directed probes (adaptive bypass): one settled batch of
+     * pings per request at the commanded head angle. */
+    bool probe_owned = false;
+    uint8_t probe_request = 0;
+    uint16_t probe_raw[AVOID_PROBE_PINGS] = {0};
+    unsigned probe_pings = 0;
+    unsigned quiet_streak = 0; /* consecutive clean no-returns while looking forward */
 #endif
     uint32_t held_epoch = 0;
     const unsigned coarse[5] = {0, 3, 6, 9, 12};
@@ -294,6 +306,106 @@ void perception_task(INT code, void *arg)
             continue;
         }
 #endif
+#if ROBOT_ADAPTIVE_BYPASS
+        if (live->probe_hold && live->is_running && !live->safety_stop && live->ultrasonic_enabled &&
+            !live->manual_override && !live->diagnostic_scan &&
+            (live->nav_state == NAV_SCAN || live->nav_state == NAV_BYPASS || live->nav_state == NAV_RECOVERY))
+        {
+            /* The bypass owns the head. The forward range is not published
+             * while it is held (even at 90: the batch belongs to the look). */
+            if (!probe_owned)
+            {
+                ultrasonic_cancel();
+                memset(&scan, 0, sizeof(scan));
+                probe_owned = true;
+                probe_request = live->probe_result_seq;
+                probe_pings = 0;
+            }
+            if (angle != live->probe_head_deg)
+            {
+                unsigned delta = angle > live->probe_head_deg ? angle - live->probe_head_deg
+                                                              : live->probe_head_deg - angle;
+                angle = (uint8_t)live->probe_head_deg;
+                /* Let the head stop ringing before the first ping. */
+                ready_ms = now + AVOID_SETTLE_BASE_MS + AVOID_SETTLE_PER_DEG_MS * delta;
+                ultrasonic_cancel();
+                scan.waiting = 0;
+                probe_pings = 0;
+            }
+            servo_publish_locked(live, angle);
+            live->range_valid = live->range_open = 0;
+            live->front_distance_cm = 0;
+            live->scan_phase = 1;
+            uint8_t request = live->probe_request_seq;
+            bool wanted = request != live->probe_result_seq && live->motor_stopped && !live->motion_busy;
+            bool early = live->probe_early;
+            robot_state_unlock();
+            quiet_streak = 0;
+            if (!wanted || request != probe_request)
+            {
+                /* New request (or the car is not standing still): start the
+                 * batch again; never mix pings from two requests. */
+                if (scan.waiting) ultrasonic_cancel();
+                scan.waiting = 0;
+                probe_pings = 0;
+                probe_request = request;
+            }
+            if (wanted && (int32_t)(now - ready_ms) >= 0)
+            {
+                INT probe_cm = -1;
+                bool complete = false;
+                if (scan.waiting) complete = ultrasonic_poll((uint32_t)us, &probe_cm);
+                else if (robot_ultrasonic_begin((uint32_t)us)) scan.waiting = 1;
+                if (complete)
+                {
+                    scan.waiting = 0;
+                    probe_raw[probe_pings++] = probe_cm == ULTRASONIC_NO_RETURN ? SCAN_RAW_NO_RETURN
+                        : probe_cm > 400 ? 400U : probe_cm > 0 ? (uint16_t)probe_cm : SCAN_RAW_FAULT;
+                    robot_diagnostics_sonar_raw(now, angle, !early ? 3U : angle % 30U ? 2U : 1U, probe_cm, probe_pings);
+                    /* A scan batch may end after three echoes within 2 cm. */
+                    bool agree = early && probe_pings == 3U;
+                    for (unsigned i = 0; agree && i < 3U; ++i)
+                        agree = probe_raw[i] >= 1U && probe_raw[i] <= 400U &&
+                                probe_raw[i] + 2U >= probe_raw[0] && probe_raw[0] + 2U >= probe_raw[i];
+                    if (probe_pings >= AVOID_PROBE_PINGS || agree)
+                    {
+                        robot_state_lock();
+                        RobotState *out = robot_state_get();
+                        if (out->probe_hold && out->probe_request_seq == request && out->probe_head_deg == angle &&
+                            authorization == ultrasonic_authorization_generation())
+                        {
+                            for (unsigned i = 0; i < AVOID_PROBE_PINGS; ++i)
+                                out->probe_cm[i] = i < probe_pings ? probe_raw[i] : SCAN_RAW_FAULT;
+                            out->probe_count = probe_pings;
+                            out->probe_timestamp_ms = now;
+                            out->probe_result_seq = request;
+                        }
+                        robot_state_unlock();
+                        probe_pings = 0;
+                    }
+                    ready_ms = now + 60U;
+                }
+            }
+            (void)tk_dly_tsk(2);
+            continue;
+        }
+        if (probe_owned)
+        {
+            /* Released: recentre and require a fresh forward median. */
+            unsigned delta = angle > 90U ? angle - 90U : 90U - angle;
+            probe_owned = false;
+            ultrasonic_cancel();
+            memset(&scan, 0, sizeof(scan));
+            angle = 90;
+            servo_publish_locked(live, angle);
+            live->range_valid = live->range_open = 0;
+            live->scan_phase = 0;
+            robot_state_unlock();
+            ready_ms = now + (delta ? AVOID_SETTLE_BASE_MS + AVOID_SETTLE_PER_DEG_MS * delta : 0U);
+            (void)tk_dly_tsk(2);
+            continue;
+        }
+#endif
         live->servo_pwm_status = pwm_status;
         live->servo_pulse_us = pulse;
         if (scan.stage) {
@@ -375,8 +487,10 @@ void perception_task(INT code, void *arg)
             }
             robot_state_unlock();
         }
-        /* With the width sweep the bench scan request moves the wheels instead. */
-        if (!ROBOT_WIDTH_SWEEP && !scan.stage && !scan.waiting && robot_scan_owned(&s, s.scan_request_sequence) &&
+        /* Bench image: the scan request moves the wheels (width sweep) instead.
+         * Mission image: head scans are disarmed diagnostics only; the mission
+         * obstacle stop uses the width sweep (robot_scan_owned excludes it). */
+        if (!ROBOT_WIDTH_SWEEP_BENCH && !scan.stage && !scan.waiting && robot_scan_owned(&s, s.scan_request_sequence) &&
             s.scan_request_sequence != request_sequence)
         {
             request_sequence = s.scan_request_sequence;
@@ -451,7 +565,16 @@ void perception_task(INT code, void *arg)
                                     scan.stage ? scan.attempts + 1U : 1U);
         if (!scan.stage)
         {
-            bool isolated_miss = ROBOT_MQTT_MANUAL_TEST && cm == ULTRASONIC_NO_RETURN &&
+#if ROBOT_ADAPTIVE_BYPASS
+            /* On a bypass leg one missing echo keeps the previous range for
+             * up to 200 ms (as on the bench); three clean no-returns in a row
+             * are reported as "nothing in range", which is not a distance. */
+            bool leg = s.is_running && s.avoid_guard == AVG_LEG;
+            quiet_streak = cm == ULTRASONIC_NO_RETURN ? (quiet_streak < 3U ? quiet_streak + 1U : 3U) : 0U;
+#else
+            bool leg = false;
+#endif
+            bool isolated_miss = (ROBOT_MQTT_MANUAL_TEST || leg) && cm == ULTRASONIC_NO_RETURN &&
                 scan.failures == 0U && scan.count == 3U;
             if (cm > 0)
             {
@@ -492,6 +615,9 @@ void perception_task(INT code, void *arg)
                 median = 0;
             }
             out->range_valid = median != 0;
+#if ROBOT_ADAPTIVE_BYPASS
+            out->range_open = current && !median && quiet_streak >= 3U;
+#endif
             out->front_distance_cm = median;
             out->obstacle_detected = median != 0 && median <= 25U;
             if (!provisional) out->range_timestamp_ms = now;

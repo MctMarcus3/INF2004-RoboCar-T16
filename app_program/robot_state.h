@@ -137,6 +137,13 @@ typedef struct
     unsigned int manual_result : 4; /* command result or robot-side stop */
     uint16_t manual_result_sequence;
     unsigned int manual_stop_reason : 4;
+    /* Mission evidence (12 Nov 2026), reported as command_outcome diagnostics
+     * (opcode 3): 8 + manual_stop_reason for watchdog/GP21 stops, 24 +
+     * sweep_reason when a mission sweep ends, nav_event (40..53) for the
+     * navigation fault that stopped the mission. */
+    unsigned int nav_event : 6;
+    uint8_t nav_event_seq;
+    uint8_t sweep_event_seq;
     uint32_t manual_stop_ms;
     /* Revision 2: 0 absent, 1..101 -> first fine angle 30..130 degrees.
      * Five medians at 5-degree spacing; never measured shaft positions. */
@@ -157,6 +164,10 @@ typedef struct
     /* Bench wheel-assisted width sweep (width_sweep.c). The navigation task
      * owns the sequence; perception owns the servo/sonar and publishes pings. */
     unsigned int sweep_active : 1;
+    unsigned int sweep_mission : 1;         /* the active sweep belongs to the autonomous mission */
+    unsigned int sweep_imu_ok : 1;          /* sweep_imu_heading_cd is a fresh, valid IMU heading */
+    uint16_t sweep_imu_heading_cd;          /* IMU compass heading for sweep turns, 0..35999 */
+    unsigned int sweep_mission_pending : 1; /* mission obstacle stop requests a width sweep */
     unsigned int sweep_sampling : 1; /* perception pings at sweep_head_deg */
     unsigned int sweep_head_deg : 8;
     unsigned int sweep_phase : 3;
@@ -166,6 +177,42 @@ typedef struct
     signed int sweep_ping_x2 : 8; /* sensor lateral of the last processed ping, mm / 2 (-90..90) */
     uint16_t sweep_ping_seq;
     uint32_t sweep_epoch;
+    /* Navigation-directed sonar probes (adaptive bypass, avoid_logic.c).
+     * Navigation owns the request fields, perception the result fields. */
+    unsigned int probe_hold : 1;     /* head held at probe_head_deg; forward range is not published */
+    unsigned int probe_early : 1;    /* a batch may end after three agreeing echoes */
+    unsigned int probe_head_deg : 8; /* commanded 30..150, not a measured bearing */
+    uint8_t probe_request_seq;       /* one settled batch per new value */
+    uint8_t probe_result_seq;        /* batch finished for this request */
+    unsigned int probe_count : 3;    /* pings in the batch, 0..5 */
+    uint16_t probe_cm[5];            /* per ping: 0 fault, 1..400 cm, 401 clean no-return */
+    uint32_t probe_timestamp_ms;
+    /* Forward "nothing in range": three clean no-return pings in a row. Not a
+     * distance and not range_valid; only bypass legs may move on it. */
+    unsigned int range_open : 1;
+    /* Adaptive bypass status (navigation owned; reported as command_outcome
+     * diagnostics 33..39 and 54..56, see avoid_logic.h). */
+    unsigned int avoid_state : 5;     /* AvoidState */
+    unsigned int avoid_side : 2;      /* 0 none, 1 left, 2 right */
+    unsigned int avoid_plan : 3;      /* AvoidPlan */
+    unsigned int avoid_guard : 3;     /* AvoidGuard: what the motion gate may allow */
+    unsigned int avoid_reason : 5;    /* AvoidReason: why it stopped or what it decided */
+    unsigned int avoid_confidence : 2; /* profile: 0 none, 1 low, 2 medium, 3 high */
+    unsigned int avoid_width_state : 2; /* 0 unresolved, 1 upper bound only */
+    unsigned int avoid_left : 3;      /* AvoidSideEvidence */
+    unsigned int avoid_right : 3;
+    unsigned int avoid_peek_class : 2; /* last look: 0 unknown, 1 blocked, 2 clear */
+    unsigned int avoid_peek_kind : 2;  /* 1 lane ahead, 2 crossing lane, 3 sideways lane */
+    unsigned int avoid_peek_cm : 9;    /* nearest echo of the last look, 0 none */
+    unsigned int avoid_closest_cm : 9; /* measured: nearest forward return at the stop */
+    unsigned int avoid_closest_deg : 8; /* commanded bearing of that return */
+    unsigned int avoid_line_early : 1; /* a line was seen before the expected window */
+    uint16_t avoid_width_max_mm;      /* estimate: flat-face upper bound, 0 unavailable */
+    int16_t avoid_lateral_mm;         /* estimate (odometry): car centre from the line */
+    int16_t avoid_along_mm;           /* estimate (odometry): axle past the stop point */
+    uint16_t avoid_edge_lo_mm, avoid_edge_hi_mm; /* near edge lies in (lo, hi] from the line; hi 0 = unknown */
+    uint16_t avoid_end_lo_mm, avoid_end_hi_mm;   /* far end lies in (lo, hi] past the stop; hi 0 = unknown */
+    uint8_t avoid_event_seq;          /* increments when avoid_reason is set */
 } RobotState;
 
 BOOL robot_state_init(void);
