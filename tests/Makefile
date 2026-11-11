@@ -225,7 +225,7 @@ test_obstacle_profiling: test_obstacle_profiling.c ../app_program/obstacle_profi
 all: test_servo_output test_scan_scheduler
 all: test_width_sweep
 test_width_sweep: test_width_sweep.c ../app_program/width_sweep.c ../app_program/motion_plan.c ../app_program/fixed_math.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_MQTT_MANUAL_TEST=1 $^ -lm -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_MQTT_MANUAL_TEST=1 -DSWEEP_CAL_SCALE_PERMILLE=1000 -DSWEEP_CAL_OFFSET_MM=0 $^ -lm -o $@
 test_servo_output: test_servo_output.c ../app_program/servo.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -include stubs/servo_mmio.h $^ -o $@
 

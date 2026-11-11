@@ -51,17 +51,22 @@ def analyse(path):
             left0, right0 = window[0]["left_distance_mm"], window[0]["right_distance_mm"]
             reversed_mm = -((stop["left_distance_mm"] - left0) + (stop["right_distance_mm"] - right0)) / 2
             u0, u1 = window[0]["uptime_ms"], stop["uptime_ms"]
-            logged = [(r["f"]["raw_cm"], r["f"]["attempt"]) for r in rows[start:end + 60]
+            logged = [(r["f"]["raw_cm"], r["f"]["attempt"], r["f"]["angle_deg"]) for r in rows[start:end + 60]
                       if r.get("diag") == "raw_echo" and r["f"]["phase"] == 3 and u0 - 100 <= r["up"] <= u1 + 100]
             # Firmware decision for ping k arrives with ping k+1 (attempt field):
             # f face, P past-edge, a ambiguous, R reference reset, - ignored.
             letters = {1: "f", 2: "P", 3: "a", 4: "R", 5: "-"}
+            # From 12 Nov firmware the angle field carries the previous ping's
+            # sensor lateral position (90 + mm/2); shown as @mm.
+            positions = "--positions" in sys.argv
             shown = [f"{cm}{letters.get(logged[k + 1][1], '?') if k + 1 < len(logged) else ''}"
-                     for k, (cm, _) in enumerate(logged)]
+                     + (f"@{(logged[k + 1][2] - 90) * 2:+d}" if positions and k + 1 < len(logged) else "")
+                     for k, (cm, _, _) in enumerate(logged)]
             print(f"   {side} pass: reversed {reversed_mm:.0f} mm, {len(logged)} logged pings "
                   f"(cm + decision; 0 = no echo): {' '.join(shown)}")
 
 
 if __name__ == "__main__":
     for name in sys.argv[1:]:
-        analyse(name)
+        if not name.startswith("--"):
+            analyse(name)

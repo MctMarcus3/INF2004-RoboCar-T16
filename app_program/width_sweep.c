@@ -92,6 +92,10 @@ int32_t width_sweep_width_mm(const int32_t edge_x_mm[2], const uint16_t edge_cm[
     int32_t left_tail = (int32_t)edge_cm[1] * 10 * SWEEP_TAIL_PERMILLE / 1000;
     return (edge_x_mm[0] - right_tail) - (edge_x_mm[1] + left_tail);
 }
+int32_t width_sweep_calibrated_mm(int32_t geometric_mm)
+{
+    return (int32_t)(((int64_t)geometric_mm - SWEEP_CAL_OFFSET_MM) * 1000 / SWEEP_CAL_SCALE_PERMILLE);
+}
 static unsigned health(const WidthSweep *w, const RobotState *s, uint32_t now)
 {
     if (s->control_epoch != w->epoch || !s->diagnostic_scan || s->manual_override || s->is_running ||
@@ -136,7 +140,7 @@ static void finish(WidthSweep *w, RobotState *s, uint32_t now, unsigned reason, 
         return;
     }
     unsigned edges = (w->resolved & 1U) + ((w->resolved >> 1) & 1U);
-    int32_t width = edges == 2U ? width_sweep_width_mm(w->edge_x_mm, w->edge_cm) : 0;
+    int32_t width = edges == 2U ? width_sweep_calibrated_mm(width_sweep_width_mm(w->edge_x_mm, w->edge_cm)) : 0;
     bool valid = edges == 2U && width > 0 && width <= 8000;
     s->apparent_width_cm = valid ? (unsigned)((width + 5) / 10) : 0U;
     if (s->apparent_width_cm > 800U) s->apparent_width_cm = 800U;
@@ -202,8 +206,9 @@ static void begin_side(WidthSweep *w, RobotState *s, uint32_t now, MotionRequest
     enter(w, s, SWEEP_TURN_OUT, now);
 }
 /* Predicted face reading (mm) at sensor forward position y from the fitted line. */
-static int32_t face_predicted_mm(const WidthSweep *w, int32_t y)
+static int32_t face_predicted_mm(const WidthSweep *w, int32_t y, int32_t *slope_out)
 {
+    if (slope_out) *slope_out = -1000;
     unsigned n = w->face_count < SWEEP_MEDIAN_PINGS ? w->face_count : SWEEP_MEDIAN_PINGS;
     int64_t sy = 0, sc = 0;
     for (unsigned i = 0; i < n; ++i)
@@ -223,8 +228,13 @@ static int32_t face_predicted_mm(const WidthSweep *w, int32_t y)
     }
     /* Slope in 1/1000: physics says about -1000 (reading grows as y falls). */
     int64_t slope = n >= 3U && sxx >= 15 * 15 * (int64_t)n / 4 ? sxy * 1000 / sxx : -1000;
-    if (slope > -400) slope = -400;
-    if (slope < -1600) slope = -1600;
+    /* Odometry is calibrated (0.86), so the mirror echo tracks the sensor's
+     * forward travel almost 1:1. The fit only keeps pings near its own line,
+     * so a loose clamp (-0.4) let jitter flatten it until real face readings
+     * fell outside it and drifted into a false edge. */
+    if (slope > SWEEP_SLOPE_MIN_PERMILLE) slope = SWEEP_SLOPE_MIN_PERMILLE;
+    if (slope < SWEEP_SLOPE_MAX_PERMILLE) slope = SWEEP_SLOPE_MAX_PERMILLE;
+    if (slope_out) *slope_out = (int32_t)slope;
     return (int32_t)(mc + slope * ((int64_t)y - my) / 1000);
 }
 /* Shift one classified ping into the history and its position ring. */
@@ -236,11 +246,64 @@ static void classify(WidthSweep *w, int32_t x, bool past)
     w->cls_next = (w->cls_next + 1U) % 5U;
     w->history = ((w->history << 1) | (past ? 1U : 0U)) & 31U;
 }
+static int16_t clamp16(int32_t v)
+{
+    return (int16_t)(v < -30000 ? -30000 : v > 30000 ? 30000 : v);
+}
+/* Remember a non-background ping with the face line predicted for it before it
+ * was seen, for the corner-onset search when an edge triggers. */
+static void remember(WidthSweep *w, int32_t x, int32_t y, int cm, int32_t predicted, int32_t slope)
+{
+    unsigned at = w->ring_count % SWEEP_ONSET_RING;
+    w->ring_x_mm[at] = clamp16(x);
+    w->ring_y_mm[at] = clamp16(y);
+    w->ring_c_mm[at] = clamp16(cm * 10);
+    w->ring_ref_mm[at] = clamp16(predicted);
+    w->ring_slope[at] = clamp16(slope);
+    if (w->ring_count < 60000U) ++w->ring_count;
+}
+/* Corner onset. Past a flat face's edge the box corner keeps echoing for a few
+ * cm, with readings rising faster than the face line, before the jump to the
+ * background (bench 12 Nov: 21 cm box, runs 3/4). Some passes have no such
+ * zone and the echo drops straight out at the edge (run 2). Freeze the face
+ * line (its level, physical slope) from SWEEP_ONSET_LAG pings before the
+ * trigger and walk back from the
+ * trigger: the onset is the earliest ping from which at least 80 % of the
+ * pings read SWEEP_ONSET_EXCESS_MM above that frozen line, over at least
+ * SWEEP_ONSET_MIN_PINGS pings (single-cm jitter never sustains that).
+ * Returns false when there is no sustained corner zone (edge = the jump). */
+static bool corner_onset(const WidthSweep *w, int32_t *x_out, uint16_t *cm_out)
+{
+    unsigned n = w->ring_count < SWEEP_ONSET_RING ? w->ring_count : SWEEP_ONSET_RING;
+    if (n < SWEEP_ONSET_MIN_PINGS + 2U) return false;
+    unsigned lag = n - 1U < SWEEP_ONSET_LAG ? n - 1U : SWEEP_ONSET_LAG;
+    unsigned ref = (w->ring_count - 1U - lag) % SWEEP_ONSET_RING;
+    unsigned hits = 0, found = 0;
+    for (unsigned m = 1; m < lag; ++m)
+    {
+        unsigned at = (w->ring_count - m) % SWEEP_ONSET_RING;
+        /* Physical face slope (-1 with calibrated odometry): a fitted slope
+         * extrapolated this far drifted by more than the excess under jitter. */
+        int32_t frozen = w->ring_ref_mm[ref] - (w->ring_y_mm[at] - w->ring_y_mm[ref]);
+        bool high = w->ring_c_mm[at] - frozen >= SWEEP_ONSET_EXCESS_MM;
+        if (high) ++hits;
+        if (high && m >= SWEEP_ONSET_MIN_PINGS && hits * 5U >= m * 4U) found = m;
+    }
+    if (!found) return false;
+    unsigned first = (w->ring_count - found) % SWEEP_ONSET_RING;
+    unsigned before = (w->ring_count - found - 1U) % SWEEP_ONSET_RING;
+    *x_out = (w->ring_x_mm[before] + w->ring_x_mm[first]) / 2;
+    *cm_out = (uint16_t)((w->ring_c_mm[before] + 5) / 10);
+    return true;
+}
 static void ping(WidthSweep *w, RobotState *s, int cm)
 {
     int32_t x = sensor_x_mm(w), y = sensor_y_mm(w);
+    int32_t predicted = 0, slope = -1000;
     bool past = false;
     s->sweep_ping_class = SWEEP_PING_NONE;
+    /* Logged with the raw echo (angle field) so bench logs carry the position. */
+    s->sweep_ping_x2 = x / 2 < -90 ? -90 : x / 2 > 90 ? 90 : x / 2;
     if (cm > 0 && !w->seen_face)
     {
         /* First face echo: near the stopped forward range at the start. */
@@ -252,7 +315,8 @@ static void ping(WidthSweep *w, RobotState *s, int cm)
     }
     else if (cm > 0)
     {
-        int32_t delta = cm * 10 - face_predicted_mm(w, y);
+        predicted = face_predicted_mm(w, y, &slope);
+        int32_t delta = cm * 10 - predicted;
         past = delta >= SWEEP_STEP_MM;
         if (delta < -SWEEP_FACE_BELOW_MM)
         {
@@ -261,11 +325,17 @@ static void ping(WidthSweep *w, RobotState *s, int cm)
             w->face_count = 0;
             w->face_q_next = 0;
             w->history = 0;
+            w->ring_count = 0;
             s->sweep_ping_class = SWEEP_PING_RESET;
         }
         else if (!past && delta > SWEEP_FACE_ABOVE_MM)
         {
-            /* Ambiguous: not face evidence, and not past-edge evidence either. */
+            /* Ambiguous (corner echo or jitter): not face evidence and never
+             * fed to the fit; kept for the corner-onset search. Still short
+             * of the background, so a plain jump edge is placed after it. */
+            if (w->face_count >= 3U) remember(w, x, y, cm, predicted, slope);
+            w->face_x_mm = x;
+            w->last_face_cm = (uint16_t)cm;
             classify(w, x, false);
             s->sweep_ping_class = SWEEP_PING_AMBIGUOUS;
             return;
@@ -282,6 +352,8 @@ static void ping(WidthSweep *w, RobotState *s, int cm)
     }
     if (!past)
     {
+        if (w->seen_face && w->face_count >= 3U && s->sweep_ping_class != SWEEP_PING_RESET)
+            remember(w, x, y, cm, predicted, slope);
         w->seen_face = 1;
         w->last_face_cm = (uint16_t)cm;
         w->face_x_mm = x;
@@ -314,8 +386,28 @@ static void ping(WidthSweep *w, RobotState *s, int cm)
          * or the oldest past-edge ping within the 3-of-5 window. */
         unsigned age = pair ? 1U : oldest;
         unsigned at = (w->cls_next + 5U - 1U - age) % 5U;
-        w->edge_x_mm[w->side] = (w->cls_face_x_mm[at] + w->cls_x_mm[at]) / 2;
-        w->edge_cm[w->side] = w->cls_face_cm[at];
+        int32_t edge = (w->cls_face_x_mm[at] + w->cls_x_mm[at]) / 2, onset;
+        uint16_t edge_cm = w->cls_face_cm[at], onset_cm;
+        /* Sensor x grows to the right: the right edge lies at larger x. */
+        int outward = w->side ? -1 : 1;
+        if (corner_onset(w, &onset, &onset_cm) && (onset - edge) * outward < 0)
+        {
+            edge = onset;
+            edge_cm = 0; /* the onset is the edge itself: no echo tail to remove */
+            (void)onset_cm;
+        }
+        /* The sonar faced the box at the start (x = 0), so an edge on the start
+         * line or behind it is a stray far echo (bench 12 Nov run 5: 25 -> 53,
+         * 52 cm after 5 cm of travel). Discard the evidence and keep going. */
+        if (edge * outward < SWEEP_EDGE_MIN_MM)
+        {
+            w->history = 0;
+            w->ring_count = 0;
+            s->sweep_ping_class = SWEEP_PING_IGNORED;
+            return;
+        }
+        w->edge_x_mm[w->side] = edge;
+        w->edge_cm[w->side] = edge_cm;
         w->resolved |= 1U << w->side;
     }
 }
@@ -352,8 +444,11 @@ void width_sweep_step_locked(WidthSweep *w, RobotState *s, uint32_t now, MotionR
         w->face_count = 0;
         w->face_q_next = 0;
         w->cls_next = 0;
+        w->ring_count = 0;
         w->ping_sequence = s->sweep_ping_seq;
         s->sweep_sampling = 1;
+        w->reverse_dsum_mm = s->right_distance_mm - s->left_distance_mm;
+        w->hold_dcms = 0;
         emit(w, out, MOTION_SPEED, -SWEEP_REVERSE_DCMS, 0);
         enter(w, s, SWEEP_REVERSE, now);
         return;
@@ -366,7 +461,24 @@ void width_sweep_step_locked(WidthSweep *w, RobotState *s, uint32_t now, MotionR
         }
         int32_t reversed = -((s->left_distance_mm - w->reverse_left_mm) +
                              (s->right_distance_mm - w->reverse_right_mm)) / 2;
-        if (!(w->resolved & (1U << w->side)) && reversed < SWEEP_MAX_REVERSE_MM) break;
+        if (!(w->resolved & (1U << w->side)) && reversed < SWEEP_MAX_REVERSE_MM)
+        {
+            /* Heading hold: positive error means the right wheel has gone back
+             * less than the left, so drive it back faster and the left slower. */
+            int32_t error = (s->right_distance_mm - s->left_distance_mm) - w->reverse_dsum_mm;
+            int32_t c = error * SWEEP_HOLD_GAIN_DCMS_PER_MM;
+            if (c > SWEEP_HOLD_MAX_DCMS) c = SWEEP_HOLD_MAX_DCMS;
+            if (c < -SWEEP_HOLD_MAX_DCMS) c = -SWEEP_HOLD_MAX_DCMS;
+            if (c != w->hold_dcms)
+            {
+                w->hold_dcms = (int16_t)c;
+                emit(w, out, MOTION_SPEED, 0, 0);
+                out->left_dcms = -SWEEP_REVERSE_DCMS + c;
+                out->right_dcms = -SWEEP_REVERSE_DCMS - c;
+                return;
+            }
+            break;
+        }
         s->sweep_sampling = 0;
         emit(w, out, MOTION_STOP, 0, 0);
         enter(w, s, SWEEP_STOPPING, now);

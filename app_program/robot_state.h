@@ -163,6 +163,7 @@ typedef struct
     unsigned int sweep_reason : 4;
     signed int sweep_ping_cm : 10; /* last ping: cm, -1 fault, -2 clean no-return */
     unsigned int sweep_ping_class : 3; /* firmware decision for the last processed ping */
+    signed int sweep_ping_x2 : 8; /* sensor lateral of the last processed ping, mm / 2 (-90..90) */
     uint16_t sweep_ping_seq;
     uint32_t sweep_epoch;
 } RobotState;

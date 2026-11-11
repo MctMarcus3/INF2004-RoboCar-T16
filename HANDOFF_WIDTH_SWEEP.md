@@ -2,6 +2,86 @@
 
 Continue from here on any machine. Full design notes: [docs/WIDTH_SIDEWAYS_SWEEP.md](docs/WIDTH_SIDEWAYS_SWEEP.md).
 
+## Update 12 Nov 2026 (MacBook session)
+
+Bench image rebuilt, SHA-256 `fa0baa0149c49fc9c1a130ee4b532be9e76f2394b72da8ef6a8bc83fe119ba31`
+(mission `02acc9a9...`, line test `898b057f...` rebuilt only because the release check hashes
+`width_sweep.c`; neither compiles the sweep). **Host-tested, not yet run on the robot.**
+
+From sets g and h: clean runs read 21-22 cm repeatably (the edge fires at the background
+jump, about 5 cm past each true edge), and the 15/16/15 cm runs were false early right
+edges from +3/+4 cm jitter. Changes in `app_program/width_sweep.*`:
+
+- past-edge threshold 3 cm -> **8 cm** (`SWEEP_STEP_MM` 80);
+- tail 12 -> **110 per mille** of the range before the jump (refit from g1/h1);
+- fitted slope clamp -1.6..-0.4 -> **-1.3..-0.7** (jitter flattened the line, it lost lock);
+- ambiguous (corner) pings move the edge bookkeeping, so the edge sits at the jump;
+- reverse limit 48 -> **56 cm** (reach for a 20 cm face slightly off-centre).
+
+Test: box 11.8 cm at **20-22 cm**, wall >= 30 cm behind, 70 cm free behind the robot,
+5 runs; then a second box width. Refit formula in docs/WIDTH_SIDEWAYS_SWEEP.md.
+New regression in `tests/test_width_sweep.c` (face jitter) fails on the old rule.
+
+## Update 12 Nov 2026, calibrated (current)
+
+15 deg image `cbfec3f0`, robot re-centred before every scan, start 19-20 cm
+(`2026-11-12-15deg.jsonl` from 13:57): 12.5 cm box 13, 13, 13, 14, 15 cm (mean 13.6, edges
+balanced to 1 cm); 21.5 cm box 21, 21, 24, 20, 22 cm (mean 21.6). Runs without
+re-centring drifted off-centre and gave partial or far-too-small widths (5-11 cm).
+Current bench image `c83b1a7722924304eab3ccfcd400b6037d1f792c27ab77c6ca163784e8c6c3e9` adds
+the two-box calibration: published = (geometric - 25 mm) * 1000 / 889 (both means map to
+12.4 / 21.4 cm). Mission `ab06088e...` and line test `898b057f...` rebuilt clean (the
+shared RobotState gained `sweep_ping_x2`; neither image uses the sweep).
+**Bench procedure:** box square, centred within 1 cm, sonar 19-21 cm away, wall >= 30 cm
+behind the box, ~90 cm free behind the robot, re-centre before every scan, report the
+median of 5 scans. Not yet checked on the robot after calibration.
+
+## Update 12 Nov 2026, 15 deg passes
+
+Heading-hold image (`2026-11-12-heading-hold.jsonl`): both passes now about 20-22 deg
+(symmetric), widths 12.5 cm box 16/19/18 (+2 early-stray runs at 11), 21 cm box 22/23/24/22.
+The excess over true width was still larger for the smaller box (+6.3 vs +3.2 cm), the
+pattern seen whenever the sonar aims toward the box side. Bench image
+`cbfec3f0f9acba225792b03c0986f28057727c03e7c46fdc4adf56ce994f0d8d`: both turns 12.5 deg
+commanded (about 15 deg, the angle at which the right pass matched both boxes before the
+hold), reverse limit 800 encoder mm (about 69 cm), onset look-back 60 pings, no tail on
+onset edges. Reach about +/-14 cm: centre a 21 cm box within about 1 cm.
+
+## Update 12 Nov 2026, heading hold
+
+Aim test (`2026-11-12-aim-test.jsonl`, `-left-matched-21cm.jsonl`): with 17 deg turns the
+right edges matched both boxes (12.5 cm: about +60..+74 mm, 21 cm: +92..+110 mm) but the
+left edges stayed 2.5-4 cm out. Face-echo growth per mm of lateral travel gave a real body
+angle of about 15 deg on every right pass and about 30 deg on every left pass (both
+commanded 17 deg), and earlier logs showed the heading drifting the same way while
+reversing: the car curves in reverse, aiming the left pass at the box. Bench image
+`4b84ccb0fc128bf7189e9a89f81de4097517ced5586e4c3a6aa84f466464b628` adds a heading hold
+during the reverse (keeps right-minus-left encoder travel constant, 2 mm/s per mm, max
+15 mm/s) and widens the face band to +2 cm. New sim case: right wheel 8 % slow in reverse
+(fails without the hold, including the never-nearer-than-start check).
+
+## Update 12 Nov 2026, aim test
+
+Onset-rule image measured the 12.5 cm box as 27, 28, 26, 27 cm and the 21 cm box as
+27, 24, 24, 25, 24 cm: the edge was where the echo faded near 45-55 cm range, not
+at the box (`2026-11-12-onset-rule*.jsonl`). Hypothesis: the 30 deg body turns left
+the sonar aimed 5-14 deg toward the box side, keeping the corner in the beam.
+Aim-test bench image `6fee25a6246c1e7caaeea294d253fb42fa9c4557d633357c9cb168fd90461393`:
+turns 17 / 25 deg commanded (about 19 / 28 deg, matching the head), reverse limit
+720 encoder mm (about 62 cm), time cap 60 s. Mission and line-test images unchanged.
+Pass criterion: the two boxes read about 8.5 cm apart. If not, build the step method
+(turn, short reverse, turn back square, ping with the head at 90).
+
+## Update 12 Nov 2026, afternoon (corner-onset rule)
+
+21 cm box with the morning image (jump rule, 110 per mille): 12, 21, 19, 8 cm
+(`validation/width-sweep-bench/2026-11-12-jump-rule.jsonl`). New bench image SHA-256
+`838727e1d90bf95e56fb7bebeea77de58c2c2252c5c30e13e1a485b54985950f` (line test `9076423a...`,
+mission unchanged `02acc9a9...`): edge at the corner onset when the readings rise in a
+sustained zone before the jump, otherwise at the jump; tail back to 12 per mille; edges
+within 2 cm of the start line rejected as strays; raw-echo angle field now carries each
+ping's lateral position (`sweep_analyse.py --positions`). Host-tested only.
+
 ## Where things stand
 
 - **Goal:** accurate width of a flat box (test box 11.8 cm) with the HC-SR04.

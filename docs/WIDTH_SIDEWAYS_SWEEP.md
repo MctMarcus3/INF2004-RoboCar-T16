@@ -37,21 +37,39 @@ With `robocar_mqtt_bench.uf2`, **Scan while stopped** now moves the wheels:
 
 The face reading changes linearly with the sonar's forward position while the
 robot backs away. Each ping is compared with a least-squares line through the
-last 8 face readings (slope clamped to -1.6..-0.4, -1 when their span is short),
-so calibration error or a slight face tilt cannot make the reference drift.
-Past the edge the box corner echoes 3-13 cm long, as a step or over a few pings,
-and later the background jumps in. A ping is face if it is within -4/+1 cm of
-the line, past-edge if 3 cm or more above it (or a clean no-return), and
-ambiguous otherwise. A clearly nearer reading restarts the reference, because
-the mirror echo is always the nearest. An edge needs 2 past-edge pings in a row
-or 3 of the last 5 (after 6 face pings) and is placed at the first past-edge
-ping of that triggering evidence, i.e. at the corner onset, not the later wall
-jump. The sweep's odometry uses its own calibration (`SWEEP_ODOMETRY_PERMILLE`
-860, `SWEEP_TRACK_MM` 115): a 300 mm hand push read +349/+347 mm, and the
-measured track is 115 mm, not the configured 145. While a sweep runs, routine IMU and line diagnostics are
-paused so every sonar ping reaches the dashboard log. The tail is 7.8 % of the face range, from the hand test (2.1/2.6 cm at
-30 cm). Reach: faces up to about 20 cm wide when roughly centred. The sweep
-reverses at most 48 cm per side and finishes within 45 s (about 24 s typical).
+last 8 face readings (slope clamped to -1.3..-0.7, -1 when their span is short).
+A ping is face if it is within -4/+1 cm of the line, **past-edge only if it
+jumps 8 cm or more above it** (or a clean no-return), and ambiguous otherwise
+(corner echo or jitter: never fed to the fit). An edge triggers on 2 past-edge
+pings in a row or 3 of the last 5 (after 6 face pings). The edge is then placed
+at the **corner onset** when there is one, otherwise at the jump:
+
+- Corner onset: freeze the face level 32 pings before the trigger (physical
+  slope, reading grows 1:1 with travel) and walk back; the onset is the earliest
+  ping from which at least 80 % of 8 or more pings read 3.5 cm or more above it.
+- Start-line guard: the sonar faced the box at the start (x = 0), so an edge
+  less than 2 cm outward of the start line is a stray far echo; it is discarded
+  and the pass continues.
+- Width = right edge - left edge - 2 tails, tail = `SWEEP_TAIL_PERMILLE` (12, the
+  hand-test onset value) of the range at each edge.
+
+During a sweep the raw-echo `angle_deg` field carries the previous ping's
+sensor lateral position (`90 + mm / 2`, with the decision in `attempt`), so
+`tools/sweep_analyse.py --positions` shows where every logged ping was.
+
+History (21 cm box, 12 Nov 2026, jump rule with a 110 per mille tail): 12, 21,
+19 and 8 cm. Run 2's echo dropped out right at each edge (no corner zone, so the
+fixed tail over-corrected); runs 3/4 had a 3-5 cm corner zone before the jump
+(right); run 5 took a stray `25 -> 53, 52` pair 5 cm into the pass as the right
+edge. Before that (11.8 cm box, 11 Nov): a 3 cm threshold fired on oblique jitter
+and a loose slope clamp (-0.4) let the fitted line lose lock.
+
+Because the background jump confirms an edge, **keep the background at least 8 cm (better 30 cm)
+behind the face** and nothing within about 25 cm beside the box. The sweep's
+odometry uses its own calibration (`SWEEP_ODOMETRY_PERMILLE` 860,
+`SWEEP_TRACK_MM` 115). While a sweep runs, routine IMU and line diagnostics are
+paused so every sonar ping reaches the dashboard log. The sweep reverses at most
+56 cm per side and finishes within 45 s (about 30 s worst case in simulation).
 
 Safety: GP21, STOP, link or broker loss, encoder or servo faults, a stalled or
 blocked move, or the 45 s cap stop the wheels immediately and abort without a
@@ -67,18 +85,40 @@ behaviour: the sweep is compiled only into the bench image
 
 1. Flash `firmware/robocar_mqtt_bench.uf2`, reopen the dashboard and wait for
    live telemetry. Robot disarmed (STOP) and stopped, Auto scan off.
-2. Put the robot on a flat floor with about 60 cm free behind it and 25 cm to
-   each side. Place the box square and centred, 25-35 cm in front of the sonar.
+2. Put the robot on a flat floor with about 70 cm free behind it and 25 cm to
+   each side. Place the box square and centred, 20-22 cm in front of the sonar
+   (the tail was calibrated there), with the wall or background at least 30 cm
+   behind the box.
 3. Click **Scan while stopped**. Keep a hand near GP21.
 4. Read **Estimated object width** and the raw right/left edge offsets in the
    width line. Repeat five times without moving the box.
 
+## Current configuration and calibration (12 Nov 2026)
+
+- Turns 12.5 deg commanded on both passes (about 15 deg): with the head at its
+  ~19 deg limit the sonar points slightly away from the box, so the corner leaves
+  the beam at the edge. At 30 deg (or about 20 deg) it pointed toward the box side
+  and the edge read where the echo faded near 50 cm, whatever the box width.
+- Heading hold while reversing (the car curved in reverse, rotating the left
+  pass toward the box).
+- Two-box calibration: published width = (geometric - `SWEEP_CAL_OFFSET_MM` 25)
+  * 1000 / `SWEEP_CAL_SCALE_PERMILLE` 889, fitted to the 12.5 cm (13.6) and
+  21.5 cm (21.6) means. To refit, take the mean geometric width of 5 re-centred
+  scans of two known boxes A < B (published value with 1000 / 0) and set
+  SCALE = 1000 * (gB - gA) / (B - A), OFFSET = gA - A * SCALE / 1000.
+- Procedure: re-centre the box within 1 cm before every scan, sonar 19-21 cm
+  away, wall at least 30 cm behind the box, about 90 cm free behind the robot,
+  take the median of 5 scans. Reach is about +/-14 cm sideways.
+
 ## Recalibrating the tail
 
-If the known box reads consistently high or low by E cm, adjust
-`SWEEP_TAIL_PERMILLE` in `app_program/width_sweep.h`:
-`new = 78 + E * 10000 / (2 * range_mm)`, where `range_mm` is the typical edge
-range (about 450 mm for a box 30 cm away). Then rebuild with
+If the known box reads consistently high or low by E cm over five runs,
+adjust `SWEEP_TAIL_PERMILLE` in `app_program/width_sweep.h`:
+`new = 12 + E * 10000 / (2 * range_mm)`, where `range_mm` is the typical edge
+range (about 470 mm when starting 22 cm from the box). Keep the same start
+distance for calibration and assessment: the tail scales with range. Then check
+a second box of a different width; if it is off by a different amount the error
+is a scale (turn/odometry) error, not a tail. Then rebuild with
 `tools/build_full_system.ps1 -ManualTest -Publish`.
 
 Odometry geometry: `SWEEP_SENSOR_FORWARD_MM` (axle to sonar face, 78 mm) and

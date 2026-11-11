@@ -3,11 +3,12 @@
  * width. The echo model follows the bench measurements: a mirror echo at the
  * perpendicular distance while the sensor is in front of the face and within
  * about 20 degrees of square to it; a short corner tail (7.8 % of range) past
- * each edge with a 1 cm longer reading; otherwise the background wall.
+ * each edge (SWEEP_TAIL_PERMILLE of range) with a corner echo; otherwise the background.
  * No hardware is accessed. */
 #include "width_sweep.h"
 #include "robot_scan.h"
 #include "motion_plan.h"
+#include "ultrasonic.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -31,7 +32,11 @@ static uint32_t glitch_at_ms, glitch_ms; /* encoder_valid false for glitch_ms fr
 
 static int mix_zone; /* bench edge zone: alternate face/background just past the edge */
 static unsigned stray_every; /* bench: isolated echoes from objects beside the box */
-static int corner_mode; /* 1: +5 cm corner step past the edge; 2: gradual corner rise */
+static double reverse_mismatch; /* right wheel this fraction slower while reversing */
+static int jitter; /* bench set h: oblique face readings jump +3/+4 cm (31 34 32 34 35 34 38) */
+static int corner_mode; /* 1: +5 cm corner step past the edge; 2: gradual corner rise;
+                          3: bench 12 Nov runs 3/4, a 4 cm corner zone 4-8 cm above the face line */
+static int stray_pair_at = -1; /* bench 12 Nov run 5: two far echoes at this ping count */
 static double head_physical_deg(unsigned command)
 {
     /* Photo estimate: 30 -> 19 deg right, 90 -> 0, 150 -> 28 deg left. */
@@ -50,17 +55,36 @@ static int echo(const Scene *c, const Pose *p, unsigned head, unsigned *pings)
     {
         double tail = (SWEEP_TAIL_PERMILLE / 1000.0) * perpendicular;
         if (lateral <= half && stray_every && *pings % stray_every == 0U) return 75;
+        if (lateral <= half && stray_pair_at >= 0 &&
+            (*pings == (unsigned)stray_pair_at || *pings == (unsigned)stray_pair_at + 1U))
+            return 53;
+        if (lateral <= half && jitter)
+        {
+            static const int pattern[7] = {0, 3, 1, 3, 4, 3, 7};
+            return (int)lround(perpendicular / 10.0) + pattern[*pings % 7U];
+        }
         if (lateral <= half) return (int)lround(perpendicular / 10.0);
-        if (lateral <= half + tail) return (int)lround(perpendicular / 10.0) + 1;
-        /* Bench corner echo just past the edge: a step, or a gradual rise. */
-        double past = lateral - half - tail;
-        if (corner_mode == 1 && past <= 40.0) return (int)lround(perpendicular / 10.0) + 5;
-        if (corner_mode == 2 && past <= 40.0) return (int)lround(perpendicular / 10.0 + 1.0 + past / 5.0);
+        /* Corner echo past the true edge until the tail ends (bench: the jump to
+         * the background comes about 5 cm past the edge): face-like, a step,
+         * or a gradual rise. Both stay under the 8 cm past-edge threshold. */
+        double past = lateral - half;
+        if (corner_mode == 3 && lateral > half && past <= 40.0)
+            return (int)lround(perpendicular / 10.0 + 4.0 + past / 10.0);
+        if (corner_mode == 2)
+        {
+            /* Gradual rise: the tail is calibrated against the last reading
+             * before the jump (as on the bench), here the risen corner echo. */
+            double rising = perpendicular / 10.0 + 1.0 + past / 8.0;
+            if (past <= (SWEEP_TAIL_PERMILLE / 1000.0) * rising * 10.0) return (int)lround(rising);
+        }
+        else if (lateral <= half + tail)
+            return (int)lround(perpendicular / 10.0) + (corner_mode == 1 ? 5 : 1);
         /* Bench edge zone: 15 mm where face and background echoes alternate. */
         if (mix_zone && lateral <= half + tail + 15.0 && (*pings & 1U))
             return (int)lround(perpendicular / 10.0) + 1;
     }
     /* Negative background: a surface that many cm behind the face plane. */
+    if (c->background_cm == ULTRASONIC_NO_RETURN) return ULTRASONIC_NO_RETURN; /* nothing in range */
     if (c->background_cm < 0) return (int)lround(perpendicular / 10.0 - c->background_cm);
     return (int)c->background_cm;
 }
@@ -69,6 +93,7 @@ static double chassis_sign = SWEEP_CHASSIS_TURN_SIGN; /* physical robot */
 static double odometry_scale = SWEEP_ODOMETRY_PERMILLE / 1000.0; /* true mm per encoder mm */
 static double track_mm = SWEEP_TRACK_MM; /* physical wheel track */
 static RobotState state;
+static double max_reverse_drift_deg; /* heading change within any reverse leg */
 static WidthSweep sweep;
 
 static unsigned run(const Scene *c, int32_t *width_mm, unsigned *reason, uint32_t *duration)
@@ -91,6 +116,9 @@ static unsigned run(const Scene *c, int32_t *width_mm, unsigned *reason, uint32_
     assert(robot_scan_request_locked(&state));
     assert(width_sweep_start_locked(&sweep, &state, now));
     unsigned pings = 0, sweep_ping_due = 0, stopped_ticks = 10;
+    double reverse_heading = 0;
+    int reversing = 0;
+    max_reverse_drift_deg = 0;
     double min_range_mm = 1e9;
     for (unsigned tick = 0; tick < 3000U && state.sweep_active; ++tick, now += 20U)
     {
@@ -108,6 +136,8 @@ static unsigned run(const Scene *c, int32_t *width_mm, unsigned *reason, uint32_
         /* 1 dcms = 1 mm/s; one 20 ms release moves 0.02 mm per dcms. */
         /* Encoder-unit travel (the wheel loops close on encoder speed). */
         double dl = lt * 0.02, dr = rt * 0.02;
+        /* Bench 12 Nov: wheels diverge while reversing on equal targets. */
+        if (reverse_mismatch != 0.0 && lt < 0 && rt < 0) dr *= 1.0 - reverse_mismatch;
         /* Bench robot as measured: encoders over-read true travel (true = enc x
          * 0.86) and the real track is 115 mm; a positive planner turn rotates the
          * car physically right. */
@@ -122,6 +152,15 @@ static unsigned run(const Scene *c, int32_t *width_mm, unsigned *reason, uint32_
         state.left_distance_mm = (int32_t)lround(p.left);
         state.right_distance_mm = (int32_t)lround(p.right);
         stopped_ticks = (lt || rt) ? 0U : stopped_ticks + 1U;
+        if (sweep.phase == SWEEP_REVERSE)
+        {
+            if (!reversing) reverse_heading = p.heading;
+            reversing = 1;
+            double drift = fabs(p.heading - reverse_heading) * 180.0 / PI;
+            if (drift > max_reverse_drift_deg) max_reverse_drift_deg = drift;
+        }
+        else
+            reversing = 0;
         state.motor_stopped = stopped_ticks >= 8U;
         state.motion_busy = plan.active;
         state.motion_failed = plan.failed;
@@ -266,6 +305,66 @@ int main(void)
             assert(status == SCAN_COMPLETE && fabs(width - 118.0) <= 15.0);
         }
     corner_mode = 0;
+    /* 12 Nov bench (21 cm box): a sustained corner zone past the edge (runs 3/4)
+     * must give the onset, not the later jump; a clean drop-out at the edge
+     * (run 2) the edge itself; an early stray far pair (run 5) no edge. */
+    for (unsigned k = 0; k < 3U; ++k)
+    {
+        const struct { double width; int mode, pair; double background; } cases[] = {
+            /* 210 + a 4 cm corner zone is beyond the 15 deg passes' ~14 cm reach; with
+             * the sonar aimed slightly away from the box the corner drops out promptly. */
+            {118, 3, -1, 90}, {118, 3, -1, 90}, {210, 0, -1, ULTRASONIC_NO_RETURN},
+            {118, 0, -1, ULTRASONIC_NO_RETURN}, {210, 0, 30, 90}, {118, 0, 30, 90}};
+        for (unsigned i = 0; i < 6U; ++i)
+        {
+            corner_mode = cases[i].mode;
+            stray_pair_at = cases[i].pair;
+            /* 15 deg passes reach a 21 cm face only when centred within about 1.25 cm. */
+            double centre = cases[i].width > 170 ? centres[k] * 0.5 : centres[k];
+            Scene c = {cases[i].width, centre, 278, cases[i].background, 0, 0, 0};
+            int32_t width;
+            unsigned reason;
+            uint32_t duration;
+            unsigned status = run(&c, &width, &reason, &duration);
+            if (status != SCAN_COMPLETE || fabs(width - cases[i].width) > 15.0)
+                fprintf(stderr, "12 Nov case %u centre %.0f: status %u width %d\n", i, centre, status,
+                        (int)width);
+            assert(status == SCAN_COMPLETE && fabs(width - cases[i].width) <= 15.0);
+        }
+    }
+    corner_mode = 0;
+    stray_pair_at = -1;
+    /* 11 Nov bench set h: +3/+4 cm oblique jitter on the face fired the old 3 cm
+     * rule early (widths 15/16/15 cm for the 11.8 cm box). */
+    jitter = 1;
+    for (unsigned k = 0; k < 3U; ++k)
+    {
+        Scene c = {118, centres[k], 300, 87, 0, 0, 0};
+        int32_t width;
+        unsigned reason;
+        uint32_t duration;
+        unsigned status = run(&c, &width, &reason, &duration);
+        if (status != SCAN_COMPLETE || fabs(width - 118.0) > 15.0)
+            fprintf(stderr, "face jitter centre %.0f: status %u width %d\n", centres[k], status, (int)width);
+        assert(status == SCAN_COMPLETE && fabs(width - 118.0) <= 15.0);
+    }
+    jitter = 0;
+    /* 12 Nov bench: one wheel 8 % slower in reverse. The heading hold keeps the
+     * sweep straight, so the width stays right and the heading barely drifts. */
+    reverse_mismatch = 0.08;
+    for (unsigned k = 0; k < 3U; ++k)
+    {
+        Scene c = {118, centres[k], 278, 90, 0, 0, 0};
+        int32_t width;
+        unsigned reason;
+        uint32_t duration;
+        unsigned status = run(&c, &width, &reason, &duration);
+        if (status != SCAN_COMPLETE || fabs(width - 118.0) > 15.0 || max_reverse_drift_deg > 1.5)
+            fprintf(stderr, "reverse mismatch centre %.0f: status %u width %d drift %.2f deg\n", centres[k], status,
+                    (int)width, max_reverse_drift_deg);
+        assert(status == SCAN_COMPLETE && fabs(width - 118.0) <= 15.0 && max_reverse_drift_deg <= 1.5);
+    }
+    reverse_mismatch = 0.0;
     /* 11 Nov bench: a brief encoder glitch mid-sweep is tolerated; a long one aborts. */
     {
         Scene c = {118, 0, 300, 97, 0, 0, 0};
@@ -320,7 +419,7 @@ int main(void)
     }
     /* A face too wide for the reverse limit: partial result, no invented width. */
     {
-        Scene c = {400, 0, 380, 248, 0, 0, 0};
+        Scene c = {500, 0, 380, 248, 0, 0, 0}; /* 40 cm is within the 56 cm reverse reach */
         int32_t width;
         unsigned reason;
         uint32_t duration;

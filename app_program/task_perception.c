@@ -261,6 +261,9 @@ void perception_task(INT code, void *arg)
                     /* The navigation task classifies each ping within 20 ms; log
                      * the previous ping's decision with this one (attempt 1..5). */
                     unsigned decision = out->sweep_ping_class;
+                    /* Angle field during a sweep: the previous ping's sensor
+                     * lateral position, 90 + mm / 2 (head angle is fixed). */
+                    unsigned lateral = (unsigned)(90 + out->sweep_ping_x2);
                     if (out->sweep_active && out->sweep_sampling && out->sweep_epoch == epoch &&
                         authorization == ultrasonic_authorization_generation())
                     {
@@ -268,7 +271,7 @@ void perception_task(INT code, void *arg)
                         ++out->sweep_ping_seq;
                     }
                     robot_state_unlock();
-                    robot_diagnostics_sonar_raw(now, angle, 3U, sweep_cm,
+                    robot_diagnostics_sonar_raw(now, lateral, 3U, sweep_cm,
                                                 decision >= 1U && decision <= 5U ? decision : 5U);
                     ready_ms = now + 60U;
                 }

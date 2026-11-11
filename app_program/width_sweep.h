@@ -36,33 +36,61 @@
  * earlier reversed-turn reports). Turn requests and odometry heading use it so
  * the sweep reasons in physical directions. Set to 1 if the wiring is fixed. */
 #define SWEEP_CHASSIS_TURN_SIGN (-1)
-#define SWEEP_TURN_RIGHT_PASS_DDEG 300 /* turn left 30 deg, head right, reverse -> sensor moves right */
-#define SWEEP_TURN_LEFT_PASS_DDEG 300  /* turn right 30 deg, head left, reverse -> sensor moves left.
-                                          40 deg lost the face echo early on the bench (11 Nov). */
+/* Aim test, 12 Nov 2026: body turn matched to the head's travel so the sonar
+ * points square at the face (as in the accurate 11 Nov hand-slide test). With
+ * 30 deg both ways the sonar aimed 5-14 deg toward the box side, the corner
+ * stayed in the beam past the edge, and the "edge" was wherever the echo faded
+ * near 50 cm range: 12.5 cm box -> 27 cm, 21 cm box -> 24.8 cm. A commanded
+ * turn reads about 1.1x on the sweep odometry (30 -> 33 deg), so 17 / 25 give
+ * about 19 / 28 deg, the head's photo-estimated travel. */
+/* 12 Nov heading-hold run (12.5 cm box): with the car held straight, a 17 deg
+ * command put both passes at about 20-22 deg and the right edge, accurate when
+ * the reverse drift had brought it to about 15 deg, now overshot by 3-4 cm.
+ * The edge is sharp only when the sonar points square or slightly away from the
+ * box, so command 12.5 deg (about 15 deg) on both sides. */
+#define SWEEP_TURN_RIGHT_PASS_DDEG 125 /* turn left ~15 deg, head right, reverse -> sensor moves right */
+#define SWEEP_TURN_LEFT_PASS_DDEG 125  /* turn right ~15 deg, head left, reverse -> sensor moves left */
 #define SWEEP_HEAD_RIGHT_DEG 30U       /* commanded head angle for the right-edge pass */
 #define SWEEP_HEAD_LEFT_DEG 150U       /* commanded head angle for the left-edge pass */
 #define SWEEP_REVERSE_DCMS 60          /* 6 cm/s while sampling (about 2 mm lateral per ping) */
+/* Heading hold while reversing (12 Nov): the face echo's growth showed the body
+ * at about 15 deg on every right pass but about 30 deg on every left pass with
+ * the same 17 deg turn, and earlier logs showed the heading drifting the same
+ * rotational way while reversing (right pass back toward square, left pass away),
+ * so the left pass ended aimed at the box. Equal speed targets let the wheels
+ * diverge by 10-25 encoder mm. Keep (right - left) travel at its value when the
+ * reverse began: each encoder mm of divergence moves the targets 2 mm/s apart
+ * (per wheel), at most 15 mm/s. */
+#define SWEEP_HOLD_GAIN_DCMS_PER_MM 2
+#define SWEEP_HOLD_MAX_DCMS 15
 #define SWEEP_MOVE_DCMS 100            /* return leg; same as manual straight driving */
 #define SWEEP_TURN_DCMS 60
-#define SWEEP_MAX_REVERSE_MM 480
+#define SWEEP_MAX_REVERSE_MM 800 /* encoder mm (about 69 cm true): a 15 deg pass moves the sensor sideways only about 0.26 mm per mm */
 #define SWEEP_RETURN_SHORT_MM 5 /* 15 crept the robot back ~2.5 cm per sweep */
 #define SWEEP_HEAD_SETTLE_MS 600U
-#define SWEEP_LIMIT_MS 45000U
+#define SWEEP_LIMIT_MS 60000U /* longer reverses with the shallower turns */
 /* Encoder feedback may glitch invalid briefly (seen 11 Nov mid-sweep); the
  * motion task already stops the wheels while invalid. Abort only if it stays
  * invalid longer than this. */
 #define SWEEP_ENCODER_GRACE_MS 300U
 #define SWEEP_MIN_START_CM 15U
 #define SWEEP_MAX_START_CM 45U /* longer starts give longer, less consistent echo tails */
-/* Echo tail past the true edge, as a fraction of range (per mille). The edge is
- * the onset of the corner echo, which the 11 Nov hand test put 0.1-0.6 cm past
- * the true edge at 30 cm -> about 12/1000. Refit from repeated runs. */
-#define SWEEP_TAIL_PERMILLE 12
+/* Echo tail past the true edge, as a fraction of the edge range (per mille).
+ * The rule below fires where the reading jumps to the background, not at the
+ * subtle corner onset: the head points 5-14 deg toward the corner, so the
+ * corner echo is heard for a few cm past the true edge. Refit 12 Nov 2026 from
+ * the clean 11 Nov bench sweeps with the 11.8 cm box (sets g1 and h1: raw edge
+ * sums 216 / 230 mm at edge ranges of about 100 / 89 cm summed, which
+ * need 98 / 126 per mille; mean 110). 12 (the old onset value) left every clean
+ * run at 21-22 cm. Refit with the formula in docs/WIDTH_SIDEWAYS_SWEEP.md. */
+#define SWEEP_TAIL_PERMILLE 12 /* 12 Nov: edge is now the corner onset (or a clean drop-out), so
+                                  back to the hand-test onset value; 110 fitted the jump and read
+                                  12 cm for a 21 cm box when the echo dropped out at the edge */
 /* Fitted face reference. The face reading changes linearly with the sensor's
  * forward position while backing away (slope about -1 if odometry is exact;
  * calibration error or a small face tilt changes it). The reference is a
  * least-squares line through the last SWEEP_MEDIAN_PINGS face pings, slope
- * clamped to -1.6..-0.4 (-1 when their span is under 15 mm). Past the edge the
+ * clamped to -1.3..-0.7 (-1 when their span is under 15 mm). Past the edge the
  * corner echo reads 3-13 cm long, as a step or over a few pings. A ping is:
  *   face        if reading - predicted is within -SWEEP_FACE_BELOW_MM..+SWEEP_FACE_ABOVE_MM;
  *   past-edge   if reading - predicted >= SWEEP_STEP_MM, or a clean no-return;
@@ -70,15 +98,41 @@
  * A clearly nearer reading restarts the reference (the mirror echo is nearest).
  * A fixed slope (previous median rule) drifted with the 16 % encoder error. */
 #define SWEEP_MEDIAN_PINGS 8U
+#define SWEEP_SLOPE_MIN_PERMILLE (-700)  /* was -400: lost lock under +3/+4 cm jitter */
+#define SWEEP_SLOPE_MAX_PERMILLE (-1300) /* was -1600 (before the 0.86 odometry calibration) */
 #define SWEEP_FACE_BELOW_MM 40
-#define SWEEP_FACE_ABOVE_MM 10 /* one sonar cm; a corner rise must not feed the median */
-#define SWEEP_STEP_MM 30
+#define SWEEP_FACE_ABOVE_MM 20 /* 2 cm: at 1 cm, +3/+4 cm jitter left too few face pings to arm the edge (12 Nov sim) */
+/* Past-edge needs a jump of 8 cm above the line (or a clean no-return). At 3 cm
+ * the HC-SR04's oblique jitter (31 34 32 34 35 34 38 on a flat face) fired the
+ * 3-of-5 rule early on the right pass in 3 of 4 bench runs (11 Nov, set h:
+ * widths 15/16/15 cm with right edges at +23..+34 mm instead of about +110).
+ * The background must therefore be at least 8 cm behind the face. */
+#define SWEEP_STEP_MM 80
 /* The edge zone alternates face and background echoes for a few cm, and
  * objects beside the box can add isolated stray echoes. An edge needs 2
  * background echoes in a row or 3 within the last 5 classified pings, and is
  * placed at the first background of that run; none counts before
  * SWEEP_MIN_FACE_PINGS face echoes. (2-of-4 gave false early left edges.) */
 #define SWEEP_MIN_FACE_PINGS 6U
+/* Two-box bench calibration, 12 Nov 2026 (15 deg passes, start 19-20 cm, re-centred
+ * before every scan): 12.5 cm box read 13, 13, 13, 14, 15 (mean 13.6) and 21.5 cm
+ * box read 21, 21, 24, 20, 22 (mean 21.6). Published width =
+ * (geometric width - OFFSET) * 1000 / SCALE, which maps both means to the true
+ * widths. Refit with two known boxes if the turns, head or start distance change.
+ * The host simulation builds with 1000 / 0 (its echo model has no such error). */
+#ifndef SWEEP_CAL_SCALE_PERMILLE
+#define SWEEP_CAL_SCALE_PERMILLE 889
+#endif
+#ifndef SWEEP_CAL_OFFSET_MM
+#define SWEEP_CAL_OFFSET_MM 25
+#endif
+/* Corner-onset search (see corner_onset() in width_sweep.c). */
+#define SWEEP_ONSET_RING 64U       /* recent non-background pings kept per pass */
+#define SWEEP_ONSET_LAG 60U        /* frozen face level from this many pings (~17 cm of travel at 15 deg) before the trigger */
+#define SWEEP_ONSET_EXCESS_MM 35   /* corner reading 3.5 cm above the frozen line (3 cm: +3/+4 cm face jitter faked a zone) */
+#define SWEEP_ONSET_MIN_PINGS 8U   /* sustained over 8+ pings (about 15 mm lateral) */
+#define SWEEP_EDGE_MIN_MM 20       /* an edge must lie at least 2 cm outward of the start line
+                                      (35 also rejected real edges of an 8 cm face 2.5 cm off-centre) */
 
 enum
 {
@@ -128,6 +182,8 @@ typedef struct
     int32_t dsum_mm;             /* (right - left) wheel travel since start */
     int32_t reverse_left_mm, reverse_right_mm;
     int32_t reversed_mm;         /* measured reverse length for the return leg */
+    int32_t reverse_dsum_mm;     /* (right - left) encoder travel when the reverse began */
+    int16_t hold_dcms;           /* current heading-hold correction */
     int32_t face_x_mm, bg_x_mm;  /* sensor lateral at last face / first background ping */
     /* Last 5 classified pings (aligned with history bits): lateral position,
      * and the last face lateral/reading before each. */
@@ -135,6 +191,9 @@ typedef struct
     uint16_t cls_face_cm[5];
     int16_t face_y_mm[SWEEP_MEDIAN_PINGS]; /* recent face pings: sensor forward position */
     int16_t face_c_mm[SWEEP_MEDIAN_PINGS]; /* and reading, mm (ring) */
+    int16_t ring_x_mm[SWEEP_ONSET_RING], ring_y_mm[SWEEP_ONSET_RING], ring_c_mm[SWEEP_ONSET_RING];
+    int16_t ring_ref_mm[SWEEP_ONSET_RING], ring_slope[SWEEP_ONSET_RING]; /* face line predicted per ping */
+    uint16_t ring_count;
     int32_t edge_x_mm[2];        /* 0 right edge, 1 left edge (sensor frame lateral) */
     uint16_t edge_cm[2];
     uint16_t ping_sequence;
@@ -159,6 +218,8 @@ void width_sweep_step_locked(WidthSweep *w, RobotState *s, uint32_t now, MotionR
 bool width_sweep_motion_permitted_locked(const RobotState *s, uint32_t now, int left, int right);
 /* Computes the published width from the two edges (mm); exposed for tests. */
 int32_t width_sweep_width_mm(const int32_t edge_x_mm[2], const uint16_t edge_cm[2]);
+/* Applies the bench calibration to a geometric width (mm). */
+int32_t width_sweep_calibrated_mm(int32_t geometric_mm);
 
 #if ROBOT_WIDTH_SWEEP
 /* Navigation-task entry: starts queued requests and steps an active sweep.
