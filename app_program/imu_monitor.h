@@ -39,10 +39,63 @@ typedef struct {
     uint16_t maximum_hump_duration_ms;
     unsigned int use_encoder_height : 1;
     unsigned int maximum_hump_height_mm : 10; /* 0..1000 */
+    /* Geometry input for a lateral, one-sided hump. 0 disables roll-based
+     * height; uses physical wheel-centre spacing, NOT a magic threshold. */
+    uint16_t roll_track_width_mm;
     unsigned int acceleration_level_pitch_cd : 14;
     unsigned int acceleration_level_roll_cd : 15; /* 0..18000 */
     uint16_t maximum_dt_us; /* 100..50000 */
+    /* Roll-led hump height (KINc): height of the IMU chip above the floor, mm,
+     * with the car level. Sets the KINc time constant tau = sqrt(z/g). 0, or a
+     * value outside IMU_KINC_MIN/MAX_HEIGHT_MM, makes every roll-led height
+     * unavailable. It never rejects a sample and never changes detection. */
+    uint16_t kinc_imu_height_mm;
 } imu_monitor_config_t;
+#define IMU_KINC_MIN_HEIGHT_MM 10U
+#define IMU_KINC_MAX_HEIGHT_MM 300U
+/* Why a roll-led height is (un)available. Values are stable (console only). */
+typedef enum {
+    IMU_KINC_NONE,          /* no roll-led crossing has completed yet */
+    IMU_KINC_DISABLED,      /* IMU height not configured (or out of range) */
+    IMU_KINC_VALID,
+    IMU_KINC_INVALID_GAP,   /* a sample interval > maximum_dt_us inside the crossing */
+    IMU_KINC_INVALID_RANGE, /* zero/over-limit height, no wheel spacing, or roll > 45 deg */
+    IMU_KINC_NOT_TRACKED,   /* IMU height set or changed after the crossing began */
+    IMU_KINC_INVALID_SIGN   /* KINc peak on the opposite side to the detected entry */
+} imu_kinc_status_t;
+/* One completed roll-led crossing (console diagnostics; the reported height
+ * itself is last_completed_hump_height_mm / last_height_valid). */
+typedef struct {
+    uint32_t sequence;          /* hump_result.sequence of this completion */
+    uint32_t height_um;         /* KINc height before mm rounding; 0 unless VALID */
+    uint32_t duration_ms;       /* activation .. completing sample */
+    uint32_t peak_ms;           /* activation .. KINc peak sample */
+    uint32_t max_dt_us;         /* largest sample interval inside the crossing */
+    uint16_t samples;           /* samples in the crossing (saturates) */
+    uint16_t imu_height_mm;     /* configured IMU height at completion */
+    int16_t peak_cd;            /* signed KINc roll above baseline at its peak */
+    int8_t entry_sign;          /* detected roll-entry side: -1 or +1 (0 unknown) */
+    uint8_t status;             /* imu_kinc_status_t */
+} imu_kinc_result_t;
+/* KINc state. The two-stage low-pass of the tilt-filtered roll (tau =
+ * sqrt(z/g) per stage) runs on every valid sample, so it is settled when a
+ * crossing begins; it restarts at the current roll, so there is no warm-up.
+ * The window covers exactly the samples the detector holds a crossing active
+ * (activation .. last active sample; not the completing sample). */
+typedef struct {
+    int32_t stage1_q8, stage2_q8;  /* centidegrees x 256 */
+    uint32_t tau_us;               /* for filter_height_mm */
+    uint64_t window_start_us;
+    uint32_t peak_us, max_dt_us;   /* peak offset from window start; largest interval */
+    int16_t peak_cd;               /* signed KINc roll above baseline, largest magnitude */
+    uint16_t filter_height_mm;     /* 0: filter stopped */
+    uint16_t samples;
+    signed int entry_sign : 2;     /* detected roll-entry side: -1, +1, 0 unknown */
+    unsigned int step_z_changed : 1; /* this sample (re)started the filter for a new z */
+    unsigned int window_tracked : 1; /* filter ran at one z since activation */
+    unsigned int window_gap : 1;   /* an interval > maximum_dt_us inside the window */
+    imu_kinc_result_t last;
+} imu_kinc_t;
 typedef struct {
     signed int sum_ax : 29;
     signed int sum_ay : 29;
@@ -104,6 +157,9 @@ typedef struct {
      * 26 bits hold 0..67108863; widened arithmetic is checked before storing. */
     unsigned int hump_elapsed_us : 26;
     unsigned int hump_level_wait_us : 22;
+    /* Roll-led height estimator (KINc). Written only by its own code; never
+     * read by the detector (entry, descent, completion or abort). */
+    imu_kinc_t kinc;
 } imu_monitor_t;
 imu_monitor_config_t imu_monitor_default_config(void);
 void imu_monitor_init(imu_monitor_t *monitor);

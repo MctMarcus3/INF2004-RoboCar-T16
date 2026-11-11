@@ -3,7 +3,7 @@
 #include "robot_state.h"
 #include "robot_time.h"
 #include <stdatomic.h>
-
+#include <stdlib.h>
 #include <string.h>
 #include <tm/tmonitor.h>
 _Static_assert(IMU_READ_FAILURE_LIMIT > 0U && IMU_READ_FAILURE_LIMIT <= 15U,
@@ -19,6 +19,64 @@ static uint32_t imu_consumed_version;
 static imu_accel_calibration_t candidate;
 static uint32_t calibration_started_ms;
 static bool calibration_runtime_ready; /* RobotState mutex protected */
+
+/* Console-only height details, local to Buddy 4: never on the wire and not
+ * part of the shared snapshot. The owner task stores them before each
+ * publication; the diagnostics task loads them after reading the snapshot.
+ * Packing: method [1:0], encoder-path cause [2], roll peak cd [17:3],
+ * result sequence low 14 bits [31:18] (matched against the snapshot). */
+enum { HEIGHT_METHOD_NONE, HEIGHT_METHOD_PITCH, HEIGHT_METHOD_ROLL };
+#define HEIGHT_DETAIL_ENCODER 4U
+static _Atomic uint32_t live_height_detail, result_height_detail;
+static _Atomic uint32_t encoder_discontinuities;
+static uint32_t height_detail(unsigned method, unsigned encoder, unsigned roll_cd,
+                              uint32_t sequence)
+{
+    return (method & 3U) | encoder | ((uint32_t)(roll_cd & 0x7fffU) << 3U) |
+           ((sequence & 0x3fffU) << 18U);
+}
+/* KINc per-crossing detail (status, peak, timing), console only: never on
+ * the wire, not in the shared snapshot (which carries the height itself).
+ * Written by the owner task once per completed roll-led crossing; read by
+ * the diagnostics task. Sequence lock: an odd version means a write is in
+ * progress; a reader retries if the version moved. */
+_Static_assert(sizeof(imu_kinc_result_t) % sizeof(uint32_t) == 0U,
+               "KINc result must copy as whole words");
+#define KINC_WORDS (sizeof(imu_kinc_result_t) / sizeof(uint32_t))
+static _Atomic uint32_t kinc_version;
+static _Atomic uint32_t kinc_words[KINC_WORDS];
+static void kinc_publish(const imu_kinc_result_t *result)
+{
+    uint32_t words[KINC_WORDS];
+    memcpy(words, result, sizeof(words));
+    uint32_t version = atomic_load_explicit(&kinc_version, memory_order_relaxed);
+    atomic_store_explicit(&kinc_version, version + 1U, memory_order_relaxed);
+    atomic_thread_fence(memory_order_release);
+    for (unsigned i = 0; i < KINC_WORDS; ++i)
+        atomic_store_explicit(&kinc_words[i], words[i], memory_order_relaxed);
+    atomic_store_explicit(&kinc_version, version + 2U, memory_order_release);
+}
+static bool kinc_read(imu_kinc_result_t *result)
+{
+    for (unsigned attempt = 0; attempt < 3U; ++attempt) {
+        uint32_t words[KINC_WORDS];
+        uint32_t before = atomic_load_explicit(&kinc_version, memory_order_acquire);
+        for (unsigned i = 0; i < KINC_WORDS; ++i)
+            words[i] = atomic_load_explicit(&kinc_words[i], memory_order_relaxed);
+        atomic_thread_fence(memory_order_acquire);
+        if (!(before & 1U) &&
+            before == atomic_load_explicit(&kinc_version, memory_order_relaxed)) {
+            memcpy(result, words, sizeof(words));
+            return true;
+        }
+    }
+    return false;
+}
+static const char *height_method_name(unsigned method)
+{
+    return method == HEIGHT_METHOD_ROLL ? "KINc roll x wheel spacing" :
+           method == HEIGHT_METHOD_PITCH ? "pitch + encoder" : "unknown";
+}
 
 static bool calibration_safe(const RobotState *s, uint32_t now)
 {
@@ -377,6 +435,9 @@ void buddy4_task(INT stacd, void *exinf)
 
             snapshot.height_valid = 0U;
         }
+        /* Console detail only: which estimate a result came from. */
+        uint32_t result_before = imu.monitor.hump_result.sequence;
+        bool roll_led_before = imu.monitor.terrain_rise_axis_roll;
         if (calibration_cycle((uint32_t)(start / 1000U)))
         {
             /* A valid previous bias is retained while candidate readings are
@@ -448,7 +509,42 @@ void buddy4_task(INT stacd, void *exinf)
                 snapshot.impact_count++;
             }
             history.previous_impact = r->collision_detected;
+            if (imu.monitor.hump_result.sequence != result_before)
+            {
+                uint32_t sequence = imu.monitor.hump_result.sequence;
+                /* A roll-led completion's height is KINc's. Its result was
+                 * finalised by this update for exactly this sequence. */
+                const imu_kinc_result_t *kinc = &imu.monitor.kinc.last;
+                bool roll_result = roll_led_before && kinc->sequence == sequence;
+                if (imu.monitor.hump_result.kind == HUMP_RESULT_COMPLETED)
+                    atomic_store(&result_height_detail,
+                                 height_detail(roll_led_before ? HEIGHT_METHOD_ROLL
+                                                               : HEIGHT_METHOD_PITCH,
+                                               0U, roll_result ? (unsigned)abs(kinc->peak_cd) : 0U,
+                                               sequence));
+                /* Inside buddy4_update() the monitor reports SENSOR_GAP only
+                 * for an invalid encoder/odometry path. IMU read failures and
+                 * stale IMU data are aborted by this task outside that call. */
+                else if (imu.monitor.hump_result.reason == HUMP_REASON_SENSOR_GAP)
+                    atomic_store(&result_height_detail,
+                                 height_detail(HEIGHT_METHOD_NONE, HEIGHT_DETAIL_ENCODER, 0U,
+                                               sequence));
+                /* Once per completed roll-led crossing. */
+                if (imu.monitor.hump_result.kind == HUMP_RESULT_COMPLETED && roll_result)
+                    kinc_publish(kinc);
+            }
         }
+        atomic_store(&live_height_detail,
+                     imu.monitor.hump_sequence_active
+                         ? height_detail(imu.monitor.terrain_rise_axis_roll ? HEIGHT_METHOD_ROLL
+                                                                            : HEIGHT_METHOD_PITCH,
+                                         0U, (unsigned)abs(imu.monitor.kinc.peak_cd), 0U)
+                         : 0U);
+#if defined(ROBOT_BUDDY4_IMU_TEST) && ROBOT_BUDDY4_IMU_TEST
+        atomic_store(&encoder_discontinuities, imu.test_encoder_tracker.discontinuities);
+#else
+        atomic_store(&encoder_discontinuities, imu.odometry_tracker.discontinuities);
+#endif
         /* Measure through the protected publication. Metrics appear in the
          * following report, keeping the second copy out of the critical path. */
         (void)robot_shared_publish_imu(&snapshot);
@@ -487,9 +583,67 @@ static void imu_print_decimal(
         tm_printf((UB *)"%u", mag % scale);
 }
 
+/* KINc console detail: runs only when a roll-led result arrives. */
+static void kinc_print_deg(int cd)
+{
+    unsigned mag = (unsigned)(cd < 0 ? -cd : cd);
+    tm_printf((UB *)"%s%u.%02u deg", cd < 0 ? "-" : "+", mag / 100U, mag % 100U);
+}
+static void kinc_print_mm(int um)
+{
+    unsigned hundredths = ((unsigned)(um < 0 ? -um : um) + 5U) / 10U;
+    tm_printf((UB *)"%s%u.%02u mm", um < 0 ? "-" : "", hundredths / 100U, hundredths % 100U);
+}
+static const char *kinc_unavailable_reason(unsigned status)
+{
+    switch (status) {
+    case IMU_KINC_DISABLED: return "IMU height not set or outside 10..300 mm";
+    case IMU_KINC_INVALID_GAP: return "sample gap during crossing";
+    case IMU_KINC_INVALID_RANGE: return "outside roll-height limits or no wheel spacing";
+    case IMU_KINC_NOT_TRACKED: return "IMU height changed during crossing";
+    case IMU_KINC_INVALID_SIGN: return "peak on the side opposite the entry";
+    default: return "no result";
+    }
+}
+static void kinc_print_result(const buddy4_snapshot_t *snapshot)
+{
+    uint32_t sequence = snapshot->hump_result.sequence;
+    imu_kinc_result_t k;
+    if (!kinc_read(&k) || k.sequence != sequence) {
+        tm_printf((UB *)"  KINc detail: unavailable for this result\n");
+        return;
+    }
+    tm_printf((UB *)"  KINc #%u: ", (unsigned)sequence);
+    if (k.status != IMU_KINC_DISABLED && k.status != IMU_KINC_NOT_TRACKED) {
+        tm_printf((UB *)"peak=");
+        kinc_print_deg(k.peak_cd);
+        tm_printf((UB *)" (entry %s) -> ", k.entry_sign < 0 ? "-" : k.entry_sign > 0 ? "+" : "?");
+    }
+    if (k.status == IMU_KINC_VALID) {
+        kinc_print_mm((int)k.height_um);
+        tm_printf((UB *)" VALID");
+    } else {
+        tm_printf((UB *)"UNAVAILABLE (%s)", kinc_unavailable_reason(k.status));
+    }
+    tm_printf((UB *)" | IMU height=%u mm (approximate unless measured)\n",
+              (unsigned)k.imu_height_mm);
+    tm_printf((UB *)"  crossing: %u.%02u s, %u samples, max interval %u.%u ms",
+              (unsigned)(k.duration_ms / 1000U), (unsigned)(k.duration_ms % 1000U / 10U),
+              (unsigned)k.samples, (unsigned)(k.max_dt_us / 1000U),
+              (unsigned)(k.max_dt_us % 1000U / 100U));
+    if (k.status != IMU_KINC_DISABLED && k.status != IMU_KINC_NOT_TRACKED)
+        tm_printf((UB *)" | KINc peak at +%u ms", (unsigned)k.peak_ms);
+    /* Measured on target by the acquisition task (existing counters). */
+    tm_printf((UB *)"\n  IMU task: max execution %u us of %u us period, deadline misses %u "
+                    "(since boot)\n",
+              (unsigned)snapshot->max_execution_us, (unsigned)IMU_PERIOD_US,
+              (unsigned)snapshot->deadline_misses);
+}
+
 void buddy4_diagnostics_task(INT stacd, void *exinf)
 {
     uint32_t last_result_sequence = 0;
+    uint32_t last_discontinuities = 0;
     int previous_calibration_status = -1;
 
     (void)stacd;
@@ -564,23 +718,43 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
                         "TERRAIN", (unsigned)delta);
                 }
 
+                /* Detail is used only when it belongs to this result. */
+                uint32_t detail = atomic_load(&result_height_detail);
+                bool detail_ok = (detail >> 18U) == (s.hump_result.sequence & 0x3fffU);
+                unsigned method = detail_ok ? (detail & 3U) : HEIGHT_METHOD_NONE;
                 if (s.hump_result.kind == HUMP_RESULT_COMPLETED &&
                     s.last_height_valid) {
                     tm_printf(
-                        (UB *)"%s COMPLETED: height=%u mm "
+                        (UB *)"%s COMPLETED: height=%u mm via %s "
                               "[experimental]\n",
                         "TERRAIN",
-                        (unsigned)s.last_height_mm);
+                        (unsigned)s.last_height_mm,
+                        height_method_name(method));
+                    if (method == HEIGHT_METHOD_ROLL) {
+                        imu_print_decimal("KINc roll peak", (int)((detail >> 3U) & 0x7fffU), 100U, 2U);
+                        tm_printf((UB *)" deg above baseline | wheel spacing=%u mm (provisional)\n",
+                                  (unsigned)imu.config.roll_track_width_mm);
+                        kinc_print_result(&s);
+                    }
                 } else if (s.hump_result.kind == HUMP_RESULT_COMPLETED) {
                     tm_printf(
-                        (UB *)"%s COMPLETED: height unavailable "
-                              "(estimate unconfirmed)\n",
-                        "TERRAIN");
+                        (UB *)"%s COMPLETED: height unavailable (%s)\n",
+                        "TERRAIN",
+                        method == HEIGHT_METHOD_ROLL ? "KINc roll estimate unavailable" :
+                        method == HEIGHT_METHOD_PITCH ? "pitch + encoder found no positive rise" :
+                        "estimate unconfirmed");
+                    if (method == HEIGHT_METHOD_ROLL)
+                        kinc_print_result(&s);
                 } else if (s.hump_result.kind == HUMP_RESULT_INCOMPLETE) {
+                    const char *why = imu_hump_reason_name(s.hump_result.reason);
+                    if (s.hump_result.reason == HUMP_REASON_SENSOR_GAP)
+                        why = detail_ok && (detail & HEIGHT_DETAIL_ENCODER)
+                            ? "encoder path invalid (odometry discontinuity, bad edge or stale)"
+                            : "IMU sensor read failure or stale IMU data";
                     tm_printf(
                         (UB *)"%s INCOMPLETE: %s\n",
                         "TERRAIN",
-                        imu_hump_reason_name(s.hump_result.reason));
+                        why);
                 }
 
                 last_result_sequence = s.hump_result.sequence;
@@ -624,19 +798,29 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
                         (imu_motion_event_t)((s.state >> 2U) & 7U)),
                     s.hump_active ? "active" : "inactive");
 
-                tm_printf(
-                    (UB *)"height method: pitch + encoder "
-                          "[experimental]\n");
-
-                if (s.height_valid) {
-                    tm_printf(
-                        (UB *)"current=%d mm | current peak=%u mm\n",
-                        (int)s.current_height_mm,
-                        (unsigned)s.current_peak_height_mm);
+                if (!s.hump_active) {
+                    tm_printf((UB *)"height: no active crossing\n");
                 } else {
-                    tm_printf(
-                        (UB *)"current height unavailable "
-                              "(inactive or invalid encoder path)\n");
+                    uint32_t live = atomic_load(&live_height_detail);
+                    unsigned live_method = live & 3U;
+                    tm_printf((UB *)"height method: %s [experimental]",
+                              height_method_name(live_method));
+                    if (live_method == HEIGHT_METHOD_ROLL) {
+                        imu_print_decimal(" | KINc roll peak", (int)((live >> 3U) & 0x7fffU), 100U, 2U);
+                        tm_printf((UB *)" deg");
+                    }
+                    tm_printf((UB *)"\n");
+                    if (s.height_valid) {
+                        tm_printf(
+                            (UB *)"current=%d mm | current peak=%u mm\n",
+                            (int)s.current_height_mm,
+                            (unsigned)s.current_peak_height_mm);
+                    } else {
+                        tm_printf(
+                            (UB *)"current height unavailable "
+                                  "(%s estimate invalid)\n",
+                            height_method_name(live_method));
+                    }
                 }
 
                 if (s.last_height_valid)
@@ -659,6 +843,16 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
                         ? "stale or no samples yet"
                         : "invalid");
             }
+
+            /* Buddy 4's own encoder-path check, independent of hump state:
+             * any invalid odometry sample cancels a pending/active crossing. */
+            uint32_t discontinuities = atomic_load(&encoder_discontinuities);
+            if (discontinuities == last_discontinuities)
+                tm_printf((UB *)"encoder path: OK\n");
+            else
+                tm_printf((UB *)"encoder path: INVALID (%u invalid samples since last report)\n",
+                          (unsigned)(discontinuities - last_discontinuities));
+            last_discontinuities = discontinuities;
 
             tm_printf(
                 (UB *)"sensor=%s | calibrated=%s | timing=%s\n",

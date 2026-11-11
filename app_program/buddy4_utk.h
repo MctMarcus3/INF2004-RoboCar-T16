@@ -13,6 +13,13 @@
 #define BUDDY4_DEFAULT_SDA_PIN       (4U)
 #define BUDDY4_DEFAULT_SCL_PIN       (5U)
 #define BUDDY4_CALIBRATION_SAMPLES   (200U)
+/* Roll-led hump height (KINc): height of the LSM303 chip above the floor, in
+ * mm, with the car on level ground. 135 is an APPROXIMATE measurement; use a
+ * measured value. It sets KINc's time constant, so an error here shifts every
+ * roll-led height. Must be within 10..300 (checked at build time). */
+#ifndef BUDDY4_KINC_IMU_HEIGHT_MM
+#define BUDDY4_KINC_IMU_HEIGHT_MM    (135U)
+#endif
 /* Startup-only; completed before the 10 ms acquisition cyclic starts. */
 #define BUDDY4_INIT_MAX_ATTEMPTS         (3U)
 #define BUDDY4_STARTUP_CAL_MAX_ATTEMPTS  (2U)

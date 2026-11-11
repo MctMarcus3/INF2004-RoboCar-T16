@@ -2,6 +2,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "buddy4_odometry.h"
+#include "robot_hardware.h"
+/* Outside this range every roll-led height would be unavailable. */
+_Static_assert(BUDDY4_KINC_IMU_HEIGHT_MM >= IMU_KINC_MIN_HEIGHT_MM &&
+               BUDDY4_KINC_IMU_HEIGHT_MM <= IMU_KINC_MAX_HEIGHT_MM,
+               "BUDDY4_KINC_IMU_HEIGHT_MM must be the IMU height above the floor, 10..300 mm");
 #if defined(ROBOT_BUDDY4_IMU_TEST) && ROBOT_BUDDY4_IMU_TEST
 #include "encoder.h"
 #include "robot_hardware.h"
@@ -88,7 +93,12 @@ bool buddy4_init(buddy4_t *buddy)
     imu_monitor_init(&buddy->monitor);
     buddy->config = imu_monitor_default_config();
     buddy->config.use_encoder_height = 1;
+    /* EXPERIMENTAL: chassis track width is provisional in robot_hardware.h.
+     * Measure actual wheel-centre spacing before evaluating accuracy. */
+    buddy->config.roll_track_width_mm = 111u;
     buddy->config.maximum_hump_duration_ms = 15000; /* Candidate traversal guard. */
+    /* Roll-led hump height (KINc); see buddy4_utk.h. */
+    buddy->config.kinc_imu_height_mm = BUDDY4_KINC_IMU_HEIGHT_MM;
     memset(&buddy->odometry_tracker, 0, sizeof(buddy->odometry_tracker));
 #if defined(ROBOT_BUDDY4_IMU_TEST) && ROBOT_BUDDY4_IMU_TEST
     memset(&buddy->test_encoder_tracker, 0, sizeof(buddy->test_encoder_tracker));

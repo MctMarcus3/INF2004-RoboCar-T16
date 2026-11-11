@@ -3,7 +3,7 @@ CC ?= cc
 PYTHON ?= python3
 CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -Werror -O2
 CPPFLAGS += -I../app_program -I../config
-TARGETS = test_forward_motion test_range_policy_manual test_range_policy test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
+TARGETS = test_forward_motion test_range_policy_manual test_range_policy test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime test_buddy4_roll_height buddy4_layout_report
 ifneq ($(strip $(PICO_SDK_PATH)),)
 TARGETS += test_buddy1_network
 TARGETS += test_buddy1_network_manual
@@ -81,6 +81,9 @@ test_mqtt_receive: test_mqtt_receive.c ../app_program/mqtt_receive.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -o $@
 test_pid: test_pid.c ../app_program/PID.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
+test_buddy4_roll_height: test_buddy4_roll_height.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
+
 test_imu_monitor: test_imu_monitor.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
 test_buddy4_codec: test_buddy4_codec.c ../app_program/buddy4_codec.c ../app_program/buddy4_data.c
@@ -142,6 +145,7 @@ endif
 	./test_pid
 	./test_robot_state
 	./test_imu_monitor
+	./test_buddy4_roll_height
 	./test_buddy4_codec
 	./test_robot_shared
 	./test_mqtt_publish
@@ -216,7 +220,7 @@ test_buddy4_diagnostics: test_buddy4_diagnostics.c fake_kernel.c ../app_program/
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -o $@
 
 .PHONY: test-buddy4
-test-buddy4: test_buddy4_one_wheel_pause test_buddy4_historical test_buddy4_faults test_buddy4_terrain test_buddy4_test_mode test_imu_recalibration test_buddy4_diagnostics test_buddy4_integration test_hump_height test_buddy4_requirements test_buddy4_odometry test_buddy4_runtime test_imu_monitor test_imu_numeric test_lsm303_driver test_buddy4_codec test_robot_shared
+test-buddy4: test_buddy4_one_wheel_pause test_buddy4_historical test_buddy4_faults test_buddy4_terrain test_buddy4_test_mode test_imu_recalibration test_buddy4_diagnostics test_buddy4_integration test_hump_height test_buddy4_requirements test_buddy4_odometry test_buddy4_runtime test_imu_monitor test_buddy4_roll_height test_imu_numeric test_lsm303_driver test_buddy4_codec test_robot_shared
 	./test_buddy4_one_wheel_pause
 	./test_buddy4_historical
 	./test_buddy4_faults
@@ -232,6 +236,7 @@ test-buddy4: test_buddy4_one_wheel_pause test_buddy4_historical test_buddy4_faul
 	./test_buddy4_runtime
 	./test_buddy4_runtime wrap
 	./test_imu_monitor
+	./test_buddy4_roll_height
 	./test_imu_numeric
 	./test_lsm303_driver
 	./test_buddy4_codec

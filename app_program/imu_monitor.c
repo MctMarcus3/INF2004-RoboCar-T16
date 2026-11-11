@@ -48,6 +48,19 @@ const char *imu_hump_reason_name(unsigned reason) {
     default: return "none";
     }
 }
+/* The only writer of a completed crossing's result. The caller has already
+ * selected one method and validated its estimate. "Last" always describes
+ * THIS crossing (0 when unavailable); the maximum changes only for a valid
+ * selected result, so an invalid result preserves the previous maximum. */
+static void record_completed_height(imu_monitor_t *m, bool valid, unsigned mm)
+{
+    m->last_height_valid = valid;
+    m->last_completed_hump_height_mm = valid ? mm : 0U;
+    if (valid && (!m->maximum_height_valid || mm > m->maximum_hump_height_mm)) {
+        m->maximum_hump_height_mm = mm;
+        m->maximum_height_valid = 1U;
+    }
+}
 /* Zero means no qualifying sample yet; otherwise store 1 + elapsed usec.
  * This measures 50 ms from the first observation, rather than counting the
  * interval before that observation. Both uses fit the existing 16-bit field. */
@@ -211,20 +224,243 @@ static void update_encoder_hump(imu_monitor_t *m, const imu_monitor_config_t *c,
         unsigned peak_mm = (m->peak_hump_height_um + 500U) / 1000U;
         /* A zero peak during a real crossing (as in the recorded one-wheel
          * test) is NOT evidence that the obstacle is 0 mm high. The signed
-         * pitch+encoder estimate has not resolved a positive vertical rise. */
-        m->last_height_valid = peak_mm > 0U;
-        if (m->last_height_valid) {
-            m->last_completed_hump_height_mm = peak_mm;
-            if (!m->maximum_height_valid || peak_mm > m->maximum_hump_height_mm)
-                m->maximum_hump_height_mm = peak_mm;
-            m->maximum_height_valid = 1;
-        }
+         * pitch+encoder estimate has not resolved a positive vertical rise.
+         * A roll-led crossing is recorded once by observe_lateral_height()
+         * from its roll estimate; this pitch integral must not touch its
+         * last/maximum result. (The axis cannot change on this sample:
+         * promotion clears terrain_entry_us, which blocks a same-sample
+         * descent, and completion needs an earlier descent.) */
+        if (!m->terrain_rise_axis_roll)
+            record_completed_height(m, peak_mm > 0U, peak_mm);
         m->hump_completed = 1;
         if (m->completed_hump_count != UINT32_MAX) ++m->completed_hump_count;
         m->hump_result.kind = HUMP_RESULT_COMPLETED;
         m->hump_result.reason = HUMP_REASON_NONE;
         ++m->hump_result.sequence;
         reset_hump(m);
+    }
+}
+
+/* Height for a detected one-sided (roll-led) crossing. The detector and
+ * odometry integrity rules above are deliberately unchanged.
+ * Simplified rigid-axle geometry: vertical side difference ~= track*sin(roll).
+ * This is a provisional estimate, not a measurement of one tyre's rise when
+ * the chassis pitches/flexes. No result without a configured track width. */
+static unsigned roll_height_um(unsigned roll_cd, const imu_monitor_config_t *c)
+{
+    if (!c->roll_track_width_mm || c->roll_track_width_mm > 400U ||
+        roll_cd > 4500U) return 0U;
+    int32_t sine, cosine;
+    fx_sincos_q15((int32_t)roll_cd, &sine, &cosine);
+    (void)cosine;
+    return (unsigned)(((uint64_t)c->roll_track_width_mm * 1000U *
+                       (unsigned)sine + 16384U) / 32768U);
+}
+
+/* ---- KINc: the roll-led hump-height estimator ----
+ * Model (an assumption, not a measurement): the car tilts as a rigid body
+ * about a floor-level axis, so an IMU z above the floor reads
+ * theta - (z/g)*theta''. Two cascaded causal one-pole low-pass stages with
+ * tau = sqrt(z/g) each (magnitude 1/(1 + tau^2 w^2), the inverse of that
+ * error) are applied to the tilt-filtered roll. The crossing's height is
+ * wheel spacing x sin(peak), where peak is KINc's largest excursion from the
+ * level baseline over the crossing's samples. The causal filter lags (its
+ * peak arrives later than the roll peak) and its error depends on the hump's
+ * shape and speed. Writes only m->kinc and the height fields. */
+static bool kinc_enabled(const imu_monitor_config_t *c)
+{
+    return c->kinc_imu_height_mm >= IMU_KINC_MIN_HEIGHT_MM &&
+           c->kinc_imu_height_mm <= IMU_KINC_MAX_HEIGHT_MM;
+}
+
+/* tau = sqrt(z / g), z in mm, in microseconds: sqrt(z * 1e12 / 9806.65). */
+static uint32_t kinc_tau_us(unsigned z_mm)
+{
+    return fx_isqrt((uint64_t)z_mm * 101971621U);
+}
+
+/* One-pole gain for the actual interval: 1 - exp(-dt/tau) by its (1,1) Pade
+ * form dt / (tau + dt/2), Q16. dt <= 50000 us here, so dt << 16 fits. */
+static uint32_t kinc_alpha_q16(uint32_t dt_us, uint32_t tau_us)
+{
+    uint32_t alpha = (dt_us << 16) / (tau_us + dt_us / 2U);
+    return alpha > 65536U ? 65536U : alpha;
+}
+
+/* state += alpha * (input - state), centidegrees x 256, with roll wrap. */
+static int32_t kinc_step(int32_t state, int32_t input, uint32_t alpha_q16)
+{
+    const int32_t half = 18000 * 256, full = 36000 * 256;
+    int32_t error = input - state;
+    if (error > half) error -= full;
+    if (error < -half) error += full;
+    int64_t product = (int64_t)error * (int64_t)alpha_q16;
+    int32_t next = state + (int32_t)(product >= 0 ? (product + 32768) / 65536
+                                                  : -((-product + 32768) / 65536));
+    if (next > half) next -= full;
+    if (next < -half) next += full;
+    return next;
+}
+
+static int32_t kinc_q8_to_cd(int32_t q8)
+{
+    return q8 >= 0 ? (q8 + 128) / 256 : -((-q8 + 128) / 256);
+}
+
+/* Largest magnitude, first occurrence kept (as the official peak). */
+static void kinc_track(int16_t *peak, uint32_t *at_us, int32_t delta_cd,
+                       uint32_t offset_us, bool first)
+{
+    if (first || abs(delta_cd) > abs(*peak)) {
+        *peak = (int16_t)delta_cd;
+        *at_us = offset_us;
+    }
+}
+
+/* Every valid sample, BEFORE the detector. Reads only the new roll, the
+ * timestamps and the configuration, so it cannot affect detection. Restarts
+ * at the current roll on the first sample, after a gap > maximum_dt_us and
+ * for a new z, so a crossing never starts from a cold or stale state. */
+static void kinc_filter_step(imu_monitor_t *m, const imu_monitor_config_t *c,
+                             const imu_sample_t *s)
+{
+    imu_kinc_t *k = &m->kinc;
+    unsigned z = c->kinc_imu_height_mm;
+    bool enabled = kinc_enabled(c);
+    bool z_changed = enabled && k->filter_height_mm != z;
+    uint64_t dt = m->initialized ? s->timestamp_us - m->previous_timestamp_us : 0U;
+    bool continuous = m->initialized && dt <= c->maximum_dt_us;
+
+    k->step_z_changed = z_changed;
+    if (!enabled) {
+        k->filter_height_mm = 0U;
+    } else if (z_changed || !continuous) {
+        if (z_changed) {
+            k->tau_us = kinc_tau_us(z);
+            k->filter_height_mm = (uint16_t)z;
+        }
+        k->stage1_q8 = k->stage2_q8 = m->roll_cd * 256;
+    } else {
+        uint32_t alpha = kinc_alpha_q16((uint32_t)dt, k->tau_us);
+        k->stage1_q8 = kinc_step(k->stage1_q8, m->roll_cd * 256, alpha);
+        k->stage2_q8 = kinc_step(k->stage2_q8, k->stage1_q8, alpha);
+    }
+}
+
+/* The window so far -> status and height. One rule for the live value and
+ * for the completed result. The peak must lie on the side the detector saw
+ * the crossing enter (an opposite-side peak is a filter artefact or noise). */
+static imu_kinc_status_t kinc_evaluate(const imu_monitor_t *m, const imu_monitor_config_t *c,
+                                       unsigned *height_um)
+{
+    const imu_kinc_t *k = &m->kinc;
+    *height_um = 0U;
+    if (!kinc_enabled(c)) return IMU_KINC_DISABLED;
+    if (!k->window_tracked || k->step_z_changed) return IMU_KINC_NOT_TRACKED;
+    if (k->window_gap) return IMU_KINC_INVALID_GAP;
+    if (!k->entry_sign || (k->peak_cd > 0 && k->entry_sign < 0) ||
+        (k->peak_cd < 0 && k->entry_sign > 0))
+        return IMU_KINC_INVALID_SIGN;
+    unsigned um = roll_height_um((unsigned)abs(k->peak_cd), c);
+    unsigned mm = (um + 500U) / 1000U;
+    if (!um || um > (unsigned)c->maximum_hump_height_mm * 1000U || !mm)
+        return IMU_KINC_INVALID_RANGE;
+    *height_um = um;
+    return IMU_KINC_VALID;
+}
+
+/* One active sample (after the detector). The window starts at activation;
+ * the completing sample is not part of it. Returns KINc's signed roll above
+ * the baseline at this sample. */
+static int32_t kinc_window_sample(imu_monitor_t *m, const imu_monitor_config_t *c,
+                                  const imu_sample_t *s, bool first, int32_t base_roll_cd)
+{
+    imu_kinc_t *k = &m->kinc;
+    bool enabled = kinc_enabled(c);
+    /* Called only from update_hump(), i.e. with the monitor initialised. */
+    uint64_t dt = s->timestamp_us - m->previous_timestamp_us;
+    if (first) {
+        k->window_start_us = s->timestamp_us;
+        k->window_tracked = enabled && !k->step_z_changed;
+        k->window_gap = 0U;
+        k->samples = 0U;
+        k->max_dt_us = 0U;
+        k->peak_cd = 0;
+        k->peak_us = 0U;
+        k->entry_sign = 0;
+    }
+    uint32_t offset = (uint32_t)(s->timestamp_us - k->window_start_us);
+    if (k->samples != UINT16_MAX) ++k->samples;
+    if (dt > k->max_dt_us) k->max_dt_us = dt > UINT32_MAX ? UINT32_MAX : (uint32_t)dt;
+    if (dt > c->maximum_dt_us) k->window_gap = 1U;
+    if (!enabled || k->step_z_changed) k->window_tracked = 0U;
+    /* Fixed once the crossing is roll-led (at activation or on promotion);
+     * reset_hump() clears the detector's copy at completion. */
+    if (m->terrain_rise_axis_roll)
+        k->entry_sign = m->terrain_rise_axis_cd > 0 ? 1 : (m->terrain_rise_axis_cd < 0 ? -1 : 0);
+    int32_t now_cd = heading_difference(kinc_q8_to_cd(k->stage2_q8), base_roll_cd);
+    if (enabled) kinc_track(&k->peak_cd, &k->peak_us, now_cd, offset, first);
+    return now_cd;
+}
+
+/* Exactly once per completed roll-led crossing, BEFORE its official record. */
+static void kinc_finalize(imu_monitor_t *m, const imu_monitor_config_t *c, const imu_sample_t *s)
+{
+    imu_kinc_t *k = &m->kinc;
+    imu_kinc_result_t r;
+    unsigned um;
+    memset(&r, 0, sizeof(r));
+    r.status = (uint8_t)kinc_evaluate(m, c, &um);
+    r.sequence = m->hump_result.sequence;
+    r.height_um = um;
+    r.duration_ms = (uint32_t)((s->timestamp_us - k->window_start_us) / 1000U);
+    r.peak_ms = k->peak_us / 1000U;
+    r.max_dt_us = k->max_dt_us;
+    r.samples = k->samples;
+    r.imu_height_mm = (uint16_t)c->kinc_imu_height_mm;
+    r.peak_cd = k->peak_cd;
+    r.entry_sign = (int8_t)k->entry_sign;
+    k->last = r;
+}
+
+/* Called after the original detector. Only the height fields and m->kinc are
+ * written: never terrain phase, odometry history, hump state or counters. */
+static void observe_lateral_height(imu_monitor_t *m, const imu_monitor_config_t *c,
+                                   const imu_sample_t *s, bool was_active, bool was_roll,
+                                   uint32_t result_seq_before, int32_t base_roll_cd)
+{
+    if (m->hump_sequence_active) {
+        int32_t now_cd = kinc_window_sample(m, c, s, !was_active, base_roll_cd);
+        if (m->terrain_rise_axis_roll) {
+            /* Live values come from the same estimator as the result: the
+             * live peak at the last active sample IS the completed height.
+             * KINc lags the roll, so "current" trails the car; it is signed
+             * (negative = KINc roll on the side opposite the entry). */
+            unsigned peak;
+            if (kinc_evaluate(m, c, &peak) != IMU_KINC_VALID) {
+                m->height_valid = 0U;
+                m->current_hump_height_um = 0;
+                m->peak_hump_height_um = 0U;
+            } else {
+                int32_t current = (int32_t)roll_height_um((unsigned)abs(now_cd), c);
+                bool entry_side = now_cd == 0 || (now_cd > 0) == (m->kinc.entry_sign > 0);
+                m->height_valid = 1U;
+                m->current_hump_height_um = entry_side ? current : -current;
+                m->peak_hump_height_um = peak;
+            }
+        }
+        return;
+    }
+    if (was_active && was_roll &&
+        m->hump_result.sequence != result_seq_before &&
+        m->hump_result.kind == HUMP_RESULT_COMPLETED) {
+        /* The detector has just ended this roll-led crossing, so its window is
+         * complete: finalise KINc once, then record once. An invalid KINc
+         * result is reported as unavailable; it is never replaced by another
+         * roll estimate, by the unrelated pitch integral or by an older value. */
+        kinc_finalize(m, c, s);
+        record_completed_height(m, m->kinc.last.status == IMU_KINC_VALID,
+                                (m->kinc.last.height_um + 500U) / 1000U);
     }
 }
 
@@ -237,7 +473,11 @@ static void update_hump(imu_monitor_t *m, const imu_monitor_config_t *c, uint32_
     m->hump_state = next;
     if (c->use_encoder_height) {
         bool was_active = m->hump_sequence_active;
+        bool was_roll = m->terrain_rise_axis_roll != 0U;
+        uint32_t previous_result = m->hump_result.sequence;
+        int32_t base_roll = m->terrain_base_roll_cd;
         update_encoder_hump(m, c, dt, sample);
+        observe_lateral_height(m, c, sample, was_active, was_roll, previous_result, base_roll);
         /* During a confirmed event, report its progression, including a
          * roll-triggered entry and a brief level crest. The angles remain
          * available separately; the wire state/event codes are unchanged. */
@@ -370,7 +610,7 @@ bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const i
         c->maximum_dt_us < 100 || c->maximum_dt_us > 50000 || c->maximum_hump_height_mm > 1000 ||
         c->climb_pitch_cd > 9000 || c->descend_pitch_cd > 9000 || c->level_pitch_cd > 9000 ||
         c->turn_threshold_ddps > 7200 || c->impact_threshold_mg > 14188 ||
-        c->stationary_threshold_mg > 14188 ||
+        c->stationary_threshold_mg > 14188 || c->roll_track_width_mm > 400U ||
         c->acceleration_level_pitch_cd > 9000 || c->acceleration_level_roll_cd > 18000 ||
         (m->initialized && s->timestamp_us <= m->previous_timestamp_us))
     {
@@ -441,6 +681,9 @@ bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const i
     m->collision_detected =
         m->collision_hold_until_us && s->timestamp_us < m->collision_hold_until_us;
     uint32_t previous_result = m->hump_result.sequence;
+    /* Roll-height filter: before the detector, so an active crossing sees
+     * this sample's KINc value. It reads only roll, time and configuration. */
+    kinc_filter_step(m, c, s);
     if (!m->initialized)
     {
         m->heading_cd = raw_heading;

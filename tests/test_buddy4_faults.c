@@ -1,21 +1,46 @@
 /* Runtime fault policy with real calibration, monitor and publication code.
  * Separate child processes model clean power-on state; no hardware is used. */
 #include "buddy4_runtime.h"
+#include "buddy4_utk.h"
 #include "lsm303dlhc_utk.h"
 #include "fake_cyclic.h"
 #include <assert.h>
+#include <math.h>
 #include <setjmp.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
-enum { INIT_FAIL, CAL_FAIL, READ_LATCH, READ_RECOVER, ENCODER_ONLY, HEALTHY_RESTART };
+enum { INIT_FAIL, CAL_FAIL, READ_LATCH, READ_RECOVER, ENCODER_ONLY, HEALTHY_RESTART, ROLL_LED };
+/* ROLL_LED: one 7 deg roll-led crossing, 250 ms long, then level. */
+#define ROLL_FIRST 61U
+#define ROLL_SAMPLES 25U
+static unsigned roll_live_peak, roll_live_seen;
 static unsigned scenario, init_calls, close_calls, reads, acquisitions, holds, waits;
 static uint64_t clock_us = 1000000U, next_release;
 static int distance_mm;
 static unsigned saved_peak;
 static jmp_buf finished;
+
+/* The earlier, separately applied startup-diagnostics patch introduces
+ * bounded initialization/calibration retries. Keep the fault-policy fixture
+ * compatible with both that patch and the original V3 firmware. */
+static unsigned expected_init_calls(void)
+{
+#ifdef BUDDY4_INIT_MAX_ATTEMPTS
+    if (scenario == INIT_FAIL) return BUDDY4_INIT_MAX_ATTEMPTS;
+#endif
+    return 1U;
+}
+static unsigned expected_failed_cal_reads(void)
+{
+#ifdef BUDDY4_STARTUP_CAL_MAX_ATTEMPTS
+    return BUDDY4_STARTUP_CAL_MAX_ATTEMPTS;
+#else
+    return 1U;
+#endif
+}
 
 uint64_t buddy4_test_time_us(void) { return clock_us; }
 int tm_printf(UB *format, ...) { (void)format; return 0; }
@@ -33,19 +58,23 @@ ER tk_dly_tsk(RELTIM ms)
 {
     clock_us += (uint64_t)ms * 1000U;
     if (ms == IMU_PERIOD_MS) return E_OK; /* Startup calibration. */
+#ifdef BUDDY4_INIT_MAX_ATTEMPTS
+    if (ms == 50U) { assert(scenario == INIT_FAIL); return E_OK; }
+    if (ms == 100U) { assert(scenario == CAL_FAIL); return E_OK; }
+#endif
     assert(ms == 1000U); /* Latched ERROR uses bounded sleeping, not retry I/O. */
     ++holds;
     buddy4_snapshot_t s = report();
     assert(s.fault_latched && !(s.flags & IMU_VALID));
     assert(!s.hump_active && !s.height_valid && !s.current_height_mm);
     assert(!s.current_peak_height_mm && !buddy4_startup_ready());
-    assert(init_calls == 1);
+    assert(init_calls == expected_init_calls());
     if (scenario == INIT_FAIL) {
         assert(s.flags & IMU_INIT_ERROR);
         assert(reads == 0 && close_calls == 0);
     } else if (scenario == CAL_FAIL) {
         assert(s.flags & IMU_CAL_ERROR);
-        assert(reads == 1 && close_calls == 1);
+        assert(reads == expected_failed_cal_reads() && close_calls == 1);
         assert(!(s.flags & IMU_CALIBRATED));
     } else {
         assert(scenario == READ_LATCH && (s.flags & IMU_READ_ERROR));
@@ -95,6 +124,13 @@ bool lsm303dlhc_read(lsm303dlhc_t *d, lsm303dlhc_sample_t *s)
     ++acquisitions;
     clock_us += 100U;
     s->timestamp_us = clock_us;
+    if (scenario == ROLL_LED) {
+        /* Mounted 90 degrees: vehicle roll +7 deg -> sensor x = -sin(7 deg). */
+        if (acquisitions >= ROLL_FIRST && acquisitions < ROLL_FIRST + ROLL_SAMPLES) {
+            s->ax_mg = -122; s->az_mg = 993;
+        }
+        return true;
+    }
     if ((acquisitions >= 61U && acquisitions <= 100U) ||
         (acquisitions >= 321U && acquisitions <= 360U)) {
         s->ay_mg = -500; s->az_mg = 866;
@@ -119,6 +155,39 @@ static void release(void)
         assert(s.completed_humps == 1 && s.hump_result.incomplete_count == 0);
         assert(s.last_height_valid && s.maximum_height_valid && s.last_height_mm > 0);
         saved_peak = s.last_height_mm;
+    }
+    if (scenario == ROLL_LED) {
+        if (s.hump_active && s.height_valid) { roll_live_peak = s.current_peak_height_mm; ++roll_live_seen; }
+        if (acquisitions == 320U) {
+            /* Upper bound for KINc: the two-stage filter (tau = sqrt(z/g)) on
+             * the raw 7 deg pulse. The tilt filter in front is a low-pass with
+             * a non-negative unit-sum kernel and commutes with KINc, so it can
+             * only lower the peak. The raw roll peak itself gives 111 x sin 7. */
+            double tau = sqrt(BUDDY4_KINC_IMU_HEIGHT_MM / 9806.65), a = 1.0 - exp(-0.010 / tau);
+            double s1 = 0.0, s2 = 0.0, peak = 0.0;
+            for (unsigned i = 0; i < 300U; ++i) {
+                double x = i < ROLL_SAMPLES ? 7.0 : 0.0;
+                s1 += a * (x - s1); s2 += a * (s1 - s2);
+                if (s2 > peak) peak = s2;
+            }
+            const double rad = 3.14159265358979323846 / 180.0;
+            unsigned bound = (unsigned)lround(111.0 * sin(peak * rad)) + 1U;
+            unsigned raw = (unsigned)lround(111.0 * sin(7.0 * rad));
+            assert(bound < raw); /* the scenario separates KINc from the raw roll peak */
+            assert(s.completed_humps == 1 && s.hump_result.incomplete_count == 0);
+            assert(s.hump_result.kind == HUMP_RESULT_COMPLETED && s.hump_result.sequence == 1);
+            assert(s.last_height_valid && s.maximum_height_valid);
+            assert(s.last_height_mm > 0U && s.last_height_mm <= bound);
+            assert(s.maximum_height_mm == s.last_height_mm);
+            /* The live peak shown at the last active sample IS the result. */
+            assert(roll_live_seen > 0U && roll_live_peak == s.last_height_mm);
+            assert(!s.hump_active && !s.height_valid);
+            printf("Buddy4 faults ROLL_LED: snapshot last=%u max=%u mm (KINc bound %u, raw roll "
+                   "peak %u mm), live peak %u mm over %u snapshots\n", s.last_height_mm,
+                   s.maximum_height_mm, bound, raw, roll_live_peak, roll_live_seen);
+            fflush(stdout); /* the child exits with _exit() */
+            longjmp(finished, 1);
+        }
     }
     if (acquisitions == 360U) {
         assert(s.hump_active && s.height_valid && (s.flags & IMU_VALID));
@@ -156,6 +225,7 @@ static void release(void)
     unsigned next = acquisitions + 1U;
     if ((next >= 61U && next <= 140U) || (next >= 321U && next <= 360U))
         distance_mm += 3;
+    if (scenario == ROLL_LED && next > 140U) distance_mm += 3; /* keep moving, level */
     robot_state_lock();
     RobotState *r = robot_state_get();
     r->encoder_valid = !(scenario == ENCODER_ONLY && next > 360U);
@@ -172,7 +242,7 @@ static void run_case(unsigned which)
     assert(!buddy4_startup_ready());
     fake_cyclic_set_wait_hook(release);
     if (!setjmp(finished)) buddy4_task(0, NULL);
-    assert(init_calls == 1);
+    assert(init_calls == expected_init_calls());
     if (which <= READ_LATCH) assert(holds == 3);
     else assert(holds == 0);
 }
@@ -180,7 +250,7 @@ int main(void)
 {
     /* Each case starts with zeroed firmware RAM, just like an intentional
      * board restart. No test-only reset bypass is added to production code. */
-    for (unsigned which = INIT_FAIL; which <= HEALTHY_RESTART; ++which) {
+    for (unsigned which = INIT_FAIL; which <= ROLL_LED; ++which) {
         fflush(NULL);
         pid_t child = fork();
         assert(child >= 0);
@@ -191,6 +261,7 @@ int main(void)
     }
     puts("Buddy4 faults: initialization/calibration latch, ten-read persistence, "
          "two nine-read transient bursts, one cancellation, saved peak preservation, "
-         "encoder-only validity and fresh-start recovery passed (simulated).");
+         "encoder-only validity, fresh-start recovery and a roll-led (KINc) result in the "
+         "shared snapshot passed (simulated).");
     return 0;
 }
