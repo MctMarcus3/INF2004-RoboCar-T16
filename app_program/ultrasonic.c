@@ -1,6 +1,14 @@
 #include "ultrasonic.h"
 #include <stdatomic.h>
 #define SIO_INPUT UINT32_C(0xd0000004)
+/* HC-SR04-style modules signal no return with an approximately 38 ms HIGH
+ * pulse. The 35..42 ms acceptance band allows timing variation; it is not a
+ * measured distance. Require a falling edge, and bound the entire acquisition
+ * to 45 ms so a stuck-high signal remains a fault. */
+#define ECHO_RISE_TIMEOUT_US 30000U
+#define ECHO_RESPONSE_TIMEOUT_US 45000U
+#define ECHO_NO_RETURN_MIN_US 35000U
+#define ECHO_NO_RETURN_MAX_US 42000U
 static atomic_uchar phase, authorized;
 static atomic_uint rise_us, pulse_us, ping_started_us;
 /* Full-width tokens prevent ABA while a bounded ISR is in flight. Task-side
@@ -54,7 +62,7 @@ void ultrasonic_echo_edge(uint32_t now, bool high)
     unsigned state = atomic_load(&phase);
     if (!generation || !atomic_load(&authorized) ||
         authorization != atomic_load(&authorization_generation) ||
-        (uint32_t)(now - atomic_load(&ping_started_us)) > 30000U)
+        (uint32_t)(now - atomic_load(&ping_started_us)) > ECHO_RESPONSE_TIMEOUT_US)
     {
         return;
     }
@@ -171,6 +179,10 @@ bool ultrasonic_poll_result(uint32_t now, INT *cm,
             *cm = (INT)distance;
             *status = RANGE_VALID;
         }
+        else if (width >= ECHO_NO_RETURN_MIN_US && width <= ECHO_NO_RETURN_MAX_US)
+        {
+            *status = RANGE_NO_ECHO;
+        }
         else
         {
             *status = RANGE_BAD_ECHO;
@@ -180,7 +192,8 @@ bool ultrasonic_poll_result(uint32_t now, INT *cm,
     }
 
     /* Acquisition timed out before receiving a complete pulse. */
-    if ((uint32_t)(now - atomic_load(&ping_started_us)) >= 30000U)
+    uint32_t timeout = state == 1U ? ECHO_RISE_TIMEOUT_US : ECHO_RESPONSE_TIMEOUT_US;
+    if ((uint32_t)(now - atomic_load(&ping_started_us)) >= timeout)
     {
         atomic_store(&phase, 0);
 

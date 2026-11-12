@@ -3,6 +3,7 @@
 #include "ultrasonic.h"
 #include "robot_shared.h"
 #include "robot_scan.h"
+#include "robot_readiness.h"
 #include <assert.h>
 #include <pthread.h>
 #include <sched.h>
@@ -300,7 +301,8 @@ int main(void)
     assert(robot_ultrasonic_begin(3300000U));
     ultrasonic_echo_edge(3300100U, true);
 
-    assert(ultrasonic_poll_result(3330000U, &distance, &status));
+    assert(!ultrasonic_poll_result(3330000U, &distance, &status));
+    assert(ultrasonic_poll_result(3345000U, &distance, &status));
     assert(status == RANGE_BAD_ECHO);
     assert(distance == -1);
 
@@ -310,6 +312,46 @@ int main(void)
 
     assert(!ultrasonic_poll_result(3430000U, &distance, &status));
     assert(status == RANGE_UNAVAILABLE);
+
+    /* HC-SR04-style open-space reply: a complete approximately 38 ms pulse,
+     * not an absent rising edge. Wait past 30 ms for its falling edge. */
+    const uint32_t no_return_widths[] = {38000U, 35000U, 42000U};
+    for (unsigned i = 0; i < 3U; ++i)
+    {
+        uint32_t start = 3500000U + i * 100000U;
+        assert(robot_ultrasonic_begin(start));
+        ultrasonic_echo_edge(start + 100U, true);
+        assert(!ultrasonic_poll_result(start + 30000U, &distance, &status));
+        assert(status == RANGE_UNAVAILABLE);
+        ultrasonic_echo_edge(start + 100U + no_return_widths[i], false);
+        assert(ultrasonic_poll_result(start + 200U + no_return_widths[i], &distance, &status));
+        assert(status == RANGE_NO_ECHO && distance == -1);
+
+        /* An empty path must not require a numeric distance to pass startup. */
+        RobotState open = {0};
+        buddy4_snapshot_t imu = {0};
+        uint32_t ms = (start + 200U + no_return_widths[i]) / 1000U;
+        open.ultrasonic_enabled = open.servo_pwm_status = 1;
+        open.forward_range_status = status;
+        open.forward_acquisition_ms = ms;
+        assert(robot_forward_range_decision(&open, ms) == FORWARD_NO_ECHO);
+        assert(!(robot_start_blockers(&open, &imu, ms) & (BLOCK_RANGE | BLOCK_CLEARANCE)));
+        open.is_running = 1;
+        open.nav_state = NAV_FOLLOW;
+        assert(robot_range_motion_permitted(&open, ms, MOTION_SPEED, false));
+    }
+    /* A permanently high ECHO must still end as a fault, never clear space. */
+    assert(robot_ultrasonic_begin(3800000U));
+    ultrasonic_echo_edge(3800100U, true);
+    assert(!ultrasonic_poll_result(3844999U, &distance, &status));
+    assert(ultrasonic_poll_result(3845000U, &distance, &status));
+    assert(status == RANGE_BAD_ECHO && distance == -1);
+    /* Completed pulses outside the accepted no-return band remain invalid. */
+    assert(robot_ultrasonic_begin(3900000U));
+    ultrasonic_echo_edge(3900100U, true);
+    ultrasonic_echo_edge(3943100U, false);
+    assert(ultrasonic_poll_result(3943200U, &distance, &status));
+    assert(status == RANGE_BAD_ECHO && distance == -1);
 
     puts("Ultrasonic result classification tests passed.");
     robot_hardware_confirm(false);

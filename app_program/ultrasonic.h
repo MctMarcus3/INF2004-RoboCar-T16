@@ -18,7 +18,7 @@
 typedef enum {
     RANGE_UNAVAILABLE = 0, /* Disabled, canceled, or no completed result */
     RANGE_VALID,           /* Usable distance measurement */
-    RANGE_NO_ECHO,         /* Timed out without an ECHO rising edge */
+    RANGE_NO_ECHO,         /* No rising edge, or completed sensor no-return pulse */
     RANGE_BAD_ECHO         /* Malformed, incomplete, or out-of-range pulse */
 } RangeStatus;
 
