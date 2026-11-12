@@ -2,6 +2,7 @@
  * This executable cannot access a USB port, broker, PWM or physical robot. */
 #include "buddy4_runtime.h"
 #include "lsm303dlhc_utk.h"
+#include "encoder.h"
 #include <assert.h>
 #include "fake_cyclic.h"
 #include <setjmp.h>
@@ -17,6 +18,7 @@ static unsigned requested_case, request_sequence, latched_holds;
 static jmp_buf finished;
 
 uint64_t buddy4_test_time_us(void) { return clock_us; }
+void encoder_read(EncoderReading *out) { memset(out, 0, sizeof(*out)); } /* stationary, healthy */
 int tm_printf(UB *format, ...)
 {
     (void)format;

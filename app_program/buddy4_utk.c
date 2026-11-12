@@ -7,39 +7,6 @@
 _Static_assert(BUDDY4_KINC_IMU_HEIGHT_MM >= IMU_KINC_MIN_HEIGHT_MM &&
                BUDDY4_KINC_IMU_HEIGHT_MM <= IMU_KINC_MAX_HEIGHT_MM,
                "BUDDY4_KINC_IMU_HEIGHT_MM must be the IMU height above the floor, 10..300 mm");
-#if defined(ROBOT_BUDDY4_IMU_TEST) && ROBOT_BUDDY4_IMU_TEST
-#include "encoder.h"
-#include "robot_hardware.h"
-#include "buddy4_runtime.h"
-/* The integrated robot's odometry remains owned by the motion task.
- * In isolated IMU test mode only, read the same existing encoder ISR counts.
- * Never publish fabricated processed wheel distances into RobotState. */
-static void test_read_raw_encoder(buddy4_odometry_tracker_t *tracker,
-                                  imu_odometry_t *out)
-{
-    EncoderReading r;
-    memset(out, 0, sizeof(*out));
-    uint64_t stamp = buddy4_time_us(); /* Snapshot before I2C acquisition. */
-    encoder_read(&r);                   /* Coherent left/right ISR snapshot. */
-    out->timestamp_us = stamp;
-    out->left_count = r.left_count;
-    out->right_count = r.right_count;
-    out->left_counts_per_metre = ROBOT_ENCODER_LEFT_COUNTS_PER_METRE;
-    out->right_counts_per_metre = ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE;
-    out->valid = ROBOT_ENCODERS_ENABLED && out->left_counts_per_metre &&
-                 out->right_counts_per_metre && r.left_invalid != UINT16_MAX &&
-                 r.right_invalid != UINT16_MAX &&
-                 (!tracker->initialized ||
-                  (r.left_invalid == tracker->left_invalid &&
-                   r.right_invalid == tracker->right_invalid));
-    if (!out->valid && tracker->discontinuities != UINT32_MAX)
-        ++tracker->discontinuities;
-    out->discontinuities = tracker->discontinuities;
-    tracker->left_invalid = r.left_invalid;
-    tracker->right_invalid = r.right_invalid;
-    tracker->initialized = true;
-}
-#endif
 
 static void convert_sample(const lsm303dlhc_sample_t *sensor_sample,
                            imu_sample_t *monitor_sample)
@@ -259,15 +226,15 @@ bool buddy4_update(buddy4_t *buddy)
         return false;
     }
 
-    /* Snapshot odometry before I2C acquisition so a motion-task preemption
-     * cannot pair this sensor timestamp with future odometry. */
+    /* Snapshot odometry before I2C acquisition so a sensor timestamp is never
+     * paired with future odometry. Both builds use the right-encoder reader. */
     imu_odometry_t odometry;
     buddy4_read_odometry(&buddy->odometry_tracker, &odometry);
 #if defined(ROBOT_BUDDY4_IMU_TEST) && ROBOT_BUDDY4_IMU_TEST
-    /* Test mode supplies raw encoder increments to the same estimator.
-     * The normal robot still consumes motion-owned processed odometry. */
+    /* Standalone test build: same reader, its own tracker (reported by
+     * buddy4_runtime.c as the "encoder path"). */
     imu_odometry_t test_encoder_odometry;
-    test_read_raw_encoder(&buddy->test_encoder_tracker, &test_encoder_odometry);
+    buddy4_read_odometry(&buddy->test_encoder_tracker, &test_encoder_odometry);
 #endif
     if (!lsm303dlhc_read(&buddy->sensor, &sensor_sample))
     {

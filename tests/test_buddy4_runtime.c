@@ -1,6 +1,8 @@
 #include "buddy4_runtime.h"
 #include "lsm303dlhc_utk.h"
 #include "robot_state.h"
+#include "encoder.h"
+#include "robot_hardware.h"
 #include "fake_cyclic.h"
 #include <assert.h>
 #include <math.h>
@@ -21,6 +23,14 @@ static unsigned saw_overrun_flag;
 static unsigned saw_active_crossing;
 static unsigned saw_interrupted_crossing;
 static int distance_mm;
+/* Buddy 4 reads the right encoder snapshot; the RobotState writes below model
+ * the motion task, which Buddy 4 no longer consumes for hump odometry. */
+void encoder_read(EncoderReading *out)
+{
+    memset(out, 0, sizeof(*out));
+    out->left_count = out->right_count =
+        (uint32_t)((int64_t)distance_mm * ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE / 1000);
+}
 
 /* Deliver releases in chronological order, even if the test's sensor read
  * consumes several periods. This models the hardware timer during a task. */

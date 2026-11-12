@@ -1,6 +1,7 @@
 #include "buddy4_utk.h"
 #include "robot_state.h"
 #include "encoder.h"
+#include "robot_hardware.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -13,10 +14,15 @@ static int distance;
 static bool encoder_ok = true;
 static bool preempt_motion;
 static unsigned raw_bad_edges;
+static unsigned raw_right_bad_edges;
 uint64_t buddy4_time_us(void) { return now; }
 void encoder_read(EncoderReading *out) {
-    memset(out,0,sizeof(*out));out->left_count=out->right_count=(uint32_t)distance;
+    memset(out,0,sizeof(*out));
+    /* distance is in mm; the encoder reports counts at the configured scale. */
+    out->left_count=out->right_count=
+        (uint32_t)((int64_t)distance*ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE/1000);
     out->left_invalid=raw_bad_edges;
+    out->right_invalid=raw_right_bad_edges;
 }
 ER tk_dly_tsk(RELTIM ms) { now += (uint64_t)ms * 1000; return E_OK; }
 bool lsm303dlhc_init(lsm303dlhc_t *d, const UB *name) {
@@ -179,6 +185,12 @@ int main(void) {
     for(int i=0;i<450;i++) tick(&b,3000,0);
     assert(b.monitor.hump_sequence_active); /* 4.5s pause retains crossing. */
     robot_state_lock(); robot_state_get()->left_encoder_invalid++; raw_bad_edges++; robot_state_unlock();
+    tick(&b,3000,0);
+    /* Right-encoder-only odometry: a LEFT bad edge (the known faulty encoder)
+     * no longer cancels the crossing; a RIGHT bad edge does. */
+    assert(b.monitor.hump_sequence_active && b.report.hump_active &&
+           b.report.hump_result.incomplete_count == 0);
+    raw_right_bad_edges++;
     tick(&b,3000,0);
     assert(!b.report.height_valid && !b.monitor.hump_sequence_active);
     assert(!b.report.hump_active);

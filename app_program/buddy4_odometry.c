@@ -1,38 +1,34 @@
 #include "buddy4_odometry.h"
-#include "robot_state.h"
+#include "buddy4_runtime.h"
+#include "encoder.h"
+#include "robot_hardware.h"
 #include <string.h>
 
+/* Right-encoder-only hump odometry. The left encoder is a known faulty
+ * component, so Buddy 4's crossing validation reads only the right encoder,
+ * through the shared driver's coherent ISR snapshot. Read-only: nothing is
+ * written to RobotState and no fault bit changes; the motion task keeps its
+ * own two-wheel encoder policy. Both channels carry the right count and scale,
+ * so the estimator's two-wheel average (hump_height.c) is exactly the
+ * right-wheel distance and every existing right-wheel check still applies. */
 void buddy4_read_odometry(buddy4_odometry_tracker_t *tracker, imu_odometry_t *out)
 {
-    uint16_t left_bad, right_bad;
+    EncoderReading r;
     memset(out, 0, sizeof(*out));
-    robot_state_lock();
-    const RobotState *state = robot_state_get();
-    /* These processed distances and their timestamp are published together.
-     * Raw edge counters can be newer than that timestamp: do not pair them.
-     * One count in this adapter is 1 mm, including signed reverse travel. */
-    out->left_count = (uint32_t)state->left_distance_mm;
-    out->right_count = (uint32_t)state->right_distance_mm;
-    out->timestamp_us = state->odometry_timestamp_us;
-    out->valid = state->encoder_calibrated && state->encoder_valid &&
-                 state->odometry_timestamp_us != 0;
-    left_bad = state->left_encoder_invalid;
-    right_bad = state->right_encoder_invalid;
-    robot_state_unlock();
-
-    out->left_counts_per_metre = 1000U;
-    out->right_counts_per_metre = 1000U;
-    /* Cumulative bad-edge counters reveal faults even if the motion task
-     * recovers before the IMU reads its next snapshot. Do not silently bridge
-     * that unknown path. This does not alter the motor's noise tolerance. */
-    if (left_bad == UINT16_MAX || right_bad == UINT16_MAX ||
-        (tracker->initialized &&
-         (left_bad != tracker->left_invalid || right_bad != tracker->right_invalid)))
-        out->valid = false;
-    if (!out->valid)
-        tracker->discontinuities++;
+    uint64_t stamp = buddy4_time_us(); /* Snapshot before I2C acquisition. */
+    encoder_read(&r);                   /* Coherent left/right ISR snapshot. */
+    out->timestamp_us = stamp;
+    out->left_count = r.right_count;
+    out->right_count = r.right_count;
+    out->left_counts_per_metre = ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE;
+    out->right_counts_per_metre = ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE;
+    out->valid = ROBOT_ENCODERS_ENABLED && out->right_counts_per_metre &&
+                 r.right_invalid != UINT16_MAX &&
+                 (!tracker->initialized ||
+                  r.right_invalid == tracker->right_invalid);
+    if (!out->valid && tracker->discontinuities != UINT32_MAX)
+        ++tracker->discontinuities;
     out->discontinuities = tracker->discontinuities;
-    tracker->left_invalid = left_bad;
-    tracker->right_invalid = right_bad;
+    tracker->right_invalid = r.right_invalid;
     tracker->initialized = true;
 }

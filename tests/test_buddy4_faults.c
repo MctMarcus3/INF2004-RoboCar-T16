@@ -4,6 +4,8 @@
 #include "buddy4_utk.h"
 #include "lsm303dlhc_utk.h"
 #include "fake_cyclic.h"
+#include "encoder.h"
+#include "robot_hardware.h"
 #include <assert.h>
 #include <math.h>
 #include <setjmp.h>
@@ -20,6 +22,15 @@ static unsigned roll_live_peak, roll_live_seen;
 static unsigned scenario, init_calls, close_calls, reads, acquisitions, holds, waits;
 static uint64_t clock_us = 1000000U, next_release;
 static int distance_mm;
+static uint16_t right_bad_edges;
+/* Buddy 4 reads the right encoder snapshot (right-encoder-only hump odometry). */
+void encoder_read(EncoderReading *out)
+{
+    memset(out, 0, sizeof(*out));
+    out->left_count = out->right_count =
+        (uint32_t)((int64_t)distance_mm * ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE / 1000);
+    out->right_invalid = right_bad_edges;
+}
 static unsigned saved_peak;
 static jmp_buf finished;
 
@@ -226,6 +237,7 @@ static void release(void)
     if ((next >= 61U && next <= 140U) || (next >= 321U && next <= 360U))
         distance_mm += 3;
     if (scenario == ROLL_LED && next > 140U) distance_mm += 3; /* keep moving, level */
+    if (scenario == ENCODER_ONLY && next > 360U) ++right_bad_edges; /* right encoder fails */
     robot_state_lock();
     RobotState *r = robot_state_get();
     r->encoder_valid = !(scenario == ENCODER_ONLY && next > 360U);
