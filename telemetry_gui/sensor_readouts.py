@@ -57,7 +57,13 @@ class ImuReadouts:
         sampled_at = received_at - source_age / 1000.0
         for name in IMU_READOUTS:
             value = data.get(name)
-            if (name.endswith("height_mm") or name == "height_source") and not data.get("height_valid"):
+            if name == "maximum_height_mm":
+                # Firmware retains max after resetting the active height flag.
+                # It only stores a positive max after accepting an estimate.
+                if not isinstance(value, (int, float)) or value <= 0:
+                    self.values.pop(name, None)
+                    continue
+            elif (name.endswith("height_mm") or name == "height_source") and not data.get("height_valid"):
                 self.values.pop(name, None)
                 continue
             if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):

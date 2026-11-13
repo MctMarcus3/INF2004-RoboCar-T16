@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as directory:
         '-o', str(mqtt_obj)], check=True)
     mqtt_symbols = subprocess.check_output(['nm', '-u', str(mqtt_obj)], text=True)
     assert not any(name in mqtt_symbols for name in ('tcp_', 'pbuf_', 'netif_')), mqtt_symbols
-    conflict = subprocess.run(base + ['-DROBOT_BUDDY5_ULTRASONIC_TEST=1',
+    conflict = subprocess.run(base + ['-DROBOT_MQTT_MANUAL_TEST=1',
         '-fsyntax-only', str(root/'app_program/app_main.c')], capture_output=True, text=True)
     assert conflict.returncode != 0 and 'Select only one isolated subsystem test' in conflict.stderr
 print('IMU+encoder test startup: SMP0/1 readout active, drive tasks isolated; conflicting test modes rejected.')

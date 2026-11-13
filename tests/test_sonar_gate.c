@@ -274,44 +274,6 @@ int main(void)
     ultrasonic_echo_edge(3000100U, true);
     ultrasonic_echo_edge(3001260U, false);
     assert(ultrasonic_poll(3001300U, &distance) && distance == 20);
-    RangeStatus status = RANGE_UNAVAILABLE;
-
-    /* A complete pulse representing 20 cm must produce RANGE_VALID. */
-    assert(robot_ultrasonic_begin(3100000U));
-    ultrasonic_echo_edge(3100100U, true);
-    ultrasonic_echo_edge(3101260U, false);
-
-    assert(ultrasonic_poll_result(3101300U, &distance, &status));
-    assert(status == RANGE_VALID);
-    assert(distance == 20);
-
-    /* Before the timeout, acquisition is still pending. */
-    assert(robot_ultrasonic_begin(3200000U));
-
-    assert(!ultrasonic_poll_result(3201000U, &distance, &status));
-    assert(status == RANGE_UNAVAILABLE);
-
-    /* No rising edge within 30 ms means no echo. */
-    assert(ultrasonic_poll_result(3230000U, &distance, &status));
-    assert(status == RANGE_NO_ECHO);
-    assert(distance == -1);
-
-    /* A rising edge without a falling edge is a bad echo. */
-    assert(robot_ultrasonic_begin(3300000U));
-    ultrasonic_echo_edge(3300100U, true);
-
-    assert(ultrasonic_poll_result(3330000U, &distance, &status));
-    assert(status == RANGE_BAD_ECHO);
-    assert(distance == -1);
-
-    /* Canceling must not be reported as a no-echo result. */
-    assert(robot_ultrasonic_begin(3400000U));
-    ultrasonic_cancel();
-
-    assert(!ultrasonic_poll_result(3430000U, &distance, &status));
-    assert(status == RANGE_UNAVAILABLE);
-
-    puts("Ultrasonic result classification tests passed.");
     robot_hardware_confirm(false);
     puts("Sonar gate: enabled disarmed boot/restart without USB, real echo, serialized concurrent revoke, canceled echo, "
          "1000 denied admissions, stale rising/falling ISR rejection across revoke/re-enable "

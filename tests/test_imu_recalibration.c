@@ -1,5 +1,7 @@
 /* Real owner-task recalibration with simulated sensor, time and state changes.
- * This executable cannot access a USB port, broker, PWM or physical robot. */
+ * This executable cannot access a USB port, broker, PWM or physical robot.
+ * A failed candidate puts the IMU in recoverable ERROR; case 7 is the
+ * dashboard recovery request that follows (re-initialization + calibration). */
 #include "buddy4_runtime.h"
 #include "lsm303dlhc_utk.h"
 #include "encoder.h"
@@ -14,7 +16,9 @@
 static uint64_t clock_us = 1000000U;
 static unsigned startup_reads, normal_reads, active_case, completed_cases;
 static bool awaiting_result, awaiting_recovery, timeout_injected;
-static unsigned requested_case, request_sequence, latched_holds;
+static unsigned requested_case, request_sequence, error_cycles, total_reads, reads_at_error;
+static unsigned init_calls;
+enum { RECOVERY_CASE = 7U, ERROR_IDLE_CYCLES = 50U };
 static jmp_buf finished;
 
 uint64_t buddy4_test_time_us(void) { return clock_us; }
@@ -32,13 +36,14 @@ static void refresh_control(void)
     s->navigation_timestamp_ms = (uint32_t)(clock_us / 1000U);
 }
 
-static void request_next(void)
+static void request_case(unsigned which)
 {
     robot_state_lock();
     RobotState *s = robot_state_get();
     refresh_control();
-    if (active_case == 0U)
+    if (which == 1U || which == RECOVERY_CASE)
     {
+        /* The motion-safety gates also apply to a recovery request. */
         RobotState saved = *s;
         for (unsigned condition = 0; condition < 10U; ++condition)
         {
@@ -88,7 +93,7 @@ static void request_next(void)
     assert(!buddy4_calibration_request_locked(s, (uint32_t)(clock_us / 1000U)));
     assert(s->imu_calibration_progress == 0U); /* duplicate does not restart it */
     robot_state_unlock();
-    active_case = completed_cases ? requested_case : 1U;
+    active_case = which;
     ++request_sequence;
     awaiting_result = true;
     awaiting_recovery = false;
@@ -118,14 +123,19 @@ ER tk_dly_tsk(RELTIM milliseconds)
     {
         assert(status.sequence == request_sequence);
         assert(!(sample.flags & IMU_VALID));
-        if (active_case == 1U)
+        assert(init_calls == (active_case == RECOVERY_CASE ? 2U : 1U));
+        if (active_case == 1U || active_case == RECOVERY_CASE)
         {
             assert(status.status == BUDDY4_CAL_SUCCEEDED && status.progress == 200U);
             assert(status.reason == BUDDY4_CAL_REASON_NONE && !status.retained_previous);
         }
         else
         {
-            assert(status.retained_previous);
+            /* Unsafe cancellation keeps the valid calibration; a failure
+             * leaves no calibration in use (recoverable ERROR). */
+            assert(status.retained_previous == (active_case == 4U));
+            assert(!!(sample.flags & IMU_CAL_ERROR) == (active_case != 4U));
+            assert(!!(sample.flags & IMU_CALIBRATED) == (active_case == 4U));
             if (active_case == 2U)
             {
                 assert(status.status == BUDDY4_CAL_FAILED &&
@@ -159,27 +169,30 @@ ER tk_dly_tsk(RELTIM milliseconds)
         awaiting_recovery = true;
         normal_reads = 0U;
     }
-    if (sample.fault_latched)
+    assert(!sample.fault_latched); /* no restart-only latch for IMU faults */
+    if (!awaiting_result && (sample.flags & IMU_CAL_ERROR))
     {
-        assert(active_case != 1U && active_case != 4U);
-        assert(status.status == BUDDY4_CAL_FAILED && (sample.flags & IMU_CAL_ERROR));
-        assert(!(sample.flags & IMU_VALID) && (faults & FAULT_IMU_FAIL));
+        /* Idle recoverable ERROR: invalid, no sensor I/O, motors untouched. */
+        assert(active_case != 1U && active_case != 4U && active_case != RECOVERY_CASE);
+        assert(status.status == BUDDY4_CAL_FAILED && !status.retained_previous);
+        assert(!(sample.flags & (IMU_VALID | IMU_CALIBRATED)) && (faults & FAULT_IMU_FAIL));
         assert(!buddy4_startup_ready() && normal_reads == 0U);
         assert(!sample.height_valid && !sample.hump_active);
-        robot_state_lock();
-        assert(!buddy4_calibration_request_locked(robot_state_get(), (uint32_t)(clock_us / 1000U)));
-        robot_state_unlock();
-        if (++latched_holds == 3U) longjmp(finished, 1);
+        assert(!robot_state_get()->is_running && !robot_state_get()->manual_override);
+        if (error_cycles == 0U) reads_at_error = total_reads;
+        assert(total_reads == reads_at_error);
+        if (++error_cycles == ERROR_IDLE_CYCLES) request_case(RECOVERY_CASE);
         return E_OK;
     }
     if (!awaiting_result && normal_reads >= 3U)
     {
         assert((sample.flags & IMU_VALID) && buddy4_startup_ready());
-        if (completed_cases == 2U)
+        if (completed_cases == (requested_case == 4U ? 2U : 3U))
         {
             longjmp(finished, 1);
         }
-        request_next();
+        assert(completed_cases <= 1U); /* startup, then the case-1 success */
+        request_case(completed_cases ? requested_case : 1U);
     }
     return E_OK;
 }
@@ -187,6 +200,7 @@ ER tk_dly_tsk(RELTIM milliseconds)
 bool lsm303dlhc_init(lsm303dlhc_t *sensor, const UB *name)
 {
     (void)name;
+    ++init_calls; /* boot, then once per recovery request */
     sensor->initialized = true;
     return true;
 }
@@ -194,6 +208,7 @@ void lsm303dlhc_close(lsm303dlhc_t *sensor) { sensor->initialized = false; }
 bool lsm303dlhc_read(lsm303dlhc_t *sensor, lsm303dlhc_sample_t *sample)
 {
     assert(sensor->initialized);
+    ++total_reads;
     memset(sample, 0, sizeof(*sample));
     sample->valid = 1U;
     sample->az_mg = 1000;
@@ -265,8 +280,9 @@ static void run_case(unsigned which)
     {
         buddy4_task(0, NULL);
     }
-    assert(completed_cases == 2U);
-    assert(latched_holds == (which == 4U ? 0U : 3U));
+    assert(completed_cases == (which == 4U ? 2U : 3U));
+    assert(error_cycles == (which == 4U ? 0U : ERROR_IDLE_CYCLES));
+    assert(init_calls == (which == 4U ? 1U : 2U));
 }
 int main(void)
 {
@@ -280,7 +296,7 @@ int main(void)
         assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
     }
     puts("IMU recalibration: queued/busy, 200-sample success, invalid publication/recovery, "
-         "latched pose/spread/read/timeout failures, recoverable unsafe cancellation and retained old biases "
-         "passed (simulated).");
+         "pose/spread/read/timeout failures into recoverable ERROR, gated dashboard recovery with "
+         "re-initialization, recoverable unsafe cancellation and retained old biases passed (simulated).");
     return 0;
 }

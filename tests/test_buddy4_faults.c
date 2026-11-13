@@ -1,5 +1,7 @@
 /* Runtime fault policy with real calibration, monitor and publication code.
- * Separate child processes model clean power-on state; no hardware is used. */
+ * Separate child processes model clean power-on state; no hardware is used.
+ * IMU faults enter a recoverable ERROR (no sensor I/O until a dashboard
+ * Calibrate request); only a kernel/RTOS release failure latches. */
 #include "buddy4_runtime.h"
 #include "buddy4_utk.h"
 #include "lsm303dlhc_utk.h"
@@ -14,12 +16,17 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-enum { INIT_FAIL, CAL_FAIL, READ_LATCH, READ_RECOVER, ENCODER_ONLY, HEALTHY_RESTART, ROLL_LED };
+enum { INIT_FAIL, CAL_FAIL, READ_FAULT, READ_RECOVER, ENCODER_ONLY, HEALTHY_RESTART, ROLL_LED,
+       KERNEL_LATCH };
+/* ERROR scenarios stay idle this long (3 s) with no dashboard request. */
+#define ERROR_IDLE_CYCLES 300U
 /* ROLL_LED: one 7 deg roll-led crossing, 250 ms long, then level. */
 #define ROLL_FIRST 61U
 #define ROLL_SAMPLES 25U
 static unsigned roll_live_peak, roll_live_seen;
 static unsigned scenario, init_calls, close_calls, reads, acquisitions, holds, waits;
+static unsigned error_cycles, reads_at_error;
+static bool recovery_requested;
 static uint64_t clock_us = 1000000U, next_release;
 static int distance_mm;
 static uint16_t right_bad_edges;
@@ -73,29 +80,18 @@ ER tk_dly_tsk(RELTIM ms)
     if (ms == 50U) { assert(scenario == INIT_FAIL); return E_OK; }
     if (ms == 100U) { assert(scenario == CAL_FAIL); return E_OK; }
 #endif
-    assert(ms == 1000U); /* Latched ERROR uses bounded sleeping, not retry I/O. */
+    /* Only a kernel/RTOS failure latches; it uses bounded sleeping, not I/O. */
+    assert(scenario == KERNEL_LATCH && ms == 1000U);
     ++holds;
     buddy4_snapshot_t s = report();
-    assert(s.fault_latched && !(s.flags & IMU_VALID));
+    assert(s.fault_latched && !(s.flags & IMU_VALID) && (s.flags & IMU_INIT_ERROR));
     assert(!s.hump_active && !s.height_valid && !s.current_height_mm);
     assert(!s.current_peak_height_mm && !buddy4_startup_ready());
-    assert(init_calls == expected_init_calls());
-    if (scenario == INIT_FAIL) {
-        assert(s.flags & IMU_INIT_ERROR);
-        assert(reads == 0 && close_calls == 0);
-    } else if (scenario == CAL_FAIL) {
-        assert(s.flags & IMU_CAL_ERROR);
-        assert(reads == expected_failed_cal_reads() && close_calls == 1);
-        assert(!(s.flags & IMU_CALIBRATED));
-    } else {
-        assert(scenario == READ_LATCH && (s.flags & IMU_READ_ERROR));
-        assert(acquisitions == 360U + IMU_READ_FAILURE_LIMIT);
-        assert(s.read_errors == IMU_READ_FAILURE_LIMIT && close_calls == 1);
-        assert(s.completed_humps == 1 && s.hump_result.incomplete_count == 1);
-        assert(s.hump_result.sequence == 2 && s.hump_result.reason == HUMP_REASON_SENSOR_GAP);
-        assert(s.last_height_valid && s.maximum_height_valid);
-        assert(s.last_height_mm == saved_peak && s.maximum_height_mm == saved_peak);
-    }
+    assert(init_calls == 1U && close_calls == 1U && acquisitions == 360U);
+    assert(s.completed_humps == 1 && s.hump_result.incomplete_count == 1);
+    assert(s.hump_result.sequence == 2 && s.hump_result.reason == HUMP_REASON_SENSOR_GAP);
+    assert(s.last_height_valid && s.maximum_height_valid);
+    assert(s.last_height_mm == saved_peak && s.maximum_height_mm == saved_peak);
     /* Even a now-safe recalibration request cannot bypass the reset latch. */
     robot_state_lock();
     RobotState *r = robot_state_get();
@@ -111,6 +107,8 @@ bool lsm303dlhc_init(lsm303dlhc_t *d, const UB *name)
 {
     (void)name;
     ++init_calls;
+    /* Recovery re-initialization happens only after the dashboard request. */
+    if (init_calls > expected_init_calls()) assert(recovery_requested);
     if (scenario == INIT_FAIL) return false;
     d->initialized = true;
     d->i2c_device_id = 1;
@@ -149,7 +147,7 @@ bool lsm303dlhc_read(lsm303dlhc_t *d, lsm303dlhc_sample_t *s)
         s->ay_mg = 500; s->az_mg = 866;
     }
     if (acquisitions > 360U) {
-        if (scenario == READ_LATCH) return false;
+        if (scenario == READ_FAULT) return init_calls == 2U; /* fixed + re-initialized */
         if (scenario == READ_RECOVER &&
             ((acquisitions <= 369U) || (acquisitions >= 373U && acquisitions <= 381U)))
             return false;
@@ -157,11 +155,74 @@ bool lsm303dlhc_read(lsm303dlhc_t *d, lsm303dlhc_sample_t *s)
     return true;
 }
 
+/* Recoverable ERROR: invalid, uncalibrated, not latched and no sensor I/O. */
+static void check_error(const buddy4_snapshot_t *s)
+{
+    Buddy4CalibrationStatus cal;
+    buddy4_calibration_read(&cal);
+    assert(!s->fault_latched && !(s->flags & (IMU_VALID | IMU_CALIBRATED)));
+    assert(!s->hump_active && !s->height_valid && !s->current_height_mm);
+    assert(!s->current_peak_height_mm && !buddy4_startup_ready());
+    assert(init_calls == expected_init_calls() && !cal.retained_previous);
+    assert(s->deadline_misses == 0U);
+    if (scenario == INIT_FAIL) {
+        assert((s->flags & IMU_INIT_ERROR) && cal.status == BUDDY4_CAL_IDLE);
+        assert(reads == 0 && close_calls == 0);
+    } else if (scenario == CAL_FAIL) {
+        assert((s->flags & IMU_CAL_ERROR) && cal.status == BUDDY4_CAL_FAILED);
+        assert(cal.reason == BUDDY4_CAL_REASON_POSE);
+        assert(reads == expected_failed_cal_reads() && close_calls == 1);
+    } else {
+        assert(scenario == READ_FAULT && (s->flags & IMU_READ_ERROR));
+        assert(cal.status == BUDDY4_CAL_SUCCEEDED && cal.sequence == 0U);
+        assert(acquisitions == 360U + IMU_READ_FAILURE_LIMIT);
+        assert(s->read_errors == IMU_READ_FAILURE_LIMIT && close_calls == 1);
+        assert(s->completed_humps == 1 && s->hump_result.incomplete_count == 1);
+        assert(s->hump_result.sequence == 2 && s->hump_result.reason == HUMP_REASON_SENSOR_GAP);
+        assert(s->last_height_valid && s->maximum_height_valid);
+        assert(s->last_height_mm == saved_peak && s->maximum_height_mm == saved_peak);
+    }
+    if (!error_cycles) reads_at_error = reads;
+    assert(reads == reads_at_error); /* idle ERROR performs no sensor I/O */
+}
+
 static void release(void)
 {
     assert(++waits < 1000U);
     buddy4_snapshot_t s = report();
     assert(!s.fault_latched);
+    if (scenario <= READ_FAULT && !recovery_requested &&
+        (s.flags & (IMU_INIT_ERROR | IMU_CAL_ERROR | IMU_READ_ERROR)) &&
+        !(s.flags & IMU_CALIBRATED)) {
+        check_error(&s);
+        if (++error_cycles == ERROR_IDLE_CYCLES) {
+            /* The dashboard Calibrate request is accepted in ERROR. */
+            robot_state_lock();
+            RobotState *r = robot_state_get();
+            r->application_ready = r->motor_stopped = 1;
+            r->motion_timestamp_ms = r->navigation_timestamp_ms = (uint32_t)(clock_us / 1000U);
+            assert(buddy4_calibration_request_locked(r, (uint32_t)(clock_us / 1000U)));
+            assert(!r->is_running && !r->manual_override && r->safety_stop);
+            robot_state_unlock();
+            recovery_requested = true;
+            if (scenario != READ_FAULT) longjmp(finished, 1); /* see test_buddy4_recovery */
+        }
+    }
+    if (scenario == READ_FAULT && recovery_requested && (s.flags & IMU_VALID)) {
+        /* Recovered after re-initialization and the unchanged 200-sample
+         * calibration. Completed results survive; the mission is not resumed. */
+        Buddy4CalibrationStatus cal;
+        buddy4_calibration_read(&cal);
+        assert(init_calls == 2U && close_calls == 1U && buddy4_startup_ready());
+        assert(cal.status == BUDDY4_CAL_SUCCEEDED && cal.sequence == 1U && cal.progress == 200U);
+        assert(acquisitions == 360U + IMU_READ_FAILURE_LIMIT + 200U + IMU_RECOVERY_SAMPLES);
+        assert(s.completed_humps == 1 && s.hump_result.incomplete_count == 1);
+        assert(s.last_height_mm == saved_peak && s.maximum_height_mm == saved_peak);
+        robot_state_lock();
+        assert(!robot_state_get()->is_running && !robot_state_get()->manual_override);
+        robot_state_unlock();
+        longjmp(finished, 1);
+    }
     if (acquisitions == 320U) {
         assert(s.completed_humps == 1 && s.hump_result.incomplete_count == 0);
         assert(s.last_height_valid && s.maximum_height_valid && s.last_height_mm > 0);
@@ -206,9 +267,9 @@ static void release(void)
     if (acquisitions > 360U) {
         assert(s.last_height_valid && s.maximum_height_valid);
         assert(s.maximum_height_mm == saved_peak && s.last_height_mm == saved_peak);
-        if (scenario == READ_LATCH || scenario == READ_RECOVER) {
+        if (scenario == READ_FAULT || scenario == READ_RECOVER) {
             assert(s.hump_result.incomplete_count == 1 && s.hump_result.sequence == 2);
-            if (scenario == READ_LATCH || acquisitions < 372U ||
+            if (scenario == READ_FAULT || acquisitions < 372U ||
                 (acquisitions >= 373U && acquisitions < 384U))
                 assert(!(s.flags & IMU_VALID));
         }
@@ -224,11 +285,12 @@ static void release(void)
             assert(s.hump_result.incomplete_count == 1 && s.read_errors == 0);
         }
     }
-    if (acquisitions == 400U) {
+    if (acquisitions == 400U && scenario != READ_FAULT) { /* READ_FAULT: recovery samples */
         assert(scenario == ENCODER_ONLY || scenario == HEALTHY_RESTART);
         assert((s.flags & IMU_VALID) && close_calls == 0 && init_calls == 1);
         longjmp(finished, 1);
     }
+    if (scenario == KERNEL_LATCH && acquisitions == 360U) return; /* release wait fails */
     if (!next_release) next_release = clock_us;
     next_release += IMU_PERIOD_US;
     clock_us = next_release;
@@ -243,6 +305,8 @@ static void release(void)
     r->encoder_valid = !(scenario == ENCODER_ONLY && next > 360U);
     r->encoder_calibrated = 1;
     r->odometry_timestamp_us = clock_us;
+    /* Motion and navigation tasks publish every 10 ms. */
+    r->motion_timestamp_ms = r->navigation_timestamp_ms = (uint32_t)(clock_us / 1000U);
     r->left_distance_mm = r->right_distance_mm = distance_mm;
     robot_state_unlock();
 }
@@ -254,15 +318,15 @@ static void run_case(unsigned which)
     assert(!buddy4_startup_ready());
     fake_cyclic_set_wait_hook(release);
     if (!setjmp(finished)) buddy4_task(0, NULL);
-    assert(init_calls == expected_init_calls());
-    if (which <= READ_LATCH) assert(holds == 3);
-    else assert(holds == 0);
+    assert(init_calls == expected_init_calls() + (which == READ_FAULT));
+    if (which <= READ_FAULT) assert(recovery_requested && error_cycles == ERROR_IDLE_CYCLES);
+    assert(holds == (which == KERNEL_LATCH ? 3U : 0U));
 }
 int main(void)
 {
     /* Each case starts with zeroed firmware RAM, just like an intentional
      * board restart. No test-only reset bypass is added to production code. */
-    for (unsigned which = INIT_FAIL; which <= ROLL_LED; ++which) {
+    for (unsigned which = INIT_FAIL; which <= KERNEL_LATCH; ++which) {
         fflush(NULL);
         pid_t child = fork();
         assert(child >= 0);
@@ -271,9 +335,10 @@ int main(void)
         assert(waitpid(child, &status, 0) == child);
         assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
     }
-    puts("Buddy4 faults: initialization/calibration latch, ten-read persistence, "
-         "two nine-read transient bursts, one cancellation, saved peak preservation, "
-         "encoder-only validity, fresh-start recovery and a roll-led (KINc) result in the "
-         "shared snapshot passed (simulated).");
+    puts("Buddy4 faults: recoverable initialization/calibration/read ERROR with no idle I/O, "
+         "ten-read persistence, dashboard recovery with saved peak preservation, two nine-read "
+         "transient bursts, one cancellation, encoder-only validity, fresh-start recovery, "
+         "kernel-failure latch and a roll-led (KINc) result in the shared snapshot passed "
+         "(simulated).");
     return 0;
 }

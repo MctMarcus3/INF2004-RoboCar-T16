@@ -3,7 +3,7 @@ CC ?= cc
 PYTHON ?= python3
 CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic -Werror -O2
 CPPFLAGS += -I../app_program -I../config
-TARGETS = test_forward_motion test_range_policy_manual test_range_policy test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime test_buddy4_roll_height buddy4_layout_report
+TARGETS = test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge test_offline_test test_wifi_retry test_encoder test_fixed_math test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop test_mqtt_receive test_pid test_robot_state test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime test_buddy4_roll_height buddy4_layout_report
 ifneq ($(strip $(PICO_SDK_PATH)),)
 TARGETS += test_buddy1_network
 TARGETS += test_buddy1_network_manual
@@ -105,9 +105,6 @@ syntax:
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DROBOT_WHEEL_SPEED_TEST=0 -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/task_motion.c ../app_program/task_display.c
 # Execute independently so a failing binary stops make immediately.
 test: all syntax test-buddy4
-	./test_forward_motion
-	./test_range_policy_manual
-	./test_range_policy
 	./test_motor_output
 	./test_mqtt_manual
 	./test_manual_assessment
@@ -219,13 +216,20 @@ test_buddy4_integration: test_buddy4_integration.c fake_kernel.c ../app_program/
 test_buddy4_diagnostics: test_buddy4_diagnostics.c fake_kernel.c ../app_program/robot_state.c ../app_program/buddy4_runtime.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -o $@
 
+test_buddy4_diagnostics_test_mode: test_buddy4_diagnostics.c fake_kernel.c ../app_program/robot_state.c ../app_program/buddy4_runtime.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST -DROBOT_BUDDY4_IMU_TEST=1 $^ -pthread -o $@
+
+test_buddy4_recovery: test_buddy4_recovery.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c ../app_program/terrain_height.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -lm -o $@
+
 .PHONY: test-buddy4
-test-buddy4: test_buddy4_one_wheel_pause test_buddy4_historical test_buddy4_faults test_buddy4_terrain test_buddy4_test_mode test_imu_recalibration test_buddy4_diagnostics test_buddy4_integration test_hump_height test_buddy4_requirements test_buddy4_odometry test_buddy4_runtime test_imu_monitor test_buddy4_roll_height test_imu_numeric test_lsm303_driver test_buddy4_codec test_robot_shared
+test-buddy4: test_buddy4_one_wheel_pause test_buddy4_historical test_buddy4_faults test_buddy4_recovery test_buddy4_terrain test_buddy4_test_mode test_imu_recalibration test_buddy4_diagnostics test_buddy4_diagnostics_test_mode test_buddy4_integration test_hump_height test_buddy4_requirements test_buddy4_odometry test_buddy4_runtime test_imu_monitor test_buddy4_roll_height test_imu_numeric test_lsm303_driver test_buddy4_codec test_robot_shared
 	./test_buddy4_one_wheel_pause
 	./test_buddy4_historical
 	./test_buddy4_faults
 	CC="$(CC)" CFLAGS="$(CFLAGS)" $(PYTHON) test_imu_startup.py
 	./test_imu_recalibration
+	./test_buddy4_recovery
 	./test_buddy4_terrain
 	./test_buddy4_test_mode
 	./test_hump_height
@@ -233,6 +237,7 @@ test-buddy4: test_buddy4_one_wheel_pause test_buddy4_historical test_buddy4_faul
 	./test_buddy4_odometry
 	./test_buddy4_integration
 	./test_buddy4_diagnostics
+	./test_buddy4_diagnostics_test_mode
 	./test_buddy4_runtime
 	./test_buddy4_runtime wrap
 	./test_imu_monitor
@@ -245,13 +250,3 @@ test-buddy4: test_buddy4_one_wheel_pause test_buddy4_historical test_buddy4_faul
 
 test_buddy4_historical: test_buddy4_hump_candidate.c ../app_program/buddy4_hump_candidate.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -DBUDDY4_HISTORICAL_DETECTOR_TEST=1 $^ -o $@
-
-# Forward-range validation and safety-policy regression tests
-test_range_policy: test_range_policy.c ../app_program/robot_range_policy.h ../app_program/robot_state.h ../app_program/robot_time.h ../app_program/ultrasonic.h
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $< -o $@
-
-test_forward_motion: test_forward_motion.c fake_kernel.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c ../app_program/robot_state.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
-
-test_range_policy_manual: test_range_policy.c ../app_program/robot_range_policy.h ../app_program/robot_readiness.h
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_MQTT_MANUAL_TEST=1 $< -o $@

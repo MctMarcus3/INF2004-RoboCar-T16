@@ -230,13 +230,6 @@ bool ultrasonic_poll(uint32_t now, INT *cm)
     }
     return true;
 }
-bool ultrasonic_poll_result(uint32_t now, INT *cm, RangeStatus *status)
-{
-    bool complete = ultrasonic_poll(now, cm);
-    *status = !complete ? RANGE_UNAVAILABLE
-                       : (*cm > 0 ? RANGE_VALID : RANGE_BAD_ECHO);
-    return complete;
-}
 bool robot_shared_update_fault(uint8_t owned, bool active)
 {
     (void)owned;
@@ -283,10 +276,6 @@ static void readiness(void)
     assert(all & BLOCK_IMU);
     s.application_ready = s.wifi_connected = s.mqtt_connected = s.encoder_valid =
         s.encoder_calibrated = s.ultrasonic_enabled = s.range_valid = s.motor_stopped = 1;
-    s.servo_pwm_status = 1;
-    s.forward_range_status = RANGE_VALID;
-    s.forward_acquisition_ms = 1000;
-    s.forward_sample_cm = 80;
     s.front_distance_cm = 80;
     s.range_timestamp_ms = s.line_timestamp_ms = s.motion_timestamp_ms = s.navigation_timestamp_ms =
         1000;
@@ -296,7 +285,7 @@ static void readiness(void)
     s.diagnostic_scan = 1;
     assert(robot_start_blockers(&s, &imu, 1000) == (BLOCK_ASSESSMENT | BLOCK_SCAN));
     s.diagnostic_scan = 0;
-    s.front_distance_cm = s.forward_sample_cm = 25;
+    s.front_distance_cm = 25;
     assert(robot_start_blockers(&s, &imu, 1000) & BLOCK_CLEARANCE);
 }
 int main(void)

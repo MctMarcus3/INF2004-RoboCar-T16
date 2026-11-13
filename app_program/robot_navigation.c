@@ -39,9 +39,6 @@ void robot_hardware_confirm(bool confirmed)
     s->ultrasonic_enabled = confirmed;
     ultrasonic_set_enabled(confirmed);
     s->range_valid = 0;
-    s->forward_range_status = RANGE_UNAVAILABLE;
-    s->forward_sample_cm = 0;
-    s->forward_acquisition_ms = 0;
     s->profile_ready = 0;
     s->profile_valid = 0;
     if (!confirmed)
@@ -113,8 +110,6 @@ void robot_local_mission_start(void)
         s->safety_stop = 0;
         s->motion_failed = 0;
         s->current_action = ACT_LINE_FOLLOW;
-        s->forward_obstacle_latched = 0;
-        s->nav_state = NAV_READY;
 #endif
     }
     robot_state_unlock();
@@ -277,10 +272,8 @@ void safety_task(INT code, void *arg)
              robot_sample_age_ms(ms, s.motion_timestamp_ms) > 100U ||
              robot_sample_age_ms(ms, s.navigation_timestamp_ms) > 100U ||
              robot_sample_age_ms(ms, s.line_timestamp_ms) > 100U ||
-             (!scanning && (robot_forward_follow_context(&s)
-                 ? robot_forward_range_decision(&s, ms) == FORWARD_UNKNOWN
-                 : (!s.range_valid || robot_sample_age_ms(ms, s.range_timestamp_ms) > 300U ||
-                    s.front_distance_cm <= 15U)))))
+             (!scanning && (!s.range_valid || robot_sample_age_ms(ms, s.range_timestamp_ms) > 300U ||
+                            s.front_distance_cm <= 15U))))
         {
             robot_local_mission_stop();
         }

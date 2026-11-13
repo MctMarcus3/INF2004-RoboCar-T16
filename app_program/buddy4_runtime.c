@@ -19,6 +19,10 @@ static uint32_t imu_consumed_version;
 static imu_accel_calibration_t candidate;
 static uint32_t calibration_started_ms;
 static bool calibration_runtime_ready; /* RobotState mutex protected */
+/* Recoverable section 6.4 ERROR state, owned by buddy4_task only: 0 when the
+ * IMU is in service, otherwise the IMU_INIT_ERROR, IMU_CAL_ERROR or
+ * IMU_READ_ERROR cause published until a dashboard recovery succeeds. */
+static uint8_t imu_fault;
 
 /* Console-only height details, local to Buddy 4: never on the wire and not
  * part of the shared snapshot. The owner task stores them before each
@@ -135,11 +139,9 @@ static void calibration_finish_locked(RobotState *s, unsigned status, unsigned r
     s->imu_calibration_bias_z = imu.monitor.accel_bias_z_mg;
 }
 
-/* Section 6.4 ERROR recovery: no automatic restart after a latched failure.
- * The operator fixes the fault and intentionally restarts the board. This
- * also clears RAM-only history and runs initialization/calibration again.
- * No sensor I/O, motor command or console logging occurs in this hold loop. */
-static _Noreturn void imu_latch_fault(uint8_t error)
+/* Invalidate current measurements and clear active hump integration.
+ * Completed hump results (last/maximum height, counts) are kept. */
+static void imu_invalidate_measurements(void)
 {
     imu_monitor_abort_hump(&imu.monitor, HUMP_REASON_SENSOR_GAP);
     imu.monitor.hump_state = IMU_HUMP_IDLE;
@@ -148,6 +150,47 @@ static _Noreturn void imu_latch_fault(uint8_t error)
     snapshot.hump_active = snapshot.height_valid = 0U;
     snapshot.current_height_mm = snapshot.current_peak_height_mm = 0;
     snapshot.state = 0U;
+}
+
+/* Section 6.4 ERROR for an IMU fault (initialization, calibration or
+ * persistent read failure). IMU_VALID and IMU_CALIBRATED are cleared, so the
+ * unchanged Safety Monitoring stops or blocks the robot. The sensor handle is
+ * closed; while idle in ERROR there is no sensor I/O, retry or console output.
+ * Recovery needs the operator's dashboard Calibrate request (or a board
+ * restart). Nothing here changes motors, is_running or the mission. */
+static void imu_enter_fault(uint8_t error)
+{
+    imu_invalidate_measurements();
+    snapshot.flags = (uint8_t)((snapshot.flags & (IMU_OVERRUN | IMU_HEIGHT_EXPERIMENTAL)) | error);
+    imu_fault = error;
+    if (imu.sensor.initialized) lsm303dlhc_close(&imu.sensor);
+    robot_state_lock();
+    /* buddy4_calibration_request_locked() reads imu.calibrated under this mutex. */
+    imu.calibrated = false;
+    imu.initialized = false;
+    calibration_runtime_ready = true; /* accept a recovery request */
+    RobotState *s = robot_state_get();
+    /* Only the startup calibration has no recorded result (IDLE); a runtime
+     * FAILED or CANCELED result is kept as reported. */
+    if ((error & IMU_CAL_ERROR) && s->imu_calibration_status == BUDDY4_CAL_IDLE)
+        calibration_finish_locked(s, BUDDY4_CAL_FAILED,
+            imu.startup_cal_reason ? imu.startup_cal_reason : BUDDY4_CAL_REASON_NOT_READY);
+    /* The retained bit reports the outcome of the last calibration request.
+     * A failed calibration discards the previous calibration, so it is
+     * cleared; a later read or initialization fault leaves an earlier
+     * request's reported outcome unchanged. */
+    if (error & IMU_CAL_ERROR) s->imu_calibration_retained = 0U;
+    robot_state_unlock();
+}
+
+/* Kernel/RTOS failure (event flag, cyclic handler or release wait): the
+ * acquisition schedule itself is lost, so Buddy 4 cannot run a recovery.
+ * The operator fixes the fault and intentionally restarts the board. This
+ * also clears RAM-only history and runs initialization/calibration again.
+ * No sensor I/O, motor command or console logging occurs in this hold loop. */
+static _Noreturn void imu_latch_fault(uint8_t error)
+{
+    imu_invalidate_measurements();
     snapshot.flags = (snapshot.flags & (uint8_t)~IMU_VALID) | error;
     if (error & IMU_CAL_ERROR) snapshot.flags &= (uint8_t)~IMU_CALIBRATED;
     snapshot.fault_latched = 1U;
@@ -230,6 +273,66 @@ static bool calibration_cycle(uint32_t now)
     }
     robot_state_unlock();
     return true;
+}
+
+/* One ERROR-state cycle. Without a pending dashboard Calibrate request it only
+ * reads the request state under the mutex: no sensor I/O and no automatic
+ * retry. A request first re-initializes and verifies the LSM303DLHC once
+ * (identity check and configuration in lsm303dlhc_init(), I2C outside the
+ * mutex). buddy4_init() is not used: it would also reset the monitor,
+ * configuration, odometry trackers and completed hump results. The existing
+ * calibration_cycle() then collects one sample per release with unchanged
+ * criteria. Every failure returns to idle ERROR, ready for another request;
+ * there is no attempt limit. Returns true only after a successful calibration. */
+static bool imu_fault_cycle(uint32_t now)
+{
+    if (!imu.initialized)
+    {
+        robot_state_lock();
+        const RobotState *s = robot_state_get();
+        bool queued = s->imu_calibrating && s->imu_calibration_status == BUDDY4_CAL_QUEUED;
+        uint16_t sequence = s->imu_calibration_sequence;
+        robot_state_unlock();
+        if (!queued)
+        {
+            return false;
+        }
+        bool opened = lsm303dlhc_init(&imu.sensor, BUDDY4_I2C_DEVICE_NAME);
+        robot_state_lock();
+        imu.initialized = opened;
+        RobotState *w = robot_state_get();
+        if (!opened && w->imu_calibrating && w->imu_calibration_sequence == sequence)
+        {
+            calibration_finish_locked(w, BUDDY4_CAL_FAILED, BUDDY4_CAL_REASON_READ);
+        }
+        robot_state_unlock();
+        if (!opened)
+        {
+            imu_enter_fault(IMU_INIT_ERROR);
+        }
+        return false; /* calibration starts at the next release */
+    }
+    if (!calibration_cycle(now))
+    {
+        imu_enter_fault(imu_fault); /* request no longer active: close the sensor */
+        return false;
+    }
+    Buddy4CalibrationStatus cal;
+    buddy4_calibration_read(&cal);
+    if (cal.status == BUDDY4_CAL_SUCCEEDED)
+    {
+        imu_fault = 0U;
+        return true;
+    }
+    if (cal.status == BUDDY4_CAL_FAILED)
+    {
+        imu_enter_fault(IMU_CAL_ERROR);
+    }
+    else if (cal.status == BUDDY4_CAL_CANCELED)
+    {
+        imu_enter_fault(imu_fault);
+    }
+    return false;
 }
 uint64_t buddy4_time_us(void)
 {
@@ -377,17 +480,24 @@ void buddy4_task(INT stacd, void *exinf)
     snapshot.height_source = 1U;
     snapshot.flags = IMU_HEIGHT_EXPERIMENTAL;
     (void)robot_shared_publish_imu(&snapshot);
-    if (!buddy4_init(&imu)) imu_latch_fault(IMU_INIT_ERROR);
-    if (!buddy4_calibrate_stationary(&imu, BUDDY4_CALIBRATION_SAMPLES, IMU_PERIOD_MS))
-        imu_latch_fault(IMU_CAL_ERROR);
-    robot_state_lock();
-    calibration_runtime_ready = true;
-    calibration_state = robot_state_get();
-    calibration_state->imu_calibration_progress = BUDDY4_CALIBRATION_SAMPLES;
-    calibration_finish_locked(calibration_state, BUDDY4_CAL_SUCCEEDED, BUDDY4_CAL_REASON_NONE);
-    robot_state_unlock();
-    snapshot.flags = IMU_CALIBRATED | IMU_HEIGHT_EXPERIMENTAL;
-    if (!imu_start_releases()) imu_latch_fault(IMU_INIT_ERROR);
+    uint8_t startup_error = 0U;
+    if (!buddy4_init(&imu))
+        startup_error = IMU_INIT_ERROR;
+    else if (!buddy4_calibrate_stationary(&imu, BUDDY4_CALIBRATION_SAMPLES, IMU_PERIOD_MS))
+        startup_error = IMU_CAL_ERROR;
+    if (!startup_error)
+    {
+        robot_state_lock();
+        calibration_runtime_ready = true;
+        calibration_state = robot_state_get();
+        calibration_state->imu_calibration_progress = BUDDY4_CALIBRATION_SAMPLES;
+        calibration_finish_locked(calibration_state, BUDDY4_CAL_SUCCEEDED, BUDDY4_CAL_REASON_NONE);
+        robot_state_unlock();
+        snapshot.flags = IMU_CALIBRATED | IMU_HEIGHT_EXPERIMENTAL;
+    }
+    if (!imu_start_releases()) imu_latch_fault((uint8_t)(IMU_INIT_ERROR | startup_error));
+    /* A startup failure waits in ERROR for a dashboard recovery request. */
+    if (startup_error) imu_enter_fault(startup_error);
     for (;;)
     {
         uint64_t start, finish, elapsed, late;
@@ -406,14 +516,15 @@ void buddy4_task(INT stacd, void *exinf)
         {
             snapshot.max_release_lateness_us = bounded_u32(late);
         }
-        snapshot.flags = IMU_CALIBRATED | IMU_HEIGHT_EXPERIMENTAL;
+        snapshot.flags = imu_fault ? (uint8_t)(IMU_HEIGHT_EXPERIMENTAL | imu_fault)
+                                   : (uint8_t)(IMU_CALIBRATED | IMU_HEIGHT_EXPERIMENTAL);
         if (history.overrun)
         {
             snapshot.flags |= IMU_OVERRUN;
         }
         history.overrun = false;
-        if (history.gap ||
-            (snapshot.sequence != 0U && start - snapshot.timestamp_us > IMU_STALE_US))
+        if (!imu_fault && (history.gap ||
+            (snapshot.sequence != 0U && start - snapshot.timestamp_us > IMU_STALE_US)))
         {
             /* Retain calibration and historical hump totals, discard the
              * incomplete sequence and stale velocity BEFORE new processing. */
@@ -438,7 +549,23 @@ void buddy4_task(INT stacd, void *exinf)
         /* Console detail only: which estimate a result came from. */
         uint32_t result_before = imu.monitor.hump_result.sequence;
         bool roll_led_before = imu.monitor.terrain_rise_axis_roll;
-        if (calibration_cycle((uint32_t)(start / 1000U)))
+        if (imu_fault)
+        {
+            if (imu_fault_cycle((uint32_t)(start / 1000U)))
+            {
+                /* Recovered: as after a runtime calibration, IMU_VALID needs
+                 * three new normal samples. Motors stay stopped and a stopped
+                 * mission stays stopped until the operator starts it again. */
+                history.healthy = 0U;
+                history.previous_impact = false;
+                history.gap = true;
+                history.failed_reads = 0U;
+                snapshot.flags = (uint8_t)((snapshot.flags & IMU_OVERRUN) | IMU_CALIBRATED |
+                                           IMU_HEIGHT_EXPERIMENTAL);
+            }
+            snapshot.height_valid = 0U;
+        }
+        else if (calibration_cycle((uint32_t)(start / 1000U)))
         {
             /* A valid previous bias is retained while candidate readings are
              * evaluated, but old orientation is never advertised as current.
@@ -449,7 +576,7 @@ void buddy4_task(INT stacd, void *exinf)
             snapshot.height_valid = 0U;
             Buddy4CalibrationStatus cal;
             buddy4_calibration_read(&cal);
-            if (cal.status == BUDDY4_CAL_FAILED) imu_latch_fault(IMU_CAL_ERROR);
+            if (cal.status == BUDDY4_CAL_FAILED) imu_enter_fault(IMU_CAL_ERROR);
         }
         else if (!buddy4_update(&imu))
         {
@@ -465,7 +592,7 @@ void buddy4_task(INT stacd, void *exinf)
             history.gap = true;
             snapshot.height_valid = 0U;
             if (++history.failed_reads >= IMU_READ_FAILURE_LIMIT)
-                imu_latch_fault(IMU_READ_ERROR);
+                imu_enter_fault(IMU_READ_ERROR);
         }
         else
         {
@@ -640,6 +767,13 @@ static void kinc_print_result(const buddy4_snapshot_t *snapshot)
               (unsigned)snapshot->deadline_misses);
 }
 
+/* The IMU test image starts no telemetry task, so no dashboard request can
+ * arrive there; a board restart is its only recovery. */
+#if defined(ROBOT_BUDDY4_IMU_TEST) && ROBOT_BUDDY4_IMU_TEST
+#define IMU_RECOVERY_ACTION "restart the board (this test image has no dashboard)"
+#else
+#define IMU_RECOVERY_ACTION "press Calibrate on the dashboard (or restart the board)"
+#endif
 void buddy4_diagnostics_task(INT stacd, void *exinf)
 {
     uint32_t last_result_sequence = 0;
@@ -654,11 +788,14 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
         uint8_t faults;
 
         if (robot_shared_read_imu(buddy4_time_us(), &s, &faults)) {
+            /* A transient read error keeps IMU_CALIBRATED (status 3); the
+             * recoverable ERROR causes (1, 2, 5) clear it. */
             int status =
                 s.fault_latched ? 4 :
+                (s.flags & IMU_CALIBRATED) ? 3 :
                 (s.flags & IMU_INIT_ERROR) ? 1 :
                 (s.flags & IMU_CAL_ERROR) ? 2 :
-                (s.flags & IMU_CALIBRATED) ? 3 : 0;
+                (s.flags & IMU_READ_ERROR) ? 5 : 0;
 
             if (status != previous_calibration_status) {
                 static const char *const messages[] = {
@@ -669,21 +806,29 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
                     "\n[READY] Calibration complete. "
                     "You can start testing.\n",
                     "[ERROR LATCHED] IMU unavailable. Fix the fault, then "
-                    "restart the board with the car flat and still.\n"
+                    "restart the board with the car flat and still.\n",
+                    "[ERROR] Persistent sensor read failure.\n"
                 };
 
                 tm_printf((UB *)"%s", messages[status]);
-                if (s.fault_latched) {
-                    tm_printf((UB *)"Cause: %s\n",
-                        (s.flags & IMU_CAL_ERROR) ? "calibration failed" :
-                        (s.flags & IMU_READ_ERROR) ? "persistent sensor read failure" :
-                        "sensor initialization or scheduling failure");
-                    /* This task runs outside the 10 ms sensor acquisition path.
-                     * Details are stable once the owner task has latched. */
-                    if (s.flags & IMU_INIT_ERROR)
+                if (status != 0 && status != 3) {
+                    Buddy4CalibrationStatus cal;
+                    buddy4_calibration_read(&cal);
+                    if (s.fault_latched)
+                        tm_printf((UB *)"Cause: IMU release scheduling failure (kernel/RTOS)%s\n",
+                            (s.flags & IMU_CAL_ERROR) ? " after a calibration failure" :
+                            (s.flags & IMU_READ_ERROR) ? " after a persistent sensor read failure" : "");
+                    else
+                        tm_printf((UB *)"IMU invalid; the robot stops and cannot start. Fix the "
+                                        "fault, place the car flat and still, then "
+                                        IMU_RECOVERY_ACTION ".\n");
+                    /* This task runs outside the 10 ms sensor acquisition path;
+                     * details are diagnostic only. Request sequence 0 means no
+                     * dashboard request yet, so the failure is the startup one. */
+                    if (cal.sequence == 0U && status == 1)
                         tm_printf((UB *)"IMU initialization attempts: %u\n",
                                   (unsigned)imu.init_attempts);
-                    if ((s.flags & IMU_CAL_ERROR) && !imu.calibrated) {
+                    if (cal.sequence == 0U && (s.flags & IMU_CAL_ERROR)) {
                         tm_printf((UB *)"Startup calibration: attempt=%u, accepted=%u/%u, reason=%u\n",
                             (unsigned)imu.startup_cal_attempts,
                             (unsigned)imu.startup_cal_accepted,
@@ -693,6 +838,11 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
                             tm_printf((UB *)"Rejected calibration sample (mg): x=%d y=%d z=%d\n",
                                 (int)imu.startup_cal_ax_mg, (int)imu.startup_cal_ay_mg,
                                 (int)imu.startup_cal_az_mg);
+                    } else if (cal.sequence != 0U && (status == 1 || status == 2)) {
+                        tm_printf((UB *)"Calibration request %u: status=%u, reason=%u, accepted=%u/%u\n",
+                            (unsigned)cal.sequence, (unsigned)cal.status,
+                            (unsigned)cal.reason, (unsigned)cal.progress,
+                            (unsigned)BUDDY4_CALIBRATION_SAMPLES);
                     }
                     if (imu.sensor.last_failure_stage != LSM303_FAILURE_NONE)
                         tm_printf((UB *)"Sensor driver: stage=%u, I2C addr=%u reg=%u, kernel=%d, transfer=%d, ID=[%u,%u,%u]\n",
