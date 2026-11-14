@@ -19,7 +19,7 @@ The complete mechanically extracted inventory is
 [representation_fields.csv](../validation/representation_fields.csv), including
 private anonymous structs copied from the actual C sources. It records each
 member's C type, bit width, array size and declared range/unit. The inventory
-currently contains 385 members in 40 measured records. It includes task-lifetime
+currently contains 436 members in 40 measured records. It includes task-lifetime
 local scan, line-filter and button state, rather than auditing header types only.
 
 ## State, control, sensor and message contracts
@@ -99,7 +99,7 @@ fault. Physical width validity remains false pending geometric calibration.
 | Filter weights | 0..1000 thousandths | 10 each |
 | Pitch / roll thresholds | 0..9000 / 0..18000 centidegrees | 14 / 15 |
 | Turn / acceleration / norm thresholds | 0..7200 / 0..8191 / 0..14188 | 13 / 13 / 14 |
-| Hump duration limit / elapsed time | 0..65535 ms, direct uint16 (firmware sets 15000) / 0..65585000 us (limit plus one bounded 50000 us update) | 16 / 26 |
+| Hump duration limit / elapsed time | 0..65535 ms, direct uint16 (firmware sets 15000) / 0..65534999 us (stored only below the limit) | 16 / 26 |
 | Level-abort setting / level wait | 0..4095 ms / 0..4095000 us | 12 / 22 |
 | Maximum sample interval | 100..50000 us, direct uint16 numeric value | 16 |
 | Collision hold setting | Full configurable 0..65535 ms | 16 |
@@ -109,6 +109,17 @@ fault. Physical width validity remains false pending geometric calibration.
 | Last / maximum height validity, active crossing, latched kernel fault | Booleans in the shared snapshot; local console only | 1 each |
 | Current crossing peak height | 0..1000 mm; local console only | 10 |
 | Hump result sequence / incomplete count / kind / reason | Wrapping counter / saturating counter / three kinds / six reasons | 32 / 32 / 2 / 3 |
+| KINc wheel-centre spacing / IMU height settings | 0 off, 1..400 mm accepted, above 400 rejects every sample (firmware 111) / 0 or 10..300 mm, other values disable KINc (firmware 135); both build-time checked and stored through saturating setters | 9 / 9 |
+| KINc two-stage roll filter | ±4,608,000 centidegrees × 256 | 24 signed each |
+| KINc time constant / filter height | 0, or 31,932..174,904 µs / 0 or 10..300 mm | 18 / 9 |
+| KINc crossing result: height / peak time / IMU height / entry side / status | 0..282,843 µm / 0..4,294,967 ms / copy of the 9-bit setting / −1, 0, +1 / seven statuses | 19 / 23 / 9 / 2 / 3 |
+| KINc window start / peak offset, largest interval, duration / sequence | 64-bit µs timestamp / reach the full 32-bit range after sample gaps / wrapping copy | 64 / 32 each / 32 |
+| Buddy 4 odometry tracker: initialized / right and left invalid counts / discontinuities | Boolean / copies of the driver's 16-bit counters (left unused by Buddy 4, kept by decision) / saturating | 1 / 16 each / 32 |
+
+The KINc and tracker rows reflect the Buddy 4 minimum-bit correction of 14 November
+2026 ("Option B"), which narrowed twelve over-wide fields in place. It changed no
+record size, linked RAM or message: **0 bytes saved**. Field-by-field ranges and the
+before/after measurements are in [BUDDY4_CR1_EVIDENCE.md](BUDDY4_CR1_EVIDENCE.md).
 
 Direct signed internal fields use the minimum width for their signed numeric
 contract. For asymmetric ranges this can exceed an offset-coded information
@@ -231,10 +242,10 @@ or firmware build output is changed.
 | EncoderCounter / EncoderReading | 12 / 12 | 8 / 12 | 4 / 0 |
 | MotionFeedback | 96 | 80 | 16 |
 | PIDConfig / PIDController | 16 / 12 | 16 / 8 | 0 / 4 |
-| IMU sample / monitor configuration | 72 / 72 | 56 / 36 | 16 / 36 |
-| IMU calibration / monitor | 48 / 336 | 40 / 248 | 8 / 88 |
+| IMU sample / monitor configuration | 72 / 76 | 56 / 36 | 16 / 40 |
+| IMU calibration / monitor | 48 / 352 | 40 / 248 | 8 / 104 |
 | IMU snapshot / report | 120 / 88 | 72 / 48 | 48 / 40 |
-| IMU sensor/monitor/config/report/odometry aggregate | 552 | 384 | 168 |
+| IMU sensor/monitor/config/report/odometry aggregate | 576 | 384 | 192 |
 | TerrainHeight | 80 | 56 | 24 |
 | RuntimeProfile | 504 | 504 | 0 |
 | Buddy1Link / network owner state | 20 / 28 | 8 / 4 | 12 / 24 |
@@ -253,12 +264,19 @@ aggregates contain other listed records and actual instance counts differ.
 ABI padding explains the measured zero-saving rows. The 33-bit encoder
 remainder correction also leaves MotionFeedback at 80 bytes.
 
-The four IMU rows were re-measured on 14 November 2026 with this script (Arm GNU
-Toolchain 15.3.Rel1, output written outside the repository); records outside
-Buddy 4 measured unchanged. The unlisted driver record `lsm303dlhc_t` grew from 8
-to 24 bytes for failure diagnostics, with zero scalar-reference difference. The
-committed `validation/representation*` files still hold the earlier Team Main
-IMU values until the script is rerun into `validation/`.
+The four IMU rows were re-measured on 14 November 2026 after the Buddy 4
+minimum-bit correction (Option B), with this script (Arm GNU Toolchain 15.3.Rel1,
+output written outside the repository); records outside Buddy 4 measured unchanged.
+**Option B saved no RAM:** every actual size in the "Current" column is the same as
+before it. Only the scalar reference grew (configuration 72 → 76, monitor 336 → 352,
+aggregate 552 → 576), because removing `: 9` turns a narrowed field into
+a 32-bit `unsigned int` where it used to be `uint16_t`. The larger differences in
+those rows are therefore an artefact of the reference, not a saving. The unlisted
+driver record `lsm303dlhc_t` grew from 8 to 24 bytes for failure diagnostics, with
+zero scalar-reference difference. The committed `validation/representation*`
+files were regenerated with this script on 14 November 2026; only the seven Buddy 4
+records changed in them. Their compiler metadata now identifies Arm GNU Toolchain
+15.3.Rel1 instead of the earlier team toolchain (15.2.Rel1).
 Sizes use the full-system profile; the IMU-only image adds a second odometry
 tracker, and its debug information records a 400-byte `buddy4_t`.
 

@@ -20,6 +20,9 @@
 #ifndef BUDDY4_KINC_IMU_HEIGHT_MM
 #define BUDDY4_KINC_IMU_HEIGHT_MM    (135U)
 #endif
+/* EXPERIMENTAL wheel-centre spacing for roll-led heights, mm. Provisional:
+ * measure on the chassis. Must be within 1..400 (checked at build time). */
+#define BUDDY4_ROLL_TRACK_WIDTH_MM   (111U)
 /* Startup-only; completed before the 10 ms acquisition cyclic starts. */
 #define BUDDY4_INIT_MAX_ATTEMPTS         (3U)
 #define BUDDY4_STARTUP_CAL_MAX_ATTEMPTS  (2U)

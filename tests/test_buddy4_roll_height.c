@@ -728,10 +728,15 @@ static void test_kinc_config_and_identity(void)
     static const uint16_t bad[] = {1U, 9U, 301U, 65535U};
     for (unsigned b = 0; b < sizeof(bad) / sizeof(bad[0]); ++b) {
         krig_init(&r);
-        r.c[1].kinc_imu_height_mm = bad[b];
+        imu_monitor_config_set_kinc_imu_height_mm(&r.c[1], bad[b]);
         krun(&r, &sc);
         assert(r.m[1].kinc.last.status == IMU_KINC_DISABLED && !r.m[1].last_height_valid);
-        assert(r.m[1].kinc.last.imu_height_mm == bad[b] && r.m[1].kinc.filter_height_mm == 0U);
+        /* 9-bit field: 1, 9 and 301 are stored exactly; 65535 is stored as 511,
+         * which is still outside 10..300, so KINc stays disabled exactly as
+         * before. Only the echoed value changes (65535 -> 511). */
+        unsigned stored = bad[b] > IMU_CONFIG_9BIT_MAX ? IMU_CONFIG_9BIT_MAX : bad[b];
+        assert(r.c[1].kinc_imu_height_mm == stored);
+        assert(r.m[1].kinc.last.imu_height_mm == stored && r.m[1].kinc.filter_height_mm == 0U);
     }
     krig_init(&r);
     krun(&r, &sc);
@@ -1266,6 +1271,64 @@ static void test_kinc_consecutive_crossings(void)
            p->maximum_hump_height_mm);
 }
 
+/* Minimum-bit configuration storage. The 9-bit fields keep every value up to
+ * 511 exactly; the setters store anything larger as 511, so out-of-range input
+ * keeps its 16-bit outcome: an IMU height outside 10..300 disables KINc (it
+ * never rejects samples) and a wheel spacing above 400 rejects every sample.
+ * Without the setters 522 would wrap to 10 (enabled) and 600 to 88 (accepted). */
+static void test_kinc_config_storage(void)
+{
+    static const uint32_t z_in[] = {0U, 1U, 9U, 10U, 135U, 300U, 301U, 511U, 512U, 522U,
+                                    1000U, 65535U, 70000U};
+    for (unsigned i = 0; i < sizeof(z_in) / sizeof(z_in[0]); ++i) {
+        rig_t r;
+        rig_init(&r, 145);
+        imu_monitor_config_set_kinc_imu_height_mm(&r.c, z_in[i]);
+        unsigned stored = z_in[i] > IMU_CONFIG_9BIT_MAX ? IMU_CONFIG_9BIT_MAX : z_in[i];
+        bool enabled = stored >= IMU_KINC_MIN_HEIGHT_MM && stored <= IMU_KINC_MAX_HEIGHT_MM;
+        assert(r.c.kinc_imu_height_mm == stored);
+        one_sided(&r, 0, 4.0, 60); /* tilt() asserts every sample is accepted */
+        assert(r.m.completed_hump_count == 1 && r.m.hump_result.incomplete_count == 0);
+        assert(r.m.kinc.last.imu_height_mm == stored);
+        assert(r.m.kinc.last.status == (enabled ? IMU_KINC_VALID : IMU_KINC_DISABLED));
+        assert(r.m.last_height_valid == enabled);
+        assert(r.m.kinc.filter_height_mm == (enabled ? stored : 0U));
+    }
+    /* Wheel spacing: acceptance of a level sample for every value; a crossing
+     * only up to the production 111 mm, because the shared live-value helper's
+     * 10 um tolerance (written for 111..145 mm) is exceeded at 400 mm by the
+     * Q15 sine in the unmodified 16-bit baseline as well. */
+    static const uint32_t t_in[] = {0U, 1U, 111U, 400U, 401U, 511U, 512U, 600U, 65535U, 70000U};
+    for (unsigned i = 0; i < sizeof(t_in) / sizeof(t_in[0]); ++i) {
+        rig_t r;
+        rig_init(&r, 0);
+        imu_monitor_config_set_roll_track_width_mm(&r.c, t_in[i]);
+        unsigned stored = t_in[i] > IMU_CONFIG_9BIT_MAX ? IMU_CONFIG_9BIT_MAX : t_in[i];
+        assert(r.c.roll_track_width_mm == stored);
+        imu_sample_t s;
+        memset(&s, 0, sizeof(s));
+        s.valid = 1;
+        s.timestamp_us = 10000U;
+        s.az_mg = 1000;
+        s.mx_mgauss = 500;
+        s.odometry.valid = 1;
+        s.odometry.timestamp_us = 10000U;
+        s.odometry.left_counts_per_metre = s.odometry.right_counts_per_metre = 1000;
+        bool accepted = imu_monitor_update(&r.m, &r.c, &s);
+        assert(accepted == (stored <= IMU_ROLL_TRACK_MAX_MM) && r.m.initialized == accepted);
+        if (stored <= 111U) {
+            r.now = 10000U;
+            one_sided(&r, 0, 4.0, 60); /* tilt() asserts every sample is accepted */
+            assert(r.m.completed_hump_count == 1);
+            /* 0 mm: no spacing; 1 mm: height rounds to 0 mm. Both INVALID_RANGE. */
+            assert(r.m.kinc.last.status == (stored > 1U ? IMU_KINC_VALID : IMU_KINC_INVALID_RANGE));
+        }
+    }
+    printf("KINc config storage: IMU height 0..511 stored exactly, larger stored as 511 "
+           "(disabled); wheel spacing 0..400 accepted, 401..511 exact and rejected, larger "
+           "stored as 511 (rejected)\n");
+}
+
 int main(void)
 {
     unsigned completed_pos, completed_neg, completed_no_track, completed_no_z;
@@ -1296,6 +1359,7 @@ int main(void)
     test_kinc_runtime_toggle();
     test_kinc_sign_mismatch();
     test_kinc_consecutive_crossings();
+    test_kinc_config_storage();
     puts("PASS KINc roll-led height: reported via last/max, unavailable (no fallback) when "
          "invalid, z = 90..180 mm against a double reference, first hump, lengths, speeds, "
          "sides, noise, intervals, gaps, incomplete, window edges, bounds, toggling, sign, "

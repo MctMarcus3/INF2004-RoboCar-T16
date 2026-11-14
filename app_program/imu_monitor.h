@@ -40,19 +40,43 @@ typedef struct {
     unsigned int use_encoder_height : 1;
     unsigned int maximum_hump_height_mm : 10; /* 0..1000 */
     /* Geometry input for a lateral, one-sided hump. 0 disables roll-based
-     * height; uses physical wheel-centre spacing, NOT a magic threshold. */
-    uint16_t roll_track_width_mm;
+     * height; uses physical wheel-centre spacing, NOT a magic threshold.
+     * 0..IMU_ROLL_TRACK_MAX_MM is accepted; above it imu_monitor_update()
+     * rejects every sample. Store via imu_monitor_config_set_roll_track_width_mm(). */
+    unsigned int roll_track_width_mm : 9;
     unsigned int acceleration_level_pitch_cd : 14;
     unsigned int acceleration_level_roll_cd : 15; /* 0..18000 */
     uint16_t maximum_dt_us; /* 100..50000 */
     /* Roll-led hump height (KINc): height of the IMU chip above the floor, mm,
      * with the car level. Sets the KINc time constant tau = sqrt(z/g). 0, or a
      * value outside IMU_KINC_MIN/MAX_HEIGHT_MM, makes every roll-led height
-     * unavailable. It never rejects a sample and never changes detection. */
-    uint16_t kinc_imu_height_mm;
+     * unavailable. It never rejects a sample and never changes detection.
+     * Store via imu_monitor_config_set_kinc_imu_height_mm(). */
+    unsigned int kinc_imu_height_mm : 9;
 } imu_monitor_config_t;
 #define IMU_KINC_MIN_HEIGHT_MM 10U
 #define IMU_KINC_MAX_HEIGHT_MM 300U
+/* Largest wheel spacing imu_monitor_update() accepts (the 400U limit in
+ * imu_monitor.c; a host test checks 400 accepted and 401 rejected). */
+#define IMU_ROLL_TRACK_MAX_MM 400U
+/* The two 9-bit configuration fields hold 0..511. Both valid ranges end below
+ * 511, so a stored 511 is always out of range. */
+#define IMU_CONFIG_9BIT_MAX 511U
+_Static_assert(IMU_ROLL_TRACK_MAX_MM < IMU_CONFIG_9BIT_MAX &&
+               IMU_KINC_MAX_HEIGHT_MM < IMU_CONFIG_9BIT_MAX,
+               "each 9-bit configuration field needs an out-of-range code");
+/* Validation before narrowing. A value too large for the 9-bit field is stored
+ * as 511, which keeps the outcome the 16-bit field gave: wheel spacing > 400
+ * still rejects every sample and an IMU height outside 10..300 still disables
+ * KINc. A direct assignment would wrap instead (522 -> 10, 600 -> 88). */
+static inline void imu_monitor_config_set_roll_track_width_mm(imu_monitor_config_t *c, uint32_t mm)
+{
+    c->roll_track_width_mm = mm > IMU_CONFIG_9BIT_MAX ? IMU_CONFIG_9BIT_MAX : mm;
+}
+static inline void imu_monitor_config_set_kinc_imu_height_mm(imu_monitor_config_t *c, uint32_t mm)
+{
+    c->kinc_imu_height_mm = mm > IMU_CONFIG_9BIT_MAX ? IMU_CONFIG_9BIT_MAX : mm;
+}
 /* Why a roll-led height is (un)available. Values are stable (console only). */
 typedef enum {
     IMU_KINC_NONE,          /* no roll-led crossing has completed yet */
@@ -63,19 +87,21 @@ typedef enum {
     IMU_KINC_NOT_TRACKED,   /* IMU height set or changed after the crossing began */
     IMU_KINC_INVALID_SIGN   /* KINc peak on the opposite side to the detected entry */
 } imu_kinc_status_t;
+_Static_assert(IMU_KINC_INVALID_SIGN <= 7, "imu_kinc_result_t.status is 3 bits");
 /* One completed roll-led crossing (console diagnostics; the reported height
  * itself is last_completed_hump_height_mm / last_height_valid). */
 typedef struct {
     uint32_t sequence;          /* hump_result.sequence of this completion */
-    uint32_t height_um;         /* KINc height before mm rounding; 0 unless VALID */
+    unsigned int height_um : 19; /* KINc height before mm rounding; 0 unless VALID;
+                                  * <= 282843 (400 mm x sin 45 deg) */
     uint32_t duration_ms;       /* activation .. completing sample */
-    uint32_t peak_ms;           /* activation .. KINc peak sample */
+    unsigned int peak_ms : 23;  /* activation .. KINc peak sample; peak_us / 1000 <= 4294967 */
     uint32_t max_dt_us;         /* largest sample interval inside the crossing */
     uint16_t samples;           /* samples in the crossing (saturates) */
-    uint16_t imu_height_mm;     /* configured IMU height at completion */
+    unsigned int imu_height_mm : 9; /* configured IMU height at completion (9-bit field copy) */
     int16_t peak_cd;            /* signed KINc roll above baseline at its peak */
-    int8_t entry_sign;          /* detected roll-entry side: -1 or +1 (0 unknown) */
-    uint8_t status;             /* imu_kinc_status_t */
+    signed int entry_sign : 2;  /* detected roll-entry side: -1 or +1 (0 unknown) */
+    unsigned int status : 3;    /* imu_kinc_status_t, 0..6 */
 } imu_kinc_result_t;
 /* KINc state. The two-stage low-pass of the tilt-filtered roll (tau =
  * sqrt(z/g) per stage) runs on every valid sample, so it is settled when a
@@ -83,12 +109,13 @@ typedef struct {
  * The window covers exactly the samples the detector holds a crossing active
  * (activation .. last active sample; not the completing sample). */
 typedef struct {
-    int32_t stage1_q8, stage2_q8;  /* centidegrees x 256 */
-    uint32_t tau_us;               /* for filter_height_mm */
+    /* centidegrees x 256, wrapped to +/-18000 x 256 = +/-4608000 (24-bit signed) */
+    signed int stage1_q8 : 24, stage2_q8 : 24;
+    unsigned int tau_us : 18;      /* for filter_height_mm: 0, or 31932..174904 us (z 10..300) */
     uint64_t window_start_us;
     uint32_t peak_us, max_dt_us;   /* peak offset from window start; largest interval */
     int16_t peak_cd;               /* signed KINc roll above baseline, largest magnitude */
-    uint16_t filter_height_mm;     /* 0: filter stopped */
+    unsigned int filter_height_mm : 9; /* 0: filter stopped; else 10..300 */
     uint16_t samples;
     signed int entry_sign : 2;     /* detected roll-entry side: -1, +1, 0 unknown */
     unsigned int step_z_changed : 1; /* this sample (re)started the filter for a new z */

@@ -160,9 +160,9 @@ audit_align_PIDController:
 	.global	audit_size_imu_sample_t
 	.align	2
 	.type	audit_size_imu_sample_t, %object
-	.size	audit_size_imu_sample_t, 24
+	.size	audit_size_imu_sample_t, 56
 audit_size_imu_sample_t:
-	.space	24
+	.space	56
 	.global	audit_align_imu_sample_t
 	.align	2
 	.type	audit_align_imu_sample_t, %object
@@ -172,9 +172,9 @@ audit_align_imu_sample_t:
 	.global	audit_size_imu_monitor_config_t
 	.align	2
 	.type	audit_size_imu_monitor_config_t, %object
-	.size	audit_size_imu_monitor_config_t, 32
+	.size	audit_size_imu_monitor_config_t, 36
 audit_size_imu_monitor_config_t:
-	.space	32
+	.space	36
 	.global	audit_align_imu_monitor_config_t
 	.align	2
 	.type	audit_align_imu_monitor_config_t, %object
@@ -196,9 +196,9 @@ audit_align_imu_accel_calibration_t:
 	.global	audit_size_imu_monitor_t
 	.align	2
 	.type	audit_size_imu_monitor_t, %object
-	.size	audit_size_imu_monitor_t, 88
+	.size	audit_size_imu_monitor_t, 248
 audit_size_imu_monitor_t:
-	.space	88
+	.space	248
 	.global	audit_align_imu_monitor_t
 	.align	2
 	.type	audit_align_imu_monitor_t, %object
@@ -208,9 +208,9 @@ audit_align_imu_monitor_t:
 	.global	audit_size_buddy4_snapshot_t
 	.align	2
 	.type	audit_size_buddy4_snapshot_t, %object
-	.size	audit_size_buddy4_snapshot_t, 56
+	.size	audit_size_buddy4_snapshot_t, 72
 audit_size_buddy4_snapshot_t:
-	.space	56
+	.space	72
 	.global	audit_align_buddy4_snapshot_t
 	.align	2
 	.type	audit_align_buddy4_snapshot_t, %object
@@ -220,9 +220,9 @@ audit_align_buddy4_snapshot_t:
 	.global	audit_size_buddy4_report_t
 	.align	2
 	.type	audit_size_buddy4_report_t, %object
-	.size	audit_size_buddy4_report_t, 32
+	.size	audit_size_buddy4_report_t, 48
 audit_size_buddy4_report_t:
-	.space	32
+	.space	48
 	.global	audit_align_buddy4_report_t
 	.align	2
 	.type	audit_align_buddy4_report_t, %object
@@ -232,9 +232,9 @@ audit_align_buddy4_report_t:
 	.global	audit_size_lsm303dlhc_t
 	.align	2
 	.type	audit_size_lsm303dlhc_t, %object
-	.size	audit_size_lsm303dlhc_t, 8
+	.size	audit_size_lsm303dlhc_t, 24
 audit_size_lsm303dlhc_t:
-	.space	8
+	.space	24
 	.global	audit_align_lsm303dlhc_t
 	.align	2
 	.type	audit_align_lsm303dlhc_t, %object
@@ -244,9 +244,9 @@ audit_align_lsm303dlhc_t:
 	.global	audit_size_buddy4_t
 	.align	2
 	.type	audit_size_buddy4_t, %object
-	.size	audit_size_buddy4_t, 168
+	.size	audit_size_buddy4_t, 384
 audit_size_buddy4_t:
-	.space	168
+	.space	384
 	.global	audit_align_buddy4_t
 	.align	2
 	.type	audit_align_buddy4_t, %object
@@ -511,4 +511,4 @@ audit_size_atomic_ushort:
 	.size	audit_size_atomic_uint, 4
 audit_size_atomic_uint:
 	.space	4
-	.ident	"GCC: (Arm GNU Toolchain 15.2.Rel1 (Build arm-15.86)) 15.2.1 20251203"
+	.ident	"GCC: (Arm GNU Toolchain 15.3.Rel1 (Build arm-15.149)) 15.3.1 20260627"
