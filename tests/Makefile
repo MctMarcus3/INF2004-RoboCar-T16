@@ -207,6 +207,9 @@ test_hump_height: test_hump_height.c ../app_program/imu_monitor.c ../app_program
 test_buddy4_requirements: test_buddy4_requirements.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
 
+test_buddy4_turn_rate: test_buddy4_turn_rate.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
+
 test_buddy4_odometry: test_buddy4_odometry.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
 
@@ -223,7 +226,7 @@ test_buddy4_recovery: test_buddy4_recovery.c fake_kernel.c ../app_program/buddy4
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -lm -o $@
 
 .PHONY: test-buddy4
-test-buddy4: test_buddy4_one_wheel_pause test_buddy4_historical test_buddy4_faults test_buddy4_recovery test_buddy4_terrain test_buddy4_test_mode test_imu_recalibration test_buddy4_diagnostics test_buddy4_diagnostics_test_mode test_buddy4_integration test_hump_height test_buddy4_requirements test_buddy4_odometry test_buddy4_runtime test_imu_monitor test_buddy4_roll_height test_imu_numeric test_lsm303_driver test_buddy4_codec test_robot_shared
+test-buddy4: test_buddy4_one_wheel_pause test_buddy4_historical test_buddy4_faults test_buddy4_recovery test_buddy4_terrain test_buddy4_test_mode test_imu_recalibration test_buddy4_diagnostics test_buddy4_diagnostics_test_mode test_buddy4_integration test_hump_height test_buddy4_requirements test_buddy4_turn_rate test_buddy4_odometry test_buddy4_runtime test_imu_monitor test_buddy4_roll_height test_imu_numeric test_lsm303_driver test_buddy4_codec test_robot_shared
 	./test_buddy4_one_wheel_pause
 	./test_buddy4_historical
 	./test_buddy4_faults
@@ -234,6 +237,7 @@ test-buddy4: test_buddy4_one_wheel_pause test_buddy4_historical test_buddy4_faul
 	./test_buddy4_test_mode
 	./test_hump_height
 	./test_buddy4_requirements
+	./test_buddy4_turn_rate
 	./test_buddy4_odometry
 	./test_buddy4_integration
 	./test_buddy4_diagnostics
