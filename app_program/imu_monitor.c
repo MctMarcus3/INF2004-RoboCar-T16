@@ -656,10 +656,13 @@ bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const i
     int32_t sr, cr, sp, cp;
     fx_sincos_q15(roll, &sr, &cr);
     fx_sincos_q15(pitch, &sp, &cp);
-    int32_t hx = (int32_t)(((int64_t)mx * cp + (int64_t)mz * sp) / 32768);
-    int32_t hy = (int32_t)(((int64_t)mx * sr * sp / 32768 + (int64_t)my * cr -
-                            (int64_t)mz * sr * cp / 32768) /
-                           32768);
+    /* Level the field with the exact inverse of the tilt that roll and pitch
+     * describe above: undo roll about x, then pitch about y. The opposite order
+     * leaves a heading error that grows with roll x pitch (about 2 degrees at
+     * 10 + 10 degrees); single-axis tilt is the same in either order. */
+    int64_t mz_unrolled = ((int64_t)my * sr + (int64_t)mz * cr) / 32768;
+    int32_t hx = (int32_t)(((int64_t)mx * cp + mz_unrolled * sp) / 32768);
+    int32_t hy = (int32_t)(((int64_t)my * cr - (int64_t)mz * sr) / 32768);
     if (!hx && !hy)
     {
         return false; /* compass direction undefined */

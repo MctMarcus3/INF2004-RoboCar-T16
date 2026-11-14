@@ -1,4 +1,9 @@
 Buddy 4 host regression results
+This file holds two dated runs. Run 1 (Option B, Change Requirement 1) follows
+as originally recorded. Run 2, at the end, covers the later heading
+tilt-compensation correction and reflects the current source.
+
+Run 1: Option B (Change Requirement 1)
 Executed 14 November 2026 on copies of the repository outside the working tree;
 repeated the same day on a fresh copy of the current working tree with identical
 results.
@@ -57,3 +62,44 @@ Whole listed host suite: 53 of 56 programs pass, identically before and after.
 Field-level equivalence (separate trace build of 13 programs, 1,010,929 samples):
   12 programs identical; test_buddy4_roll_height differs only where an IMU height
   of 65535 now reads back as 511 (still disabled), plus the new test's samples.
+
+Run 2: heading tilt-compensation correction (current source)
+Executed 14 November 2026 on copies of the repository outside the working tree,
+with the same host, compiler flags and commands as Run 1; repeated on a copy of
+the working tree after the change was applied, with identical results.
+No ARM execution, hardware timing or physical accuracy is established by these runs.
+
+Trees
+  before: the source with Option B applied (it rebuilds the Option B images
+          byte for byte)
+  after:  the same source with two files changed: app_program/imu_monitor.c
+          (the magnetometer de-rotation is now the exact inverse of the roll and
+          pitch tilt) and tests/test_imu_numeric.c (physically consistent
+          generator with five vertical-field cases)
+
+Buddy 4 programs: 24/24 pass before and after (the same programs as Run 1)
+
+Output comparison
+  All outputs are byte-identical before and after, except test_imu_numeric:
+    before: IMU 3D references: 21420 orientations, max error pitch=6 roll=11 heading=21 centidegrees.
+    after:  IMU 3D references: 107100 orientations, max error pitch=6 roll=11 heading=35 centidegrees.
+  Cross-check: the earlier test fails against the corrected code (its generator
+  used the old rotation order), and the new test fails against the original
+  code (it detects the defect).
+
+Whole listed host suite: 53 of 56 programs pass, identically before and after
+  (the same three teammate programs as Run 1 do not compile with macOS clang).
+
+Field-level equivalence (the 13 Run 1 trace programs, given identical inputs,
+994,386 samples; the earlier test_imu_numeric stops at its first failure):
+  Every field except heading, turn rate and motion event is identical in every
+  sample, including roll, pitch, acceleration, hump state and results, KINc,
+  distance height and timestamps. Of the 12 programs other than
+  test_imu_numeric, 9 are fully identical. In test_buddy4_roll_height,
+  test_buddy4_one_wheel_pause and test_buddy4_terrain, every run of differing
+  samples starts at a sample where roll and pitch are both non-zero. In
+  test_buddy4_roll_height the original code reports 112 TURNING events and up
+  to 200 deg/s turn rate; the corrected code reports no TURNING event and zero
+  turn rate.
+  The applied copy matches the verified prototype: all 56 program logs and the
+  build log are identical, and 13 traces (1,101,742 samples) are identical.

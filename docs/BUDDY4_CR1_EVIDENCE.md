@@ -13,6 +13,14 @@ same source with Option B applied to five Buddy 4 files: `imu_monitor.h`,
 thresholds, filters, hump state machine, encoder validation and the 10 ms
 scheduler are unchanged.
 
+**Later change (not part of Change Requirement 1):** after this record, on
+14 November 2026, the heading tilt-compensation formula in `imu_monitor.c` was
+corrected. It changes no record, field width, linked static RAM or message
+measured here, but it changes flash size (−40 B full system, −48 B IMU-only) and
+the firmware images. The measurements and hardware results below remain those of
+the Option B images; current images and results are in
+[BUDDY4_IMPLEMENTATION.md](BUDDY4_IMPLEMENTATION.md).
+
 | Official evidence requirement | Section | Result |
 |---|---|---|
 | Application-data representation table with valid ranges and minimum bit widths | 1 | 12 over-wide Buddy 4 fields narrowed to their minimum; 16 kept with stated reasons |
