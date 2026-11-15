@@ -621,9 +621,13 @@ void buddy4_task(INT stacd, void *exinf)
             snapshot.last_height_mm = r->last_height_mm;
             snapshot.maximum_height_mm = r->maximum_height_mm;
             snapshot.completed_humps = r->completed_hump_count;
+            /* Bit 5 is the shared stop/start-block indication read by
+             * safety_task: pickup OR overturn (or not yet confirmed upright).
+             * impact_count below still counts pickups only. */
             snapshot.state =
                 (uint8_t)((unsigned)r->hump_state | ((unsigned)r->motion_event << 2U) |
-                          (r->collision_detected ? 32U : 0U) | (r->hump_completed ? 64U : 0U));
+                          ((r->collision_detected || r->overturn_active) ? 32U : 0U) |
+                          (r->hump_completed ? 64U : 0U));
             snapshot.hump_result = r->hump_result;
             snapshot.hump_active = r->hump_active && (snapshot.flags & IMU_VALID);
             snapshot.height_valid = r->height_valid && (snapshot.flags & IMU_VALID);

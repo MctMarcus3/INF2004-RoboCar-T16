@@ -18,6 +18,7 @@ endif
 TARGETS += test_imu_recalibration test_manual_actuation
 TARGETS += test_motor_output
 TARGETS += test_line_follow_test
+TARGETS += test_b4_overturn test_b4_overturn_isolation
 all: $(TARGETS)
 
 test_line_follow_test: test_line_follow_test.c fake_kernel.c ../app_program/line_follow_test.c ../app_program/robot_navigation.c ../app_program/navigation_logic.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c ../app_program/robot_state.c ../app_program/robot_protocol.c ../app_program/robot_values.c ../app_program/robot_actions.c
@@ -89,7 +90,7 @@ test_robot_shared: test_robot_shared.c fake_kernel.c ../app_program/robot_shared
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
 test_mqtt_publish: test_mqtt_publish.c ../app_program/mqtt_publish_packet.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -o $@
-test_buddy4_runtime: test_buddy4_runtime.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
+test_buddy4_runtime: test_buddy4_runtime.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/b4_overturn.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -lm -o $@
 test_robot_state: test_robot_state.c fake_kernel.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
@@ -148,7 +149,7 @@ endif
 clean:
 	rm -f $(TARGETS)
 
-test_imu_recalibration: test_imu_recalibration.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/hump_height.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/imu_monitor.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c ../app_program/robot_state.c
+test_imu_recalibration: test_imu_recalibration.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/hump_height.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/b4_overturn.c ../app_program/imu_monitor.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -lm -o $@
 
 
@@ -188,14 +189,20 @@ test_scan_scheduler: test_scan_scheduler.c fake_kernel.c ../app_program/robot_st
 test_buddy4_one_wheel_pause: test_buddy4_one_wheel_pause.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
 
-test_buddy4_faults: test_buddy4_faults.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
+test_buddy4_faults: test_buddy4_faults.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/b4_overturn.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -lm -o $@
 
 test_buddy4_terrain: test_buddy4_terrain.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
 
-test_buddy4_test_mode: test_buddy4_integration.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c ../app_program/buddy4_utk.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
+test_buddy4_test_mode: test_buddy4_integration.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c ../app_program/buddy4_utk.c ../app_program/b4_overturn.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_BUDDY4_IMU_TEST=1 -DROBOT_ENCODER_LEFT_COUNTS_PER_METRE=1000 -DROBOT_ENCODER_RIGHT_COUNTS_PER_METRE=1000 $^ -pthread -lm -o $@
+
+test_b4_overturn: test_b4_overturn.c ../app_program/b4_overturn.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
+
+test_b4_overturn_isolation: test_b4_overturn_isolation.c ../app_program/b4_overturn.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -lm -o $@
 
 test_hump_height: test_hump_height.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) $^ -lm -o $@
@@ -209,7 +216,7 @@ test_buddy4_turn_rate: test_buddy4_turn_rate.c ../app_program/imu_monitor.c ../a
 test_buddy4_odometry: test_buddy4_odometry.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
 
-test_buddy4_integration: test_buddy4_integration.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c ../app_program/buddy4_utk.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
+test_buddy4_integration: test_buddy4_integration.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c ../app_program/buddy4_utk.c ../app_program/b4_overturn.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -lm -o $@
 
 test_buddy4_diagnostics: test_buddy4_diagnostics.c fake_kernel.c ../app_program/robot_state.c ../app_program/buddy4_runtime.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
@@ -218,12 +225,14 @@ test_buddy4_diagnostics: test_buddy4_diagnostics.c fake_kernel.c ../app_program/
 test_buddy4_diagnostics_test_mode: test_buddy4_diagnostics.c fake_kernel.c ../app_program/robot_state.c ../app_program/buddy4_runtime.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST -DROBOT_BUDDY4_IMU_TEST=1 $^ -pthread -o $@
 
-test_buddy4_recovery: test_buddy4_recovery.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
+test_buddy4_recovery: test_buddy4_recovery.c fake_kernel.c ../app_program/buddy4_odometry.c ../app_program/robot_state.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/b4_overturn.c ../app_program/imu_monitor.c ../app_program/hump_height.c ../app_program/fixed_math.c ../app_program/robot_shared.c ../app_program/buddy4_data.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -lm -o $@
 
 .PHONY: test-buddy4
-test-buddy4: test_buddy4_one_wheel_pause test_buddy4_faults test_buddy4_recovery test_buddy4_terrain test_buddy4_test_mode test_imu_recalibration test_buddy4_diagnostics test_buddy4_diagnostics_test_mode test_buddy4_integration test_hump_height test_buddy4_requirements test_buddy4_turn_rate test_buddy4_odometry test_buddy4_runtime test_imu_monitor test_buddy4_roll_height test_imu_numeric test_lsm303_driver test_buddy4_codec test_robot_shared
+test-buddy4: test_buddy4_one_wheel_pause test_buddy4_faults test_buddy4_recovery test_buddy4_terrain test_buddy4_test_mode test_imu_recalibration test_buddy4_diagnostics test_buddy4_diagnostics_test_mode test_buddy4_integration test_hump_height test_buddy4_requirements test_buddy4_turn_rate test_buddy4_odometry test_buddy4_runtime test_imu_monitor test_buddy4_roll_height test_imu_numeric test_lsm303_driver test_buddy4_codec test_robot_shared test_b4_overturn test_b4_overturn_isolation
 	./test_buddy4_one_wheel_pause
+	./test_b4_overturn
+	./test_b4_overturn_isolation
 	./test_buddy4_faults
 	CC="$(CC)" CFLAGS="$(CFLAGS)" $(PYTHON) test_imu_startup.py
 	./test_imu_recalibration

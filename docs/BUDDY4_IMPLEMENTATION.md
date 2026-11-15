@@ -30,6 +30,34 @@
 - Runtime recalibration can invalidate a previously working calibration if the new calibration fails. An older dashboard phrase about retaining the previous calibration is not authoritative for this failure path; that wording is a separate Buddy 1 interface issue, not a Buddy 4 algorithm change.
 - No modification to other buddies' motor interlocks, left-encoder policy, PID gains, mission control or safety behaviour is implied by this guide.
 
+## Pickup and overturn: shared state bit 5 (15 November 2026)
+
+- Bit 5 of the shared IMU snapshot `state` byte (`app_program/buddy4_data.h`) now means **pickup OR overturn**. Before this change it meant pickup only. `app_program/buddy4_runtime.c` sets it when the existing pickup detector in `app_program/imu_monitor.c` reports a pickup, or when the overturn guard reports the robot as not upright. The pickup detector, KINc, hump-height estimation, calibration, filtering, thresholds and the 100 Hz scheduler are unchanged. `impact_count` still counts pickups only: an overturn does not change it.
+- The overturn guard is `app_program/b4_overturn.c`, configured in `app_program/buddy4_utk.h` (`BUDDY4_OVERTURN_*`):
+  - The robot counts as **overturned** when it tilts more than 45° from upright for 250 ms.
+  - It counts as upright again after staying below 30° for 500 ms.
+  - Only samples with acceleration magnitude within 1 g ± 200 mg are used.
+  - At start-up, and after more than 100 ms without a valid sample, the robot counts as not upright until it has again been seen upright for 500 ms.
+  - The guard is fed every sample the IMU monitor accepts and reads the monitor without changing it.
+- **Effect through the unchanged teammate safety path:**
+  - While bit 5 is set, the existing `safety_task` stops a running mission with its latched stop. `robot_local_mission_start()` also refuses GP20.
+  - After an overturn, the motors stay stopped when the robot is set upright. A new run needs a GP20 press after the robot has been below 30° for 500 ms, bit 5 has cleared and every existing start check passes.
+  - No motor, PID, encoder, navigation, safety or GUI code was modified. Only the meaning of the indication that the safety code already reads is extended.
+- **Interfaces:** bit 5 keeps its position and width. The shared snapshot, `RobotState`, the 135-byte full robot snapshot and the 8-byte Buddy 4 codec are unchanged in size and layout. Only the private `buddy4_t` task state grows.
+- **Test status:**
+  - Overturn **detection** was tested on the robot on 15 November 2026 with a display-only IMU-test image (motors disabled). The operator reported the test successful.
+  - Overturn-triggered **motor stopping has been tested on the host only, not with powered motors.** The test used a temporary harness, not in the repository, that ran the real Buddy 4, safety, motion and navigation tasks with the motor driver. On the host:
+    - the mission stopped within one 10 ms safety cycle of bit 5;
+    - the motor command and PWM were zero by the next motion cycle;
+    - the stop stayed latched after the robot was set upright;
+    - GP20 was refused until the robot had been upright for 0.5 s.
+  - The guard's own tests `test_b4_overturn` and `test_b4_overturn_isolation` are part of `test-buddy4`.
+- **Limitations:**
+  - Teammate GUI text and shared documents still call this indication "impact" (for example the "impact latch active" start blocker). It now also covers overturn.
+  - Bit 5 is also set for about 0.5 s after start-up, runtime calibration or an IMU data gap, until the robot is confirmed upright. During that time starts are refused and the diagnostics IMU event is reported as a warning.
+  - The pickup indication is a short transient (300 ms hold). The motors stay stopped after a pickup, but once the indication clears, a deliberate GP20 press is accepted even while the robot is still held off the floor. The pickup algorithm was intentionally left unchanged.
+  - Timing of the integrated full-system image has not been measured on hardware.
+
 ## Interfaces and binary representation
 
 - `app_program/buddy4_data.*` defines the shared IMU snapshot, timestamp/fault/validity handling and synchronization; consumers must respect freshness and invalid status.

@@ -8,6 +8,7 @@
 
 #include "imu_monitor.h"
 #include "lsm303dlhc_utk.h"
+#include "b4_overturn.h"
 
 #define BUDDY4_I2C_DEVICE_NAME      ((const UB *)"iica")
 #define BUDDY4_DEFAULT_SDA_PIN       (4U)
@@ -23,6 +24,18 @@
 /* EXPERIMENTAL wheel-centre spacing for roll-led heights, mm. Provisional:
  * measure on the chassis. Must be within 1..400 (checked at build time). */
 #define BUDDY4_ROLL_TRACK_WIDTH_MM   (111U)
+/* Overturn guard (b4_overturn.c), settings used on the bench on 2026-11-15.
+ * Overturned: tilt from upright beyond 45 deg for 250 ms. Cleared: below 30 deg
+ * for 500 ms. Only samples with |a| within 1 g +/- 200 mg are used; after a gap
+ * of more than 100 ms between valid samples the robot must again be seen
+ * upright for 500 ms. Until then, and from start-up, it counts as not upright.
+ * buddy4_runtime.c sets snapshot state bit 5 for pickup OR overturn. */
+#define BUDDY4_OVERTURN_ENTER_TILT_CD   (4500U)
+#define BUDDY4_OVERTURN_CLEAR_TILT_CD   (3000U)
+#define BUDDY4_OVERTURN_ENTER_HOLD_MS   (250U)
+#define BUDDY4_OVERTURN_CLEAR_HOLD_MS   (500U)
+#define BUDDY4_OVERTURN_BAND_MG         (200U)
+#define BUDDY4_OVERTURN_MAX_GAP_MS      (100U)
 /* Startup-only; completed before the 10 ms acquisition cyclic starts. */
 #define BUDDY4_INIT_MAX_ATTEMPTS         (3U)
 #define BUDDY4_STARTUP_CAL_MAX_ATTEMPTS  (2U)
@@ -46,6 +59,7 @@ typedef struct
     imu_hump_state_t hump_state : 2;
     imu_motion_event_t motion_event : 3;
     bool collision_detected : 1;
+    bool overturn_active : 1; /* not upright: overturned, or not yet confirmed upright */
     bool hump_completed : 1;
     bool hump_active : 1; /* Crossing latch, separate from pitch state. */
     uint64_t timestamp_us;
@@ -57,6 +71,7 @@ typedef struct
     imu_monitor_t monitor;
     imu_monitor_config_t config;
     buddy4_report_t report;
+    b4_overturn_t overturn; /* fed every sample the monitor accepts */
     buddy4_odometry_tracker_t odometry_tracker;
 #if defined(ROBOT_BUDDY4_IMU_TEST) && ROBOT_BUDDY4_IMU_TEST
     buddy4_odometry_tracker_t test_encoder_tracker;

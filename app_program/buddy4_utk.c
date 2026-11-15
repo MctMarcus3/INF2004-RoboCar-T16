@@ -1,4 +1,5 @@
 #include "buddy4_utk.h"
+#include "b4_overturn_monitor.h"
 #include <stdlib.h>
 #include <string.h>
 #include "buddy4_odometry.h"
@@ -9,6 +10,22 @@ _Static_assert(BUDDY4_KINC_IMU_HEIGHT_MM >= IMU_KINC_MIN_HEIGHT_MM &&
                "BUDDY4_KINC_IMU_HEIGHT_MM must be the IMU height above the floor, 10..300 mm");
 _Static_assert(BUDDY4_ROLL_TRACK_WIDTH_MM >= 1U && BUDDY4_ROLL_TRACK_WIDTH_MM <= IMU_ROLL_TRACK_MAX_MM,
                "BUDDY4_ROLL_TRACK_WIDTH_MM must be the wheel-centre spacing, 1..400 mm");
+/* The ranges b4_overturn_config_valid() accepts. */
+_Static_assert(BUDDY4_OVERTURN_ENTER_TILT_CD >= 1U && BUDDY4_OVERTURN_ENTER_TILT_CD <= 17999U &&
+               BUDDY4_OVERTURN_CLEAR_TILT_CD >= 1U &&
+               BUDDY4_OVERTURN_CLEAR_TILT_CD < BUDDY4_OVERTURN_ENTER_TILT_CD &&
+               BUDDY4_OVERTURN_BAND_MG >= 1U && BUDDY4_OVERTURN_BAND_MG <= 750U &&
+               BUDDY4_OVERTURN_MAX_GAP_MS >= 1U && BUDDY4_OVERTURN_ENTER_HOLD_MS <= 65535U &&
+               BUDDY4_OVERTURN_CLEAR_HOLD_MS <= 65535U,
+               "BUDDY4_OVERTURN_* settings outside the overturn guard's accepted ranges");
+static const b4_overturn_config_t overturn_config = {
+    .enter_tilt_cd = BUDDY4_OVERTURN_ENTER_TILT_CD,
+    .clear_tilt_cd = BUDDY4_OVERTURN_CLEAR_TILT_CD,
+    .enter_hold_ms = BUDDY4_OVERTURN_ENTER_HOLD_MS,
+    .clear_hold_ms = BUDDY4_OVERTURN_CLEAR_HOLD_MS,
+    .quasi_static_mg = BUDDY4_OVERTURN_BAND_MG,
+    .max_gap_ms = BUDDY4_OVERTURN_MAX_GAP_MS,
+};
 
 static void convert_sample(const lsm303dlhc_sample_t *sensor_sample,
                            imu_sample_t *monitor_sample)
@@ -46,6 +63,7 @@ static void update_report(buddy4_t *buddy, uint64_t timestamp_us)
     buddy->report.hump_state = buddy->monitor.hump_state;
     buddy->report.motion_event = buddy->monitor.motion_event;
     buddy->report.collision_detected = buddy->monitor.collision_detected;
+    buddy->report.overturn_active = buddy->overturn.unsafe;
     buddy->report.hump_completed = buddy->monitor.hump_completed;
     buddy->report.hump_active = buddy->monitor.hump_sequence_active;
     buddy->report.timestamp_us = timestamp_us;
@@ -81,6 +99,12 @@ bool buddy4_init(buddy4_t *buddy)
     buddy->startup_cal_ax_mg = 0;
     buddy->startup_cal_ay_mg = 0;
     buddy->startup_cal_az_mg = 0;
+    /* Starts as "not confirmed upright" (unsafe). Settings are checked at
+     * build time, so a rejection here is not expected; it fails start-up. */
+    if (!b4_overturn_init(&buddy->overturn, &overturn_config))
+    {
+        return false;
+    }
 
     /* Only at boot, before the periodic IMU release handler is created.
      * Every failed driver attempt closes its I2C handle before retrying. */
@@ -255,6 +279,11 @@ bool buddy4_update(buddy4_t *buddy)
     {
         return false;
     }
+    /* Overturn guard: reads the accepted sample and the monitor's bias and
+     * magnitude only. A sample it rejects leaves its state unchanged. */
+    const b4_overturn_input_t overturn_input =
+        b4_overturn_input_from_monitor(&buddy->monitor, &monitor_sample);
+    (void)b4_overturn_update(&buddy->overturn, &overturn_input);
 
     update_report(buddy, sensor_sample.timestamp_us);
     return true;

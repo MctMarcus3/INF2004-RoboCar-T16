@@ -25,7 +25,7 @@
 /* Initial persistence policy: ten failed acquisition attempts, nominally
  * 100 ms at 100 Hz. A healthy attempt resets the consecutive-failure count. */
 #define IMU_READ_FAILURE_LIMIT 10U
-/* Explicitly packed state byte: hump [1:0], motion [4:2], impact [5],
+/* Explicitly packed state byte: hump [1:0], motion [4:2], pickup or overturn [5],
  * completion pulse [6]; bit 7 reserved. No compiler bitfield layout on wire. */
 typedef struct
 {
