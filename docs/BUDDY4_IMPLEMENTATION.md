@@ -15,7 +15,7 @@
 
 ## Terrain detection and hump height
 
-- Hump processing tracks rising and descending phases, completed versus incomplete results, counters and invalidity conditions. An incomplete crossing is not reported as a completed hump. See `app_program/imu_monitor.c` and `app_program/buddy4_hump_candidate.c` for the current state transitions and thresholds.
+- Hump processing tracks rising and descending phases, completed versus incomplete results, counters and invalidity conditions. An incomplete crossing is not reported as a completed hump. See `app_program/imu_monitor.c` for the current state transitions and thresholds.
 - **Roll-led, single-wheel crossings** use the experimental **KINc** height estimator. It applies two causal filtering stages to roll to compensate for an assumed tilt/IMU-height relationship, and estimates side-height difference from corrected roll and wheel-centre spacing. KINc records a per-crossing status, peak, duration and sample timing; invalid results are reported as unavailable, not silently replaced by an old height value.
 - The current configuration in `app_program/buddy4_utk.c` uses a **provisional 111 mm wheel-centre spacing** and `BUDDY4_KINC_IMU_HEIGHT_MM` defaults to an **approximate 135 mm sensor height**. These are assumptions to measure on the actual chassis, not validated calibration constants. Model accuracy depends on crossing geometry, sensor mounting, filtering lag and speed.
 - A separate pitch-and-encoder distance estimator exists in `app_program/hump_height.c` for the applicable detector path. Do **not** describe the final one-wheel roll-led height as acceleration double integration, or claim all crossings use an identical height method.

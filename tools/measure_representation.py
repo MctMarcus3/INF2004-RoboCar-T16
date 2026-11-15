@@ -26,7 +26,6 @@ RECORDS = {
     "NavigationCore": "navigation_logic.h",
     "ObstacleProfile": "obstacle_profile.h",
     "BarcodeDecoder": "barcode_decode.h",
-    "TerrainHeight": "terrain_height.h",
     "EncoderCounter": "encoder.h",
     "EncoderReading": "encoder.h",
     "MotionFeedback": "motion_feedback.h",

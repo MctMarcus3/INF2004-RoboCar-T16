@@ -1024,7 +1024,7 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
                           "keep car level and still\n");
 
             tm_printf(
-                (UB *)"totals: impacts=%u | %s=%u | "
+                (UB *)"totals: pickup_triggers=%u | %s=%u | "
                       "read errors=%u\n",
                 (unsigned)s.impact_count,
                 "crossings",

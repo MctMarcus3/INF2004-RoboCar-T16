@@ -109,7 +109,7 @@ static int heading_delta(int a, int b)
 
 /* One update plus the invariants of the current implementation:
  * heading in 0..35999; turn = clamp(change of reported heading x 100000 /
- * actual interval, +/-7200); classify() priority impact > climbing >
+ * actual interval, +/-7200); classify() priority pickup stop (code 6) > climbing >
  * descending > TURNING (|turn| >= threshold, this sample only) > others, with
  * HUMP_INCOMPLETE on the sample that records an incomplete result. */
 static void feed(imu_monitor_t *m, const imu_monitor_config_t *c, const pose_t *p, uint64_t *t,
@@ -181,7 +181,7 @@ static void settle(imu_monitor_t *m, const imu_monitor_config_t *c, const pose_t
     for (unsigned i = 0; i < samples; ++i) feed(m, c, p, t, 10000, NULL);
 }
 
-/* 1. Impact and hump events take priority over a simultaneous turn. */
+/* 1. The pickup stop and hump events take priority over a simultaneous turn. */
 static void test_priority(void)
 {
     const imu_monitor_config_t configs[2] = {unfiltered(), deployed()};
@@ -216,9 +216,21 @@ static void test_priority(void)
         settle(&m, c, &p, &t, 100);
         assert(m.hump_state == IMU_HUMP_IDLE && m.motion_event == IMU_EVENT_STATIONARY);
 
-        /* Impact (magnitude >= 1500 mg) with a heading step, then another step
-         * inside the 300 ms hold: both are SUDDEN_IMPACT. */
+        /* IMU collision detection was removed: one 1600 mg sample with a
+         * heading step is TURNING, not a stop. */
         p.vertical_mg = 600;
+        p.yaw_cd += 500;
+        feed(&m, c, &p, &t, 10000, NULL);
+        assert(!m.collision_detected && abs(m.turn_ddps) >= threshold);
+        assert(m.motion_event == IMU_EVENT_TURNING);
+        p.vertical_mg = 0;
+        feed(&m, c, &p, &t, 10000, NULL);
+        /* Pickup stop: 400 mg above 1 g for 120 ms (13 samples), the last with
+         * a heading step, then another step inside the 300 ms hold: both are
+         * the stop indication (code 6), not TURNING. */
+        p.vertical_mg = 400;
+        settle(&m, c, &p, &t, 12);
+        assert(!m.collision_detected);
         p.yaw_cd += 500;
         feed(&m, c, &p, &t, 10000, NULL);
         assert(m.collision_detected && abs(m.turn_ddps) >= threshold);
@@ -245,7 +257,7 @@ static void test_priority(void)
         feed(&m, c, &p, &t, 10000, NULL);
         assert(abs(m.turn_ddps) >= threshold && m.motion_event == IMU_EVENT_TURNING);
     }
-    puts("PASS turn-rate priority: SUDDEN_IMPACT (including the 300 ms hold), CLIMBING_HUMP and "
+    puts("PASS turn-rate priority: the pickup stop (code 6, including the 300 ms hold), CLIMBING_HUMP and "
          "DESCENDING_HUMP take precedence over a simultaneous >= 25 deg/s turn, unfiltered and "
          "deployed configurations; the same turn on level ground is TURNING; a roll-only tilt "
          "does not mask TURNING (current behaviour)");

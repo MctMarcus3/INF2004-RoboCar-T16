@@ -27,12 +27,12 @@ static void test_semantic_config_bounds(void)
         /* These values fit their packed storage but exceed the documented
          * physical-domain bounds. Reject before changing any filter/history. */
         if (field == 0U) config.turn_threshold_ddps = 7201;
-        if (field == 1U) config.impact_threshold_mg = 14189;
+        if (field == 1U) config.pickup_excess_mg = 14189;
         if (field == 2U) config.stationary_threshold_mg = 14189;
         assert(!imu_monitor_update(&monitor, &config, &sample));
         assert(memcmp(&monitor, &saved, sizeof(monitor)) == 0);
         if (field == 0U) config.turn_threshold_ddps = 7200;
-        if (field == 1U) config.impact_threshold_mg = 14188;
+        if (field == 1U) config.pickup_excess_mg = 14188;
         if (field == 2U) config.stationary_threshold_mg = 14188;
         assert(imu_monitor_update(&monitor, &config, &sample));
     }

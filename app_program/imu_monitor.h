@@ -31,7 +31,7 @@ typedef struct {
     unsigned int descend_pitch_cd : 14;
     unsigned int level_pitch_cd : 14;
     unsigned int turn_threshold_ddps : 13; /* 0..7200 */
-    unsigned int impact_threshold_mg : 14; /* 0..14188 */
+    unsigned int pickup_excess_mg : 14; /* |a| - 1000 mg that counts as lifting; 0 = off */
     unsigned int acceleration_threshold_mg : 13; /* 0..8191 */
     unsigned int stationary_threshold_mg : 14; /* 0..14188 */
     uint16_t collision_hold_ms;
@@ -53,6 +53,9 @@ typedef struct {
      * unavailable. It never rejects a sample and never changes detection.
      * Store via imu_monitor_config_set_kinc_imu_height_mm(). */
     unsigned int kinc_imu_height_mm : 9;
+    /* Pickup stop: the excess must hold on every sample for this long. The
+     * stop indication then lasts collision_hold_ms (state bit 5). */
+    uint16_t pickup_persist_ms;
 } imu_monitor_config_t;
 #define IMU_KINC_MIN_HEIGHT_MM 10U
 #define IMU_KINC_MAX_HEIGHT_MM 300U
@@ -187,6 +190,9 @@ typedef struct {
     /* Roll-led height estimator (KINc). Written only by its own code; never
      * read by the detector (entry, descent, completion or abort). */
     imu_kinc_t kinc;
+    /* Pickup stop: start of the current run of samples at or above the excess. */
+    uint64_t pickup_since_us;
+    unsigned int pickup_candidate : 1;
 } imu_monitor_t;
 imu_monitor_config_t imu_monitor_default_config(void);
 void imu_monitor_init(imu_monitor_t *monitor);

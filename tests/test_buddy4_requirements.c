@@ -145,15 +145,164 @@ static void classifications(void)
     step(&m,&c,-600,0,800,0,&t,10000);assert(m.motion_event==IMU_EVENT_CLIMBING_HUMP);
     step(&m,&c,600,0,800,0,&t,10000);assert(m.motion_event==IMU_EVENT_DESCENDING_HUMP);
     step(&m,&c,0,0,1000,2,&t,50000);assert(m.motion_event==IMU_EVENT_TURNING);
-    step(&m,&c,0,0,1499,2,&t,10000);assert(!m.collision_detected);
+    /* IMU collision detection was removed: one 1500 mg sample (the old impact
+     * boundary) during a climb is still CLIMBING_HUMP. */
     step(&m,&c,-900,0,1200,2,&t,10000);
+    assert(m.hump_state==IMU_HUMP_CLIMBING);
+    assert(!m.collision_detected && m.motion_event==IMU_EVENT_CLIMBING_HUMP);
+    /* Pickup stop (code 6) takes precedence over the climb: 13 samples at
+     * 500 mg above 1 g span 120 ms. */
+    for(unsigned i=0;i<12;i++) step(&m,&c,-900,0,1200,2,&t,10000);
     assert(m.hump_state==IMU_HUMP_CLIMBING);
     assert(m.collision_detected && m.motion_event==IMU_EVENT_SUDDEN_IMPACT);
     for(unsigned i=0;i<29;i++) step(&m,&c,-600,0,800,2,&t,10000);
     assert(m.collision_detected);
     step(&m,&c,-600,0,800,2,&t,10000);
     assert(!m.collision_detected && m.motion_event==IMU_EVENT_CLIMBING_HUMP);
-    puts("PASS FR21-CLASS-01: all seven classifications, stationary/impact boundaries and impact precedence/expiry");
+    puts("PASS FR21-CLASS-01: all seven classifications, stationary boundaries, pickup-stop precedence over a climb "
+         "and hold expiry; a single 1500 mg sample no longer stops");
+}
+/* Pickup stop, replacing the removed IMU collision detection: |a| at least
+ * pickup_excess_mg above 1 g on every sample for at least pickup_persist_ms.
+ * 50 mg / 120 ms were chosen from a 100 Hz recording and confirmed in a bench motor-stop test.
+ * edges counts rising edges of the stop indication, as the runtime's counter. */
+static unsigned edges;
+static int was_held;
+static void pstep3(imu_monitor_t *m, const imu_monitor_config_t *c, int ax, int ay, int az, uint64_t *t,
+                   unsigned dt)
+{
+    step(m,c,ax,ay,az,0,t,dt);
+    if (m->collision_detected && !was_held) edges++;
+    was_held = m->collision_detected;
+}
+static void pstep(imu_monitor_t *m, const imu_monitor_config_t *c, int az, uint64_t *t, unsigned dt)
+{
+    pstep3(m,c,0,0,az,t,dt);
+}
+static void prest(imu_monitor_t *m, const imu_monitor_config_t *c, uint64_t *t, unsigned n)
+{
+    for (unsigned i=0;i<n;i++) pstep(m,c,1000,t,10000);
+}
+static void pfresh(imu_monitor_t *m, const imu_monitor_config_t *c, uint64_t *t)
+{
+    imu_monitor_init(m); *t=0; edges=0; was_held=0;
+    prest(m,c,t,10);
+}
+static void pickup_rule(void)
+{
+    imu_monitor_config_t d=imu_monitor_default_config();
+    assert(d.pickup_excess_mg==50 && d.pickup_persist_ms==120 && d.collision_hold_ms==300);
+    imu_monitor_config_t c=unfiltered(); imu_monitor_t m; uint64_t t;
+
+    /* Threshold boundary: 49 mg above 1 g never starts a run; 50 mg does. */
+    pfresh(&m,&c,&t);
+    for(unsigned i=0;i<100;i++) pstep(&m,&c,1049,&t,10000);
+    assert(!m.pickup_candidate && !m.collision_detected && edges==0);
+    pstep(&m,&c,1050,&t,10000);
+    assert(m.pickup_candidate && !m.collision_detected);
+    /* Duration boundary: 110 ms of excess is not enough; the sample at 120 ms is. */
+    for(unsigned i=0;i<11;i++) pstep(&m,&c,1050,&t,10000);
+    assert(!m.collision_detected);
+    pstep(&m,&c,1050,&t,10000);
+    assert(m.collision_detected && m.motion_event==IMU_EVENT_SUDDEN_IMPACT && edges==1);
+    /* Hold expiry: the indication ends 300 ms after the last qualifying sample. */
+    prest(&m,&c,&t,29); assert(m.collision_detected);
+    prest(&m,&c,&t,1); assert(!m.collision_detected && m.motion_event!=IMU_EVENT_SUDDEN_IMPACT);
+
+    /* One sample below the threshold restarts the run. */
+    pfresh(&m,&c,&t);
+    for(unsigned i=0;i<12;i++) pstep(&m,&c,1400,&t,10000);
+    pstep(&m,&c,1049,&t,10000);
+    for(unsigned i=0;i<12;i++) pstep(&m,&c,1400,&t,10000);
+    assert(!m.collision_detected && edges==0);
+    pstep(&m,&c,1400,&t,10000);
+    assert(m.collision_detected && edges==1);
+
+    /* Knocks and landing jolts never stop: one 3 g sample, and 3 g for 110 ms. */
+    pfresh(&m,&c,&t);
+    pstep(&m,&c,3000,&t,10000); prest(&m,&c,&t,5);
+    for(unsigned i=0;i<12;i++) pstep(&m,&c,3000,&t,10000);
+    prest(&m,&c,&t,40);
+    assert(edges==0);
+
+    /* Tilt does not change |a|: 30 degrees of roll at 1 g never starts a run;
+     * a lift while tilted (about 400 mg above 1 g) is detected. */
+    pfresh(&m,&c,&t);
+    for(unsigned i=0;i<100;i++) pstep3(&m,&c,0,500,866,&t,10000);
+    assert(!m.pickup_candidate && edges==0);
+    for(unsigned i=0;i<13;i++) pstep3(&m,&c,0,700,1212,&t,10000);
+    assert(m.collision_detected && edges==1);
+
+    /* Timestamp gaps. A gap of exactly maximum_dt_us keeps the run. */
+    pfresh(&m,&c,&t);
+    for(unsigned i=0;i<6;i++) pstep(&m,&c,1400,&t,10000);   /* run 0..50 ms */
+    pstep(&m,&c,1400,&t,c.maximum_dt_us);                    /* 100 ms */
+    pstep(&m,&c,1400,&t,10000);                              /* 110 ms */
+    assert(!m.collision_detected);
+    pstep(&m,&c,1400,&t,10000);                              /* 120 ms */
+    assert(m.collision_detected && edges==1);
+    /* One microsecond more ends the run; the next contiguous sample starts a new one. */
+    pfresh(&m,&c,&t);
+    for(unsigned i=0;i<10;i++) pstep(&m,&c,1400,&t,10000);
+    pstep(&m,&c,1400,&t,c.maximum_dt_us+1U);
+    assert(!m.pickup_candidate);
+    for(unsigned i=0;i<12;i++) pstep(&m,&c,1400,&t,10000);
+    assert(!m.collision_detected);
+    pstep(&m,&c,1400,&t,10000);
+    assert(m.collision_detected && edges==1);
+    /* A rejected (invalid) sample leaves a 20 ms interval, so the run continues. */
+    pfresh(&m,&c,&t);
+    for(unsigned i=0;i<6;i++) pstep(&m,&c,1400,&t,10000);
+    t+=10000; imu_sample_t bad=sample(0,0,1400,0,t); bad.valid=0;
+    assert(!imu_monitor_update(&m,&c,&bad));
+    for(unsigned i=0;i<5;i++) pstep(&m,&c,1400,&t,10000);
+    assert(!m.collision_detected);
+    pstep(&m,&c,1400,&t,10000);
+    assert(m.collision_detected && edges==1);
+    /* A re-initialised monitor (the runtime's stale-data reset) cannot continue a run. */
+    pfresh(&m,&c,&t);
+    for(unsigned i=0;i<10;i++) pstep(&m,&c,1400,&t,10000);
+    m.initialized=0;
+    pstep(&m,&c,1400,&t,10000);
+    assert(!m.pickup_candidate);
+    for(unsigned i=0;i<12;i++) pstep(&m,&c,1400,&t,10000);
+    assert(!m.collision_detected);
+    pstep(&m,&c,1400,&t,10000);
+    assert(m.collision_detected && edges==1);
+
+    /* Re-arming. Continued lifting extends the hold without a new event. */
+    pfresh(&m,&c,&t);
+    for(unsigned i=0;i<13;i++) pstep(&m,&c,1400,&t,10000);
+    assert(edges==1);
+    for(unsigned i=0;i<20;i++) pstep(&m,&c,1400,&t,10000);
+    prest(&m,&c,&t,29); assert(m.collision_detected);
+    prest(&m,&c,&t,1); assert(!m.collision_detected && edges==1);
+    /* After expiry, a new qualifying run is a new event. */
+    for(unsigned i=0;i<13;i++) pstep(&m,&c,1400,&t,10000);
+    assert(m.collision_detected && edges==2);
+    /* A run that qualifies while the hold is still active extends it: no new
+     * edge, so no new count (e.g. a brisk set-down within 300 ms). */
+    prest(&m,&c,&t,10);
+    for(unsigned i=0;i<13;i++) pstep(&m,&c,1400,&t,10000);
+    assert(m.collision_detected && edges==2);
+    prest(&m,&c,&t,30);
+    assert(!m.collision_detected);
+    for(unsigned i=0;i<13;i++) pstep(&m,&c,1400,&t,10000);
+    assert(edges==3);
+
+    /* pickup_excess_mg = 0 disables the stop; pickup_persist_ms = 0 stops on
+     * the first contiguous qualifying sample. */
+    imu_monitor_config_t off=c; off.pickup_excess_mg=0;
+    pfresh(&m,&off,&t);
+    for(unsigned i=0;i<50;i++) pstep(&m,&off,3000,&t,10000);
+    assert(edges==0 && !m.pickup_candidate);
+    imu_monitor_config_t zero=c; zero.pickup_persist_ms=0;
+    pfresh(&m,&zero,&t);
+    pstep(&m,&zero,1050,&t,10000);
+    assert(m.collision_detected && edges==1);
+    puts("PASS pickup stop (50 mg / 120 ms): threshold and duration boundaries, dip restart, "
+         "knock/jolt rejection, tilt independence, gap/invalid/re-initialisation handling, 300 ms hold, "
+         "re-arming and disable/zero-duration settings");
 }
 static void persistent_results(void)
 {
@@ -197,7 +346,7 @@ static void persistent_results(void)
 }
 int main(void)
 {
-    persistent_results();calibration_bias();turn_rates();hump_sequences();height_history();classifications();
+    persistent_results();calibration_bias();turn_rates();hump_sequences();height_history();classifications();pickup_rule();
     puts("Buddy 4 requirement-linked host cases passed; see the Buddy 4 requirements for uncovered clauses.");
     return 0;
 }

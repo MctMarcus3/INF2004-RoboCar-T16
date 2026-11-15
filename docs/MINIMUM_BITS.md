@@ -246,7 +246,6 @@ or firmware build output is changed.
 | IMU calibration / monitor | 48 / 352 | 40 / 248 | 8 / 104 |
 | IMU snapshot / report | 120 / 88 | 72 / 48 | 48 / 40 |
 | IMU sensor/monitor/config/report/odometry aggregate | 576 | 384 | 192 |
-| TerrainHeight | 80 | 56 | 24 |
 | RuntimeProfile | 504 | 504 | 0 |
 | Buddy1Link / network owner state | 20 / 28 | 8 / 4 | 12 / 24 |
 | RobotCommand | 24 | 8 | 16 |

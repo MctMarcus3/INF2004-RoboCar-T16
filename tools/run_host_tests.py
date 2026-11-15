@@ -12,7 +12,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
-NATIVE = """test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_mqtt_manual test_manual_assessment test_sonar_gate test_navigation_integration test_barcode_capture test_terrain_height
+NATIVE = """test_control_cadence test_oled_preemption test_lsm303_driver test_robot_diagnostics test_diagnostic_scan test_mqtt_manual test_manual_assessment test_sonar_gate test_navigation_integration test_barcode_capture
 test_config_record test_runtime_profile test_full_protocol test_buddy1_bridge
 test_buddy1_network test_buddy1_network_manual test_offline_test test_wifi_retry test_encoder test_fixed_math
 test_imu_numeric test_robot_protocol test_motion_feedback test_speed_loop

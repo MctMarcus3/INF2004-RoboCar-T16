@@ -570,7 +570,8 @@ imu_monitor_config_t imu_monitor_default_config(void) {
     imu_monitor_config_t c = {0};
     c.tilt_alpha_milli = 700; c.heading_alpha_milli = 800;
     c.climb_pitch_cd = c.descend_pitch_cd = 300; c.level_pitch_cd = 200;
-    c.turn_threshold_ddps = 250; c.impact_threshold_mg = 1500;
+    c.turn_threshold_ddps = 250;
+    c.pickup_excess_mg = 50; c.pickup_persist_ms = 120; /* |a| >= 1.05 g for 120 ms; bench-tested motor stop */
     c.acceleration_threshold_mg = 82; c.stationary_threshold_mg = 25;
     c.collision_hold_ms = 300; c.hump_level_abort_ms = 500;
     c.maximum_hump_duration_ms = 3000; c.maximum_hump_height_mm = 1000;
@@ -609,7 +610,7 @@ bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const i
         abs(s->az_mg) > 4096 || c->tilt_alpha_milli > 1000 || c->heading_alpha_milli > 1000 ||
         c->maximum_dt_us < 100 || c->maximum_dt_us > 50000 || c->maximum_hump_height_mm > 1000 ||
         c->climb_pitch_cd > 9000 || c->descend_pitch_cd > 9000 || c->level_pitch_cd > 9000 ||
-        c->turn_threshold_ddps > 7200 || c->impact_threshold_mg > 14188 ||
+        c->turn_threshold_ddps > 7200 || c->pickup_excess_mg > 14188 ||
         c->stationary_threshold_mg > 14188 || c->roll_track_width_mm > 400U ||
         c->acceleration_level_pitch_cd > 9000 || c->acceleration_level_roll_cd > 18000 ||
         (m->initialized && s->timestamp_us <= m->previous_timestamp_us))
@@ -628,7 +629,7 @@ bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const i
     {
         /* A near-free-fall/noise vector does not support gravity-based tilt.
          * This is a conservative software observability gate, not a measured
-         * sensor accuracy bound. Impact samples remain observable separately. */
+         * sensor accuracy bound. */
         return false;
     }
     int32_t mx = s->mx_mgauss - m->mag_offset_x_mgauss;
@@ -677,9 +678,27 @@ bool imu_monitor_update(imu_monitor_t *m, const imu_monitor_config_t *c, const i
     m->acceleration_mg = magnitude;
     m->forward_acceleration_mg = ax;
     m->vertical_acceleration_mg = (int)magnitude - 1000;
-    if (magnitude >= c->impact_threshold_mg)
+    /* Pickup stop (replaces the removed collision trigger). Lifting the car
+     * by hand holds |a| above 1 g for far longer than a hump landing or a
+     * driving jolt does, and |a| does not change with tilt. Only the act of
+     * lifting is visible: a car held still in the air reads 1 g, as on the
+     * floor. A gap longer than maximum_dt_us restarts the run. */
+    if (c->pickup_excess_mg && (int)magnitude - 1000 >= (int)c->pickup_excess_mg &&
+        m->initialized && s->timestamp_us - m->previous_timestamp_us <= c->maximum_dt_us)
     {
-        m->collision_hold_until_us = s->timestamp_us + (uint64_t)c->collision_hold_ms * 1000;
+        if (!m->pickup_candidate)
+        {
+            m->pickup_candidate = 1;
+            m->pickup_since_us = s->timestamp_us;
+        }
+        if (s->timestamp_us - m->pickup_since_us >= (uint64_t)c->pickup_persist_ms * 1000)
+        {
+            m->collision_hold_until_us = s->timestamp_us + (uint64_t)c->collision_hold_ms * 1000;
+        }
+    }
+    else
+    {
+        m->pickup_candidate = 0;
     }
     m->collision_detected =
         m->collision_hold_until_us && s->timestamp_us < m->collision_hold_until_us;
@@ -752,7 +771,7 @@ const char *imu_motion_event_name(imu_motion_event_t event)
         case IMU_EVENT_HUMP_INCOMPLETE:
             return "hump_incomplete";
         case IMU_EVENT_SUDDEN_IMPACT:
-            return "sudden_impact";
+            return "pickup_detected";
         default:
             return "unknown";
     }
