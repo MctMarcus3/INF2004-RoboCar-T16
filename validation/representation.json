@@ -1,8 +1,8 @@
 {
   "method": "Cortex-M0+ compiler .size symbols of sizeof(type), no execution needed",
   "source_hash_encoding": "crlf_to_lf",
-  "compiler": "arm-none-eabi-gcc.exe (Arm GNU Toolchain 15.2.Rel1 (Build arm-15.86)) 15.2.1 20251203",
-  "compiler_executable": "C:\\Users\\wongt\\.pico-sdk\\toolchain\\15_2_Rel1\\bin\\arm-none-eabi-gcc.exe",
+  "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 15.3.Rel1 (Build arm-15.149)) 15.3.1 20260627",
+  "compiler_executable": "/opt/homebrew/bin/arm-none-eabi-gcc",
   "compiler_flags": [
     "-std=gnu11",
     "-mcpu=cortex-m0plus",
@@ -16,25 +16,31 @@
   "reference_transform": "Only remove : N bitfield widths from copied application headers; preserve scalar base types/member order/nested records/arrays/strings; not historical firmware",
   "reference_limitations": "Per-record sizes cannot be summed: aggregates contain other listed records. Framework/SDK/stacks and object instance counts excluded. Packed arrays are unchanged by the scalar-header transform and compared separately against addressable scalar arrays.",
   "header_sha256": {
+    "app_program/PID.h": "af6d4eaf226e0388fff5e29a6ae0b69ebe27e0793cdd86b6c8f4ce9fbb842056",
     "app_program/barcode.h": "7f2a4dd07f074a7a5ac4bcaa5cb59393f39cbc59edd747942802d6313f3cf260",
     "app_program/barcode_decode.h": "476ce8e70604369e5fad4a91af7c878cc265d775f956f3dd854c3bdefcb12f26",
     "app_program/buddy1.h": "755723e800e17d741272cdd3b936f9e5e8a7a3a86c517ca69a86812fc67cf5d9",
     "app_program/buddy4_codec.h": "3afbd7fc983a0e710e5a924f36de6c4c723ab0e6510077c9ce09c975fbb5f4d7",
-    "app_program/buddy4_data.h": "7ce60de4466a0caa2e42bea26fa492f3d3e8a1442bcc67b0c3061fe26e058de8",
+    "app_program/buddy4_data.h": "3a93d902ce6d4de0581f6f0016326a0322f717c11f5f4e15369750018242fc15",
+    "app_program/buddy4_hump_candidate.h": "ffc719468a319fd467a34e298e45957fe7e946385db61e1071d176d1ac07d365",
     "app_program/buddy4_kernel.h": "bc207ce94370e11f2d2a4691f9cc7f07368bbb3eda68dbe172e59dde408cef81",
+    "app_program/buddy4_odometry.h": "c6887b6d7fbf3eb04354a2767a2c6f52d8789d309bdddd881d6a6e3c32b340e0",
     "app_program/buddy4_runtime.h": "995c11c79ade2f2475d8a748483bc424c880313106e3a17235c0b68e80e465be",
-    "app_program/buddy4_utk.h": "a00e5fa4fd2f2f0b921deca9a95cf9eefd15fa9e981d164c7aad8f8554021ce4",
+    "app_program/buddy4_utk.h": "ae5a61152e4dbfbc5879c8cac73b483266f8ed78202f5055167695a61c54bf7b",
     "app_program/config_record.h": "b90ec436bbe4a83114e07ca7e3f39205cdfa819369b4d0a7c94e21d678f1ab8a",
     "app_program/config_store.h": "c8072878fa97167cefe6ed1591f0f30d31d845d7a810c07e5163613d43bb1e34",
     "app_program/encoder.h": "995c1f083fc9b8e1eae0db7c4c35078440ea1e10b3db9b4296d15715e70e2bfd",
     "app_program/fault_bits.h": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "app_program/fixed_math.h": "b409bb61ee760c93f071e72e384c5e65f11b6496922704518668a9d4633e818b",
+    "app_program/hump_height.h": "7944f805415d5a83d82af238c0ca1ccfa0dade0b5ceaea179a7bacf5badb6f88",
+    "app_program/hump_result.h": "95aba636da6edb2481444f1d4ec48e7e4dc2e76b746ca325621c2d6af312494c",
     "app_program/imu.h": "f98d6d82222901b6a6eb44cac500c4ee3cfbb3a5f022a2b82ad53de926399329",
     "app_program/imu_fault_bits.h": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "app_program/imu_monitor.h": "6dad484c1c01e9e04c2d2bc651964ad9f30a2a32648b9d6a907ba5a9b0913d33",
+    "app_program/imu_monitor.h": "324711078cce18ea8d7a3f3630e7be7599b1f63f6ea8584a529dfa3adbfdb738",
+    "app_program/imu_odometry.h": "c884aabb6ff996adc47e25e9ddfc87a3cd85cc070eb62048f6885c3e22348400",
     "app_program/line_follow_test.h": "57666b723b7462741b279429ccc9cb92493dd1b0cd6f3bb3b8db38e73b5881b5",
     "app_program/line_sensor.h": "7772313ee5631a24eb0627795d55054ff4a1fe1a0e916da17fb8973de32a458c",
-    "app_program/lsm303dlhc_utk.h": "29200f367d2c2319f4b4e7c26831a0f2b2eb7cc75ba86a0728aef7830915d977",
+    "app_program/lsm303dlhc_utk.h": "b90ac9c8a87b0978d82ce1e245d3ebde499e3d77003b46443261d744e3bcc436",
     "app_program/lwip_raw.h": "3d7ca30088504e28b00cd14617888ec373b22d13244305b0d30633fe42700c7c",
     "app_program/manual_test.h": "58db4284415c9b67dbb82ddc405475ccfd1a4444f2eb6e70168a23c8e6ee4d32",
     "app_program/motion_feedback.h": "7b5398af1d6f6eb5508142e5ef02177503b25f856ff6f4cb2829f89949b3427c",
@@ -46,7 +52,6 @@
     "app_program/navigation_logic.h": "52769777a959bf73aac6746ae624e4d8e2d9dd6bdf795f13b717fcd10ec784f9",
     "app_program/obstacle_profile.h": "92103d089cbc03d427ffdf651025acf384c381afd213f1efae86839aa4bbf22a",
     "app_program/offline_test.h": "04edf28d00cd369580a6dea54848c3ca3e7bdd46f95a0d7925c1ef4154a7a373",
-    "app_program/PID.h": "af6d4eaf226e0388fff5e29a6ae0b69ebe27e0793cdd86b6c8f4ce9fbb842056",
     "app_program/robot_actions.h": "b5ecda2c0970913bad8f9b9ce1da6df81985ccb410e8876005176edf515b2029",
     "app_program/robot_diagnostics.h": "f9176f37f536f99e0d4ff864efe6a5e5e6de6135f1be09b67ed38db17c54d931",
     "app_program/robot_diagnostics_wire.h": "662aaf4a5805bc4d9e1452e72a807884d14669b81319a581fabd1871be7f8d45",
@@ -191,19 +196,19 @@
     {
       "record": "imu_sample_t",
       "header": "imu_monitor.h",
-      "scalar_reference_bytes": 40,
-      "current_bytes": 24,
+      "scalar_reference_bytes": 72,
+      "current_bytes": 56,
       "saved_bytes": 16,
-      "saving_percent": 40.0,
+      "saving_percent": 22.22,
       "current_alignment": 8
     },
     {
       "record": "imu_monitor_config_t",
       "header": "imu_monitor.h",
-      "scalar_reference_bytes": 64,
-      "current_bytes": 32,
-      "saved_bytes": 32,
-      "saving_percent": 50.0,
+      "scalar_reference_bytes": 76,
+      "current_bytes": 36,
+      "saved_bytes": 40,
+      "saving_percent": 52.63,
       "current_alignment": 4
     },
     {
@@ -218,35 +223,35 @@
     {
       "record": "imu_monitor_t",
       "header": "imu_monitor.h",
-      "scalar_reference_bytes": 136,
-      "current_bytes": 88,
-      "saved_bytes": 48,
-      "saving_percent": 35.29,
+      "scalar_reference_bytes": 352,
+      "current_bytes": 248,
+      "saved_bytes": 104,
+      "saving_percent": 29.55,
       "current_alignment": 8
     },
     {
       "record": "buddy4_snapshot_t",
       "header": "buddy4_data.h",
-      "scalar_reference_bytes": 88,
-      "current_bytes": 56,
-      "saved_bytes": 32,
-      "saving_percent": 36.36,
+      "scalar_reference_bytes": 120,
+      "current_bytes": 72,
+      "saved_bytes": 48,
+      "saving_percent": 40.0,
       "current_alignment": 8
     },
     {
       "record": "buddy4_report_t",
       "header": "buddy4_utk.h",
-      "scalar_reference_bytes": 48,
-      "current_bytes": 32,
-      "saved_bytes": 16,
-      "saving_percent": 33.33,
+      "scalar_reference_bytes": 88,
+      "current_bytes": 48,
+      "saved_bytes": 40,
+      "saving_percent": 45.45,
       "current_alignment": 8
     },
     {
       "record": "lsm303dlhc_t",
       "header": "lsm303dlhc_utk.h",
-      "scalar_reference_bytes": 8,
-      "current_bytes": 8,
+      "scalar_reference_bytes": 24,
+      "current_bytes": 24,
       "saved_bytes": 0,
       "saving_percent": 0.0,
       "current_alignment": 4
@@ -254,10 +259,10 @@
     {
       "record": "buddy4_t",
       "header": "buddy4_utk.h",
-      "scalar_reference_bytes": 264,
-      "current_bytes": 168,
-      "saved_bytes": 96,
-      "saving_percent": 36.36,
+      "scalar_reference_bytes": 576,
+      "current_bytes": 384,
+      "saved_bytes": 192,
+      "saving_percent": 33.33,
       "current_alignment": 8
     },
     {
@@ -2225,6 +2230,15 @@
     {
       "record": "imu_sample_t",
       "header": "imu_monitor.h",
+      "member": "odometry",
+      "c_type": "imu_odometry_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "imu_sample_t",
+      "header": "imu_monitor.h",
       "member": "timestamp_us",
       "c_type": "uint64_t",
       "bitfield_bits": null,
@@ -2397,10 +2411,19 @@
       "record": "imu_monitor_config_t",
       "header": "imu_monitor.h",
       "member": "maximum_hump_duration_ms",
-      "c_type": "unsigned int",
-      "bitfield_bits": 12,
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
       "array_elements": null,
-      "contract": "0..4095 ms"
+      "contract": "0..65535 ms, direct uint16 (firmware sets 15000)"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "use_encoder_height",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
     },
     {
       "record": "imu_monitor_config_t",
@@ -2410,6 +2433,15 @@
       "bitfield_bits": 10,
       "array_elements": null,
       "contract": "0..1000 mm, experimental height"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "roll_track_width_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 off, 1..400 mm accepted, above 400 rejects every sample; saturating setter"
     },
     {
       "record": "imu_monitor_config_t",
@@ -2437,6 +2469,15 @@
       "bitfield_bits": null,
       "array_elements": null,
       "contract": "100..50000 us, direct uint16 numeric representation"
+    },
+    {
+      "record": "imu_monitor_config_t",
+      "header": "imu_monitor.h",
+      "member": "kinc_imu_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 9,
+      "array_elements": null,
+      "contract": "0 or 10..300 mm, other values disable KINc; saturating setter"
     },
     {
       "record": "imu_accel_calibration_t",
@@ -2729,6 +2770,51 @@
     {
       "record": "imu_monitor_t",
       "header": "imu_monitor.h",
+      "member": "distance_height",
+      "c_type": "hump_height_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "height_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "last_height_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "maximum_height_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "hump_result",
+      "c_type": "hump_result_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
       "member": "completed_hump_count",
       "c_type": "uint32_t",
       "bitfield_bits": null,
@@ -2765,11 +2851,92 @@
     {
       "record": "imu_monitor_t",
       "header": "imu_monitor.h",
+      "member": "terrain_ready",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "terrain_entry_us",
+      "c_type": "unsigned int",
+      "bitfield_bits": 16,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "terrain_base_pitch_cd",
+      "c_type": "signed int",
+      "bitfield_bits": 15,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "terrain_base_roll_cd",
+      "c_type": "signed int",
+      "bitfield_bits": 16,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "terrain_rise_axis_cd",
+      "c_type": "signed int",
+      "bitfield_bits": 16,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "terrain_rise_pitch_cd",
+      "c_type": "signed int",
+      "bitfield_bits": 15,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "terrain_rise_axis_roll",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "terrain_peak_abs_cd",
+      "c_type": "unsigned int",
+      "bitfield_bits": 15,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "terrain_peak_travel_um",
+      "c_type": "signed int",
+      "bitfield_bits": 29,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
       "member": "hump_elapsed_us",
       "c_type": "unsigned int",
-      "bitfield_bits": 22,
+      "bitfield_bits": 26,
       "array_elements": null,
-      "contract": "0..4095000 us (4095 ms duration limit)"
+      "contract": "0..65534999 us; stored only below the uint16 ms duration limit"
     },
     {
       "record": "imu_monitor_t",
@@ -2779,6 +2946,15 @@
       "bitfield_bits": 22,
       "array_elements": null,
       "contract": "0..4095000 us (4095 ms duration limit)"
+    },
+    {
+      "record": "imu_monitor_t",
+      "header": "imu_monitor.h",
+      "member": "kinc",
+      "c_type": "imu_kinc_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
     },
     {
       "record": "buddy4_snapshot_t",
@@ -2954,6 +3130,60 @@
     {
       "record": "buddy4_snapshot_t",
       "header": "buddy4_data.h",
+      "member": "last_height_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "maximum_height_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "current_peak_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 mm, experimental height; local console only"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "hump_active",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "fault_latched",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
+      "member": "hump_result",
+      "c_type": "hump_result_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "buddy4_snapshot_t",
+      "header": "buddy4_data.h",
       "member": "flags",
       "c_type": "uint8_t",
       "bitfield_bits": null,
@@ -3035,6 +3265,51 @@
     {
       "record": "buddy4_report_t",
       "header": "buddy4_utk.h",
+      "member": "height_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "last_height_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "maximum_height_valid",
+      "c_type": "unsigned int",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "current_peak_height_mm",
+      "c_type": "unsigned int",
+      "bitfield_bits": 10,
+      "array_elements": null,
+      "contract": "0..1000 mm, experimental height; local console only"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
+      "member": "hump_result",
+      "c_type": "hump_result_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
       "member": "completed_hump_count",
       "c_type": "uint32_t",
       "bitfield_bits": null,
@@ -3080,6 +3355,15 @@
     {
       "record": "buddy4_report_t",
       "header": "buddy4_utk.h",
+      "member": "hump_active",
+      "c_type": "bool",
+      "bitfield_bits": 1,
+      "array_elements": null,
+      "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_report_t",
+      "header": "buddy4_utk.h",
       "member": "timestamp_us",
       "c_type": "uint64_t",
       "bitfield_bits": null,
@@ -3103,6 +3387,60 @@
       "bitfield_bits": 1,
       "array_elements": null,
       "contract": "boolean 0/1"
+    },
+    {
+      "record": "lsm303dlhc_t",
+      "header": "lsm303dlhc_utk.h",
+      "member": "last_failure_stage",
+      "c_type": "lsm303_failure_stage_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "lsm303dlhc_t",
+      "header": "lsm303dlhc_utk.h",
+      "member": "last_io_result",
+      "c_type": "int32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "lsm303dlhc_t",
+      "header": "lsm303dlhc_utk.h",
+      "member": "last_transfer_size",
+      "c_type": "int32_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "lsm303dlhc_t",
+      "header": "lsm303dlhc_utk.h",
+      "member": "last_i2c_address",
+      "c_type": "uint8_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "lsm303dlhc_t",
+      "header": "lsm303dlhc_utk.h",
+      "member": "last_register",
+      "c_type": "uint8_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "lsm303dlhc_t",
+      "header": "lsm303dlhc_utk.h",
+      "member": "identification",
+      "c_type": "uint8_t",
+      "bitfield_bits": null,
+      "array_elements": 3,
+      "contract": "3 addressable elements; see source contract"
     },
     {
       "record": "buddy4_t",
@@ -3143,6 +3481,24 @@
     {
       "record": "buddy4_t",
       "header": "buddy4_utk.h",
+      "member": "odometry_tracker",
+      "c_type": "buddy4_odometry_tracker_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "test_encoder_tracker",
+      "c_type": "buddy4_odometry_tracker_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "IMU-only test build only; absent from the measured full-system layout"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
       "member": "initialized",
       "c_type": "bool",
       "bitfield_bits": 1,
@@ -3157,6 +3513,69 @@
       "bitfield_bits": 1,
       "array_elements": null,
       "contract": "boolean 0/1"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "init_attempts",
+      "c_type": "uint8_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "startup_cal_attempts",
+      "c_type": "uint8_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "startup_cal_reason",
+      "c_type": "uint8_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "startup_cal_accepted",
+      "c_type": "uint16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "startup_cal_ax_mg",
+      "c_type": "int16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "startup_cal_ay_mg",
+      "c_type": "int16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
+    },
+    {
+      "record": "buddy4_t",
+      "header": "buddy4_utk.h",
+      "member": "startup_cal_az_mg",
+      "c_type": "int16_t",
+      "bitfield_bits": null,
+      "array_elements": null,
+      "contract": "See defining header/source for full-range numeric/framework contract"
     },
     {
       "record": "RuntimeProfile",

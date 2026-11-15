@@ -1,9 +1,36 @@
 #include "buddy4_utk.h"
+#include "b4_overturn_monitor.h"
 #include <stdlib.h>
 #include <string.h>
+#include "buddy4_odometry.h"
+#include "robot_hardware.h"
+/* Outside this range every roll-led height would be unavailable. */
+_Static_assert(BUDDY4_KINC_IMU_HEIGHT_MM >= IMU_KINC_MIN_HEIGHT_MM &&
+               BUDDY4_KINC_IMU_HEIGHT_MM <= IMU_KINC_MAX_HEIGHT_MM,
+               "BUDDY4_KINC_IMU_HEIGHT_MM must be the IMU height above the floor, 10..300 mm");
+_Static_assert(BUDDY4_ROLL_TRACK_WIDTH_MM >= 1U && BUDDY4_ROLL_TRACK_WIDTH_MM <= IMU_ROLL_TRACK_MAX_MM,
+               "BUDDY4_ROLL_TRACK_WIDTH_MM must be the wheel-centre spacing, 1..400 mm");
+/* The ranges b4_overturn_config_valid() accepts. */
+_Static_assert(BUDDY4_OVERTURN_ENTER_TILT_CD >= 1U && BUDDY4_OVERTURN_ENTER_TILT_CD <= 17999U &&
+               BUDDY4_OVERTURN_CLEAR_TILT_CD >= 1U &&
+               BUDDY4_OVERTURN_CLEAR_TILT_CD < BUDDY4_OVERTURN_ENTER_TILT_CD &&
+               BUDDY4_OVERTURN_BAND_MG >= 1U && BUDDY4_OVERTURN_BAND_MG <= 750U &&
+               BUDDY4_OVERTURN_MAX_GAP_MS >= 1U && BUDDY4_OVERTURN_ENTER_HOLD_MS <= 65535U &&
+               BUDDY4_OVERTURN_CLEAR_HOLD_MS <= 65535U,
+               "BUDDY4_OVERTURN_* settings outside the overturn guard's accepted ranges");
+static const b4_overturn_config_t overturn_config = {
+    .enter_tilt_cd = BUDDY4_OVERTURN_ENTER_TILT_CD,
+    .clear_tilt_cd = BUDDY4_OVERTURN_CLEAR_TILT_CD,
+    .enter_hold_ms = BUDDY4_OVERTURN_ENTER_HOLD_MS,
+    .clear_hold_ms = BUDDY4_OVERTURN_CLEAR_HOLD_MS,
+    .quasi_static_mg = BUDDY4_OVERTURN_BAND_MG,
+    .max_gap_ms = BUDDY4_OVERTURN_MAX_GAP_MS,
+};
 
-static void convert_sample(const lsm303dlhc_sample_t *sensor_sample, imu_sample_t *monitor_sample)
+static void convert_sample(const lsm303dlhc_sample_t *sensor_sample,
+                           imu_sample_t *monitor_sample)
 {
+    memset(monitor_sample,0,sizeof(*monitor_sample));
     /* Sensor is mounted 90 degrees relative to the vehicle. */
     monitor_sample->ax_mg = sensor_sample->ay_mg;
     monitor_sample->ay_mg = -sensor_sample->ax_mg;
@@ -26,11 +53,19 @@ static void update_report(buddy4_t *buddy, uint64_t timestamp_us)
     buddy->report.current_height_mm = buddy->monitor.current_hump_height_um / 1000;
     buddy->report.last_height_mm = buddy->monitor.last_completed_hump_height_mm;
     buddy->report.maximum_height_mm = buddy->monitor.maximum_hump_height_mm;
-    buddy->report.completed_hump_count = buddy->monitor.completed_hump_count;
+    buddy->report.completed_hump_count =
+        buddy->monitor.completed_hump_count;
+    buddy->report.height_valid=buddy->monitor.height_valid;
+    buddy->report.last_height_valid=buddy->monitor.last_height_valid;
+    buddy->report.maximum_height_valid=buddy->monitor.maximum_height_valid;
+    buddy->report.current_peak_height_mm=(buddy->monitor.peak_hump_height_um+500U)/1000U;
+    buddy->report.hump_result = buddy->monitor.hump_result;
     buddy->report.hump_state = buddy->monitor.hump_state;
     buddy->report.motion_event = buddy->monitor.motion_event;
     buddy->report.collision_detected = buddy->monitor.collision_detected;
+    buddy->report.overturn_active = buddy->overturn.unsafe;
     buddy->report.hump_completed = buddy->monitor.hump_completed;
+    buddy->report.hump_active = buddy->monitor.hump_sequence_active;
     buddy->report.timestamp_us = timestamp_us;
 }
 
@@ -44,16 +79,47 @@ bool buddy4_init(buddy4_t *buddy)
     memset(&buddy->report, 0, sizeof(buddy->report));
     imu_monitor_init(&buddy->monitor);
     buddy->config = imu_monitor_default_config();
+    buddy->config.use_encoder_height = 1;
+    /* EXPERIMENTAL: chassis track width is provisional in robot_hardware.h.
+     * Measure actual wheel-centre spacing before evaluating accuracy. */
+    imu_monitor_config_set_roll_track_width_mm(&buddy->config, BUDDY4_ROLL_TRACK_WIDTH_MM);
+    buddy->config.maximum_hump_duration_ms = 15000; /* Candidate traversal guard. */
+    /* Roll-led hump height (KINc); see buddy4_utk.h. */
+    imu_monitor_config_set_kinc_imu_height_mm(&buddy->config, BUDDY4_KINC_IMU_HEIGHT_MM);
+    memset(&buddy->odometry_tracker, 0, sizeof(buddy->odometry_tracker));
+#if defined(ROBOT_BUDDY4_IMU_TEST) && ROBOT_BUDDY4_IMU_TEST
+    memset(&buddy->test_encoder_tracker, 0, sizeof(buddy->test_encoder_tracker));
+#endif
     buddy->initialized = false;
     buddy->calibrated = false;
-
-    if (!lsm303dlhc_init(&buddy->sensor, BUDDY4_I2C_DEVICE_NAME))
+    buddy->init_attempts = 0;
+    buddy->startup_cal_attempts = 0;
+    buddy->startup_cal_reason = 0;
+    buddy->startup_cal_accepted = 0;
+    buddy->startup_cal_ax_mg = 0;
+    buddy->startup_cal_ay_mg = 0;
+    buddy->startup_cal_az_mg = 0;
+    /* Starts as "not confirmed upright" (unsafe). Settings are checked at
+     * build time, so a rejection here is not expected; it fails start-up. */
+    if (!b4_overturn_init(&buddy->overturn, &overturn_config))
     {
         return false;
     }
 
-    buddy->initialized = true;
-    return true;
+    /* Only at boot, before the periodic IMU release handler is created.
+     * Every failed driver attempt closes its I2C handle before retrying. */
+    for (unsigned attempt = 0; attempt < BUDDY4_INIT_MAX_ATTEMPTS; ++attempt)
+    {
+        buddy->init_attempts = (uint8_t)(attempt + 1U);
+        if (lsm303dlhc_init(&buddy->sensor, BUDDY4_I2C_DEVICE_NAME))
+        {
+            buddy->initialized = true;
+            return true;
+        }
+        if (attempt + 1U < BUDDY4_INIT_MAX_ATTEMPTS)
+            (void)tk_dly_tsk(50);
+    }
+    return false;
 }
 
 bool buddy4_calibrate_stationary(buddy4_t *buddy, uint32_t sample_count, uint32_t sample_period_ms)
@@ -67,17 +133,38 @@ bool buddy4_calibrate_stationary(buddy4_t *buddy, uint32_t sample_count, uint32_
         return false;
     }
 
-    imu_accel_calibration_begin(&calibration);
-    for (index = 0U; index < sample_count; index++)
+    /* Retry the entire 200-sample window, never the failing sample alone.
+     * Strict level/spread checks remain unchanged; an incomplete window is
+     * discarded, not used as calibration. Only runs before the cyclic starts. */
+    buddy->startup_cal_attempts = 0;
+    buddy->startup_cal_reason = 0;
+    buddy->startup_cal_accepted = 0;
+    for (unsigned attempt = 0; attempt < BUDDY4_STARTUP_CAL_MAX_ATTEMPTS; ++attempt)
     {
-        if (!buddy4_calibration_collect(buddy, &calibration, NULL))
+        uint8_t reason = 0;
+        buddy->startup_cal_attempts = (uint8_t)(attempt + 1U);
+        imu_accel_calibration_begin(&calibration);
+        for (index = 0U; index < sample_count; ++index)
         {
-            return false;
+            if (!buddy4_calibration_collect(buddy, &calibration, &reason))
+                break;
+            (void)tk_dly_tsk((TMO)sample_period_ms);
         }
-        (void)tk_dly_tsk((TMO)sample_period_ms);
+        buddy->startup_cal_accepted = calibration.sample_count;
+        if (index == sample_count)
+        {
+            if (buddy4_calibration_commit(buddy, &calibration))
+            {
+                buddy->startup_cal_reason = 0;
+                return true;
+            }
+            reason = 4U; /* Spread / final calibration validation. */
+        }
+        buddy->startup_cal_reason = reason;
+        if (attempt + 1U < BUDDY4_STARTUP_CAL_MAX_ATTEMPTS)
+            (void)tk_dly_tsk(100);
     }
-
-    return buddy4_calibration_commit(buddy, &calibration);
+    return false;
 }
 
 bool buddy4_calibration_collect(buddy4_t *buddy, imu_accel_calibration_t *candidate,
@@ -95,6 +182,9 @@ bool buddy4_calibration_collect(buddy4_t *buddy, imu_accel_calibration_t *candid
         return false;
     }
     convert_sample(&sensor_sample, &monitor_sample);
+    buddy->startup_cal_ax_mg = (int16_t)monitor_sample.ax_mg;
+    buddy->startup_cal_ay_mg = (int16_t)monitor_sample.ay_mg;
+    buddy->startup_cal_az_mg = (int16_t)monitor_sample.az_mg;
     /* Known-level, stationary one-pose calibration. Candidate bounds do not
      * independently prove a stationary chassis; runtime also checks odometry. */
     if (reason)
@@ -162,16 +252,38 @@ bool buddy4_update(buddy4_t *buddy)
         return false;
     }
 
+    /* Snapshot odometry before I2C acquisition so a sensor timestamp is never
+     * paired with future odometry. Both builds use the right-encoder reader. */
+    imu_odometry_t odometry;
+    buddy4_read_odometry(&buddy->odometry_tracker, &odometry);
+#if defined(ROBOT_BUDDY4_IMU_TEST) && ROBOT_BUDDY4_IMU_TEST
+    /* Standalone test build: same reader, its own tracker (reported by
+     * buddy4_runtime.c as the "encoder path"). */
+    imu_odometry_t test_encoder_odometry;
+    buddy4_read_odometry(&buddy->test_encoder_tracker, &test_encoder_odometry);
+#endif
     if (!lsm303dlhc_read(&buddy->sensor, &sensor_sample))
     {
         return false;
     }
 
     convert_sample(&sensor_sample, &monitor_sample);
-    if (!imu_monitor_update(&buddy->monitor, &buddy->config, &monitor_sample))
+    monitor_sample.odometry = odometry;
+#if defined(ROBOT_BUDDY4_IMU_TEST) && ROBOT_BUDDY4_IMU_TEST
+    monitor_sample.odometry = test_encoder_odometry;
+#endif
+
+    if (!imu_monitor_update(&buddy->monitor,
+                            &buddy->config,
+                            &monitor_sample))
     {
         return false;
     }
+    /* Overturn guard: reads the accepted sample and the monitor's bias and
+     * magnitude only. A sample it rejects leaves its state unchanged. */
+    const b4_overturn_input_t overturn_input =
+        b4_overturn_input_from_monitor(&buddy->monitor, &monitor_sample);
+    (void)b4_overturn_update(&buddy->overturn, &overturn_input);
 
     update_report(buddy, sensor_sample.timestamp_us);
     return true;

@@ -32,6 +32,13 @@ int main(void)
     assert(buddy4_encode(&s, 0x10, 1000, out, sizeof(out)));
     assert(out[0] == 1 && out[1] == 120 && out[2] == 131 && out[3] == 16);
     assert(out[4] == 0x12 && out[5] == 0x34 && out[6] == 0 && out[7] == 0);
+    s.hump_active = 1;
+    assert(buddy4_encode(&s, 0x10, 1000, out, sizeof(out)));
+    assert(out[0] == 1 && out[1] == 120 && out[2] == 131 && out[3] == 16);
+    assert(out[4] == 0x12 && out[5] == 0x34 && out[6] == 0 && out[7] == 0);
+    buddy4_snapshot_t stale = s;
+    buddy4_apply_freshness(&stale, 101001);
+    assert(!stale.hump_active && !(stale.flags & IMU_VALID));
     assert(!buddy4_encode(&s, 0, 1000, out, 7));
     assert(!buddy4_encode(NULL, 0, 1000, out, 8));
     assert(buddy4_encode(&s, 0, 101001, out, 8));

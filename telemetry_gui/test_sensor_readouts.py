@@ -48,6 +48,16 @@ class ImuReadoutTests(unittest.TestCase):
         self.assertIn("STALE LINK", self.view.status(10.1, False, sample()))
         self.assertIn("CALIBRATING", self.view.status(10.1, True, sample(imu_calibration_status=2)))
 
+    def test_completed_maximum_survives_current_height_reset(self):
+        self.view.update(sample(sequence=1, height_valid=1), 10)
+        self.view.update(sample(sequence=2, height_valid=0,
+                                maximum_height_mm=18), 10.2)
+        self.assertIsNone(self.view.reading("current_height_mm", 10.2, True))
+        self.assertEqual(self.view.reading("maximum_height_mm", 10.2, True).value, 18)
+        self.view.update(sample(session_id=2, sequence=1, height_valid=0,
+                                maximum_height_mm=0), 11)
+        self.assertIsNone(self.view.reading("maximum_height_mm", 11, True))
+
     def test_source_age_and_nonfinite_samples_are_not_accepted(self):
         self.view.update(sample(imu_age_ms=101), 10)
         self.assertIsNone(self.view.reading("pitch_deg", 10, True))

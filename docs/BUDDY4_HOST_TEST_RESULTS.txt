@@ -1,36 +1,105 @@
-Local-checkout-specific revision.
-Executed 2026-10-21T04:55:29.892750+00:00
-Host Linux/native cc. No ARM build or hardware test.
-Command: bash tools/test_buddy4.sh
+Buddy 4 host regression results
+This file holds two dated runs. Run 1 (Option B, Change Requirement 1) follows
+as originally recorded. Run 2, at the end, covers the later heading
+tilt-compensation correction and reflects the current source.
 
-make: Entering directory '<project>/tests'
-rm -f test_imu_monitor test_buddy4_codec test_robot_shared test_mqtt_publish test_buddy4_runtime buddy4_layout_report
-make: Leaving directory '<project>/tests'
-make: Entering directory '<project>/tests'
-cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -I../app_program test_imu_monitor.c ../app_program/imu_monitor.c -lm -o test_imu_monitor
-cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -I../app_program test_buddy4_codec.c ../app_program/buddy4_codec.c ../app_program/buddy4_data.c -o test_buddy4_codec
-cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -I../app_program -Istubs test_robot_shared.c fake_kernel.c ../app_program/robot_shared.c ../app_program/buddy4_data.c -pthread -o test_robot_shared
-cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -I../app_program test_mqtt_publish.c ../app_program/mqtt_publish_packet.c -o test_mqtt_publish
-cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -I../app_program -Istubs -DBUDDY4_HOST_TEST test_buddy4_runtime.c fake_kernel.c ../app_program/buddy4_runtime.c ../app_program/buddy4_utk.c ../app_program/imu_monitor.c ../app_program/robot_shared.c ../app_program/buddy4_data.c -pthread -lm -o test_buddy4_runtime
-cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -I../app_program -Istubs buddy4_layout_report.c -o buddy4_layout_report
-cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -Wno-unused-parameter -Istubs -I../app_program -fsyntax-only ../app_program/app_main.c ../app_program/buddy4_runtime.c ../app_program/mqtt_client.c ../app_program/buddy4_utk.c
-cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -Wno-unused-parameter -DTK_SUPPORT_SMP=1 -Istubs -I../app_program -fsyntax-only ../app_program/app_main.c
-./test_imu_monitor
-All imu_monitor tests passed.
-./test_buddy4_codec
-Buddy4 codec: exhaustive pitch bounds, all byte codes, freshness and wire vectors passed.
-./test_robot_shared
-Shared state: four-thread stress, coherent snapshots, fault ownership and stale recovery passed (host mutex model).
-./test_mqtt_publish
-MQTT QoS0 framing: embedded zeros, two-byte lengths and bounds passed.
-./test_buddy4_runtime
-Runtime: real processing + initialization retry, calibration rejection, read fault, recovery and overrun accounting passed (simulated sensor/kernel).
-./buddy4_layout_report
-Host sizeof buddy4_report_t=48 snapshot=56 sample=32 monitor=120 runtime=248
-Pitch/hump field=1 byte; dedicated IMU payload=8 bytes.
-Host ABI sizes are not RP2040 linked RAM; runtime adds stacks/mutex/diagnostics.
-python3 test_decode_imu.py
-PC decoder: all byte codes and malformed frame rejection passed.
-make: Leaving directory '<project>/tests'
+Run 1: Option B (Change Requirement 1)
+Executed 14 November 2026 on copies of the repository outside the working tree;
+repeated the same day on a fresh copy of the current working tree with identical
+results.
+Host: macOS, Apple clang, CFLAGS="-std=c11 -Wall -Wextra -Wpedantic -Werror -O2".
+No ARM execution, hardware timing or physical accuracy is established by these runs.
+Commands: make -k all syntax test-buddy4 (tests/Makefile), then each listed program.
 
-Installer verified separately against the reconstructed local working tree and a local Git remote, not the user GitHub.
+Trees
+  before: source reviewed as 8d22752
+  after:  the same source with Option B applied (imu_monitor.h, buddy4_utk.h,
+          buddy4_utk.c, buddy4_odometry.h, tests/test_buddy4_roll_height.c)
+
+Buddy 4 programs: 24/24 pass before and after
+  test_buddy4_one_wheel_pause       PASS
+  test_buddy4_historical            PASS
+  test_buddy4_faults                PASS
+  test_imu_startup.py               PASS
+  test_imu_recalibration            PASS
+  test_buddy4_recovery              PASS
+  test_buddy4_terrain               PASS
+  test_buddy4_test_mode             PASS
+  test_hump_height                  PASS
+  test_buddy4_requirements          PASS
+  test_buddy4_odometry              PASS
+  test_buddy4_integration           PASS
+  test_buddy4_diagnostics           PASS
+  test_buddy4_diagnostics_test_mode PASS
+  test_buddy4_runtime               PASS
+  test_buddy4_runtime wrap          PASS
+  test_imu_monitor                  PASS
+  test_buddy4_roll_height           PASS (after: adds the configuration-storage boundary test)
+  test_imu_numeric                  PASS (21420 orientations; max error pitch 6, roll 11, heading 21 cd)
+  test_lsm303_driver                PASS
+  test_buddy4_codec                 PASS
+  test_robot_shared                 PASS
+  buddy4_layout_report              PASS
+  test_decode_imu.py                PASS
+
+Output comparison
+  All outputs are byte-identical before and after, except one added line in
+  test_buddy4_roll_height:
+    KINc config storage: IMU height 0..511 stored exactly, larger stored as 511
+    (disabled); wheel spacing 0..400 accepted, 401..511 exact and rejected,
+    larger stored as 511 (rejected)
+
+Layout report (host ABI, after; not RP2040 linked RAM)
+  Host sizeof buddy4_report_t=48 snapshot=72 sample=56 monitor=248 runtime=392
+  Legacy standalone IMU codec=8 bytes; active full-system binary frame=135 bytes.
+
+Whole listed host suite: 53 of 56 programs pass, identically before and after.
+  Not built in either tree (teammate sources do not compile with macOS clang):
+  test_barcode_capture (barcode.c:96 -Wconstant-logical-operand),
+  test_buddy1_network and test_buddy1_network_manual (buddy1_network.c).
+  test_dashboard.py was not run (needs the desktop GUI environment).
+
+Field-level equivalence (separate trace build of 13 programs, 1,010,929 samples):
+  12 programs identical; test_buddy4_roll_height differs only where an IMU height
+  of 65535 now reads back as 511 (still disabled), plus the new test's samples.
+
+Run 2: heading tilt-compensation correction (current source)
+Executed 14 November 2026 on copies of the repository outside the working tree,
+with the same host, compiler flags and commands as Run 1; repeated on a copy of
+the working tree after the change was applied, with identical results.
+No ARM execution, hardware timing or physical accuracy is established by these runs.
+
+Trees
+  before: the source with Option B applied (it rebuilds the Option B images
+          byte for byte)
+  after:  the same source with two files changed: app_program/imu_monitor.c
+          (the magnetometer de-rotation is now the exact inverse of the roll and
+          pitch tilt) and tests/test_imu_numeric.c (physically consistent
+          generator with five vertical-field cases)
+
+Buddy 4 programs: 24/24 pass before and after (the same programs as Run 1)
+
+Output comparison
+  All outputs are byte-identical before and after, except test_imu_numeric:
+    before: IMU 3D references: 21420 orientations, max error pitch=6 roll=11 heading=21 centidegrees.
+    after:  IMU 3D references: 107100 orientations, max error pitch=6 roll=11 heading=35 centidegrees.
+  Cross-check: the earlier test fails against the corrected code (its generator
+  used the old rotation order), and the new test fails against the original
+  code (it detects the defect).
+
+Whole listed host suite: 53 of 56 programs pass, identically before and after
+  (the same three teammate programs as Run 1 do not compile with macOS clang).
+
+Field-level equivalence (the 13 Run 1 trace programs, given identical inputs,
+994,386 samples; the earlier test_imu_numeric stops at its first failure):
+  Every field except heading, turn rate and motion event is identical in every
+  sample, including roll, pitch, acceleration, hump state and results, KINc,
+  distance height and timestamps. Of the 12 programs other than
+  test_imu_numeric, 9 are fully identical. In test_buddy4_roll_height,
+  test_buddy4_one_wheel_pause and test_buddy4_terrain, every run of differing
+  samples starts at a sample where roll and pitch are both non-zero. In
+  test_buddy4_roll_height the original code reports 112 TURNING events and up
+  to 200 deg/s turn rate; the corrected code reports no TURNING event and zero
+  turn rate.
+  The applied copy matches the verified prototype: all 56 program logs and the
+  build log are identical, and 13 traces (1,101,742 samples) are identical.

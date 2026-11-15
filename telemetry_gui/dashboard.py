@@ -1051,7 +1051,9 @@ class Dashboard(QMainWindow):
             return "— invalid measurement"
         if imu and data.get("imu_age_ms", 65535) > 100:
             return "— sample stale"
-        if name in ("maximum_height_mm", "current_height_mm", "height_source") and not data.get("height_valid"):
+        if name == "maximum_height_mm" and not data.get("maximum_height_mm", 0):
+            return "— no accepted height yet"
+        if name in ("current_height_mm", "height_source") and not data.get("height_valid"):
             return "— height unavailable"
         if name == "imu_health":
             flags = data.get("imu_flags",0)
@@ -1063,7 +1065,7 @@ class Dashboard(QMainWindow):
             return "CALIBRATED" if data.get("imu_flags",0) & 2 else "WAITING / NOT CALIBRATED"
         if name == "imu_heading_source": return "Magnetometer • turn rate derived"
         if name == "height_source":
-            return "Pitch + encoders" if value else "Accel integration"
+            return "Pitch/travel or roll/track · experimental" if value else "Accel integration"
         if name in ("left_speed", "right_speed", "left_distance_mm", "right_distance_mm") and not (data.get("valid") and data.get("calibrated")):
             return "— uncalibrated / invalid"
         if name in ("left_speed", "right_speed", "left_target", "right_target", "left_distance_mm", "right_distance_mm", "motion_busy") and data.get("motion_age_ms", 65535) > 150:
@@ -1252,7 +1254,7 @@ class Dashboard(QMainWindow):
                 text = ("—" if value is None else
                         self.enum_label(value, HUMP_STATES) if name == "hump_state" else
                         self.enum_label(value, MOTION_EVENTS) if name == "motion_event" else
-                        ("Pitch + encoders" if value else "Accel integration") if name == "height_source" else
+                        ("Pitch/travel or roll/track · experimental" if value else "Accel integration") if name == "height_source" else
                         f"{value:.1f}°/s" if name == "turn_rate_dps" else
                         f"{value} mm" if name.endswith("_mm") else f"{value:.2f}°")
                 tip = (f"Last valid IMU sample: {reading.age_ms} ms old. " +

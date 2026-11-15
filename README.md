@@ -21,8 +21,9 @@
 > The kernel benchmarks and buddy bench modes below are historical evidence for their stated configurations; they do not verify this full robot build.
 >
 > This copy includes the INF2004 Buddy 4 LSM303DLHC application. See
-> [`BUDDY4_INTEGRATION.md`](BUDDY4_INTEGRATION.md) for the GP4/GP5 wiring,
-> build command, task design, serial monitor and verification steps.
+> [Buddy 4 implementation and validation](docs/BUDDY4_IMPLEMENTATION.md)
+> for the current GP4/GP5 wiring, cyclic IMU task, experimental KINc height,
+> fault recovery, and software-versus-hardware verification limits.
 
 µT-Kernel 3.0 (IEEE 2050-2018) on the Raspberry Pi Pico W (RP2040, two Cortex-M0+ cores), derived from the official µT-Kernel 3.0 BSP Pico port. It builds from one source tree in two qualified configurations: **single core** (the default) and **dual-core SMP**, where both cores run the same kernel against a global ready queue serialized by a recursive big kernel lock built on RP2040 hardware spinlocks.
 

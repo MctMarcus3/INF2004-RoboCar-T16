@@ -26,7 +26,6 @@ RECORDS = {
     "NavigationCore": "navigation_logic.h",
     "ObstacleProfile": "obstacle_profile.h",
     "BarcodeDecoder": "barcode_decode.h",
-    "TerrainHeight": "terrain_height.h",
     "EncoderCounter": "encoder.h",
     "EncoderReading": "encoder.h",
     "MotionFeedback": "motion_feedback.h",
@@ -193,6 +192,14 @@ def contract(record: str, name: str, ctype: str, bits: int | None,
         return "-7200..7200 tenths degree/s"
     if name in ("current_height_mm",):
         return "-1000..1000 mm, experimental height"
+    if name == "current_peak_height_mm":
+        return "0..1000 mm, experimental height; local console only"
+    if name == "roll_track_width_mm":
+        return "0 off, 1..400 mm accepted, above 400 rejects every sample; saturating setter"
+    if name == "kinc_imu_height_mm":
+        return "0 or 10..300 mm, other values disable KINc; saturating setter"
+    if name == "test_encoder_tracker":
+        return "IMU-only test build only; absent from the measured full-system layout"
     if name in ("last_height_mm", "maximum_height_mm", "last_completed_hump_height_mm",
                 "maximum_hump_height_mm"):
         return "0..1000 mm, experimental height"
@@ -230,10 +237,14 @@ def contract(record: str, name: str, ctype: str, bits: int | None,
         return "0..14188 mg"
     if name == "acceleration_threshold_mg":
         return "0..8191 mg"
-    if name in ("hump_level_abort_ms", "maximum_hump_duration_ms"):
+    if name == "hump_level_abort_ms":
         return "0..4095 ms"
-    if name in ("hump_elapsed_us", "hump_level_wait_us"):
+    if name == "maximum_hump_duration_ms":
+        return "0..65535 ms, direct uint16 (firmware sets 15000)"
+    if name == "hump_level_wait_us":
         return "0..4095000 us (4095 ms duration limit)"
+    if name == "hump_elapsed_us":
+        return "0..65534999 us; stored only below the uint16 ms duration limit"
     if name == "maximum_dt_us":
         return "100..50000 us, direct uint16 numeric representation"
     if name == "collision_hold_ms":
@@ -320,6 +331,9 @@ def inventory(app: Path) -> list[dict]:
         body = source[source.index("{") + 1:source.rindex("}")]
         # Comments are attached before removal only for any unspecified contracts.
         body = COMMENT_RE.sub("", body).replace("BUDDY1_COMMAND_LENGTH_BITS", "2")
+        if name == "buddy4_t":
+            # Conditional-compilation lines are not members (IMU-only odometry tracker).
+            body = re.sub(r"^[ \t]*#.*$", "", body, flags=re.M)
         for statement in body.split(";"):
             statement = " ".join(statement.split())
             if not statement:
