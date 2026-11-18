@@ -43,10 +43,12 @@ void robot_actions_init(void)
     {
         mappings[i] = 0;
     }
-    const char codes[] = "ABCD1234S0";
-    const uint8_t actions[] = {ACT_TURN_LEFT, ACT_TURN_RIGHT, ACT_STRAIGHT, ACT_UTURN_LEFT,
-                               ACT_TURN_LEFT, ACT_TURN_RIGHT, ACT_STRAIGHT, ACT_UTURN_LEFT,
-                               ACT_STOP,      ACT_STOP};
+    const char codes[] = "ABCDE12345S0";
+    const uint8_t actions[] = {ACT_TURN_LEFT,  ACT_TURN_RIGHT, ACT_STRAIGHT,
+                               ACT_UTURN_LEFT, ACT_UTURN_RIGHT,
+                               ACT_TURN_LEFT,  ACT_TURN_RIGHT, ACT_STRAIGHT,
+                               ACT_UTURN_LEFT, ACT_UTURN_RIGHT,
+                               ACT_STOP,       ACT_STOP};
     for (unsigned i = 0; i < sizeof(actions); ++i)
     {
         robot_actions_set_mapping(codes[i], (RobotAction)actions[i]);

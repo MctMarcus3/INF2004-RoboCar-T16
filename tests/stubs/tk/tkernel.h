@@ -17,12 +17,16 @@ typedef unsigned char UB; typedef unsigned short UH; typedef unsigned SZ;
 #define TMO_POL 0
 #define TA_INHERIT 2U
 #define TA_HLNG 1U
+#define TA_STA 2U
+#define TWF_ORW 1U
+#define TWF_CLR 0x10U
 #define TA_RNG3 0U
 #ifndef TK_SUPPORT_SMP
 #define TK_SUPPORT_SMP 0
 #endif
 #define TA_ASSPRC 0x100U
 #define TP_PRC1 1U
+#define TP_PRC2 2U
 #define TRUE 1
 #define FALSE 0
 #define EXPORT
@@ -38,6 +42,14 @@ ER tk_def_int(UINT number, const T_DINT *spec);
 ID tk_cre_mbf(const T_CMBF *spec);
 ER tk_snd_mbf(ID id, const void *message, INT size, TMO timeout);
 INT tk_rcv_mbf(ID id, void *message, TMO timeout);
+typedef struct { void *exinf; unsigned flgatr; UINT iflgptn; } T_CFLG;
+typedef struct { void *exinf; unsigned cycatr; FP cychdr;
+                 RELTIM cyctim; RELTIM cycphs; UW assprc; } T_CCYC;
+ID tk_cre_flg(const T_CFLG *spec);
+ER tk_del_flg(ID id);
+ER tk_set_flg(ID id, UINT bits);
+ER tk_wai_flg(ID id, UINT bits, UINT mode, UINT *pattern, TMO timeout);
+ID tk_cre_cyc(const T_CCYC *spec);
 typedef struct { void *exinf; unsigned mtxatr; int ceilpri; } T_CMTX;
 typedef struct { void *exinf; unsigned tskatr; void (*task)(INT,void*);
                  int itskpri; unsigned stksz; unsigned assprc; } T_CTSK;

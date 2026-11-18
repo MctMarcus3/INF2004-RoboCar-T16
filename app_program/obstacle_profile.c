@@ -175,8 +175,8 @@ ObstacleProfile obstacle_profile_analyze(const uint8_t p[OBSTACLE_PACKED_BYTES])
         unsigned r = obstacle_distance_get(p, i), l = obstacle_distance_get(p, 12U - i);
         int32_t sine, cosine;
         fx_sincos_q15((int32_t)((60U - 10U * i) * 100U), &sine, &cosine);
-        r = (unsigned)((uint64_t)r * (uint32_t)sine / 32768U);
-        l = (unsigned)((uint64_t)l * (uint32_t)sine / 32768U);
+        r = r ? (unsigned)((uint64_t)r * (uint32_t)sine / 32768U) : 400U;
+        l = l ? (unsigned)((uint64_t)l * (uint32_t)sine / 32768U) : 400U;
         if (r < right)
         {
             right = r;

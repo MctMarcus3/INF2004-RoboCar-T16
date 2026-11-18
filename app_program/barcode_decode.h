@@ -5,6 +5,8 @@
 typedef struct
 {
     uint8_t widths[21]; /* nine 18-bit widths, 0..200000 microseconds/micrometres */
+    uint32_t ref_narrow;
+    uint32_t ref_total;
     unsigned int index : 4;
     unsigned int collecting : 1;
     unsigned int framed : 1;

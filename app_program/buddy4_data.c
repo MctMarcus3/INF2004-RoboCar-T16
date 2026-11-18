@@ -11,5 +11,6 @@ void buddy4_apply_freshness(buddy4_snapshot_t *s, uint64_t now_us)
     {
         s->flags = (uint8_t)((s->flags | IMU_STALE) & (uint8_t)~IMU_VALID);
         s->height_valid = 0U;
+        s->hump_active = 0U;
     }
 }

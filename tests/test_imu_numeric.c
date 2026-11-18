@@ -27,12 +27,12 @@ static void test_semantic_config_bounds(void)
         /* These values fit their packed storage but exceed the documented
          * physical-domain bounds. Reject before changing any filter/history. */
         if (field == 0U) config.turn_threshold_ddps = 7201;
-        if (field == 1U) config.impact_threshold_mg = 14189;
+        if (field == 1U) config.pickup_excess_mg = 14189;
         if (field == 2U) config.stationary_threshold_mg = 14189;
         assert(!imu_monitor_update(&monitor, &config, &sample));
         assert(memcmp(&monitor, &saved, sizeof(monitor)) == 0);
         if (field == 0U) config.turn_threshold_ddps = 7200;
-        if (field == 1U) config.impact_threshold_mg = 14188;
+        if (field == 1U) config.pickup_excess_mg = 14188;
         if (field == 2U) config.stationary_threshold_mg = 14188;
         assert(imu_monitor_update(&monitor, &config, &sample));
     }
@@ -46,43 +46,53 @@ int main(void)
     imu_monitor_config_t config = imu_monitor_default_config();
     config.tilt_alpha_milli = 0;
     config.heading_alpha_milli = 0;
-    for (int pitch = -80; pitch <= 80; pitch += 10)
+    /* Vertical field along the accelerometer's +1 g axis: 0, and inclinations
+     * of about 15 and 45 degrees in either direction for a 400 mG horizontal
+     * field. A horizontal-only field hides tilt-compensation errors. */
+    const int verticals[] = {0, -107, 107, -400, 400};
+    for (unsigned v = 0; v < sizeof(verticals) / sizeof(verticals[0]); ++v)
     {
-        for (int roll = -170; roll <= 170; roll += 10)
+        for (int pitch = -80; pitch <= 80; pitch += 10)
         {
-            for (int heading = 0; heading < 360; heading += 10)
+            for (int roll = -170; roll <= 170; roll += 10)
             {
-                double p = pitch * radians, r = roll * radians, h = heading * radians;
-                double hx = 400 * cos(h), hy = -400 * sin(h);
-                imu_sample_t sample = {0};
-                sample.valid = 1;
-                sample.timestamp_us = 10000;
-                sample.ax_mg = (int)lround(-1000 * sin(p));
-                sample.ay_mg = (int)lround(1000 * sin(r) * cos(p));
-                sample.az_mg = (int)lround(1000 * cos(r) * cos(p));
-                sample.mx_mgauss = (int)lround(hx * cos(p) + hy * sin(r) * sin(p));
-                sample.my_mgauss = (int)lround(hy * cos(r));
-                sample.mz_mgauss = (int)lround(hx * sin(p) - hy * sin(r) * cos(p));
-                imu_monitor_t monitor;
-                imu_monitor_init(&monitor);
-                assert(imu_monitor_update(&monitor, &config, &sample));
-                int ep = abs(monitor.pitch_cd - pitch * 100),
-                    er = angle_error(monitor.roll_cd, roll * 100);
-                int eh = angle_error(monitor.heading_cd, heading * 100);
-                if (ep > max_pitch)
+                for (int heading = 0; heading < 360; heading += 10)
                 {
-                    max_pitch = ep;
+                    double p = pitch * radians, r = roll * radians, h = heading * radians;
+                    /* Physically consistent: the SAME rotation, roll about x after
+                     * pitch about y, maps gravity and the level field into the body. */
+                    double lx = 400 * cos(h), ly = -400 * sin(h), lz = verticals[v];
+                    double px = lx * cos(p) - lz * sin(p), pz = lx * sin(p) + lz * cos(p);
+                    imu_sample_t sample = {0};
+                    sample.valid = 1;
+                    sample.timestamp_us = 10000;
+                    sample.ax_mg = (int)lround(-1000 * sin(p));
+                    sample.ay_mg = (int)lround(1000 * sin(r) * cos(p));
+                    sample.az_mg = (int)lround(1000 * cos(r) * cos(p));
+                    sample.mx_mgauss = (int)lround(px);
+                    sample.my_mgauss = (int)lround(ly * cos(r) + pz * sin(r));
+                    sample.mz_mgauss = (int)lround(-ly * sin(r) + pz * cos(r));
+                    imu_monitor_t monitor;
+                    imu_monitor_init(&monitor);
+                    assert(imu_monitor_update(&monitor, &config, &sample));
+                    int ep = abs(monitor.pitch_cd - pitch * 100),
+                        er = angle_error(monitor.roll_cd, roll * 100);
+                    int eh = angle_error(monitor.heading_cd, heading * 100);
+                    if (ep > max_pitch)
+                    {
+                        max_pitch = ep;
+                    }
+                    if (er > max_roll)
+                    {
+                        max_roll = er;
+                    }
+                    if (eh > max_heading)
+                    {
+                        max_heading = eh;
+                    }
+                    assert(ep <= 10 && er <= 30 && eh <= 60);
+                    cases++;
                 }
-                if (er > max_roll)
-                {
-                    max_roll = er;
-                }
-                if (eh > max_heading)
-                {
-                    max_heading = eh;
-                }
-                assert(ep <= 10 && er <= 30 && eh <= 60);
-                cases++;
             }
         }
     }

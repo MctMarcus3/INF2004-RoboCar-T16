@@ -128,18 +128,34 @@ int main(void)
     run_samples(&monitor, &config, 0.0F, 0.0F, 40.0F, 5U, &timestamp_us);
     assert(abs(monitor.turn_ddps) >= (int)config.turn_threshold_ddps);
 
+    /*
+     * IMU collision detection was removed: a single 3 g sample (a knock or a
+     * landing jolt) must not start the stop indication.
+     */
     timestamp_us += 10000U;
     sample = make_sample(0.0F,
                          (3.0F * GRAVITY_MPS2) - GRAVITY_MPS2,
                          40.0F,
                          timestamp_us);
     assert(imu_monitor_update(&monitor, &config, &sample));
+    assert(!monitor.collision_detected);
+    assert(monitor.motion_event != IMU_EVENT_SUDDEN_IMPACT);
+    run_samples(&monitor, &config, 0.0F, 0.0F, 40.0F, 5U, &timestamp_us);
+
+    /*
+     * Pickup (rule: 50 mg above 1 g for 120 ms).
+     * 400 mg of excess on 12 samples spans 110 ms: not yet a pickup. The
+     * 13th sample (120 ms) starts the stop indication.
+     */
+    run_samples(&monitor, &config, 0.0F, 0.4F * GRAVITY_MPS2, 40.0F, 12U, &timestamp_us);
+    assert(!monitor.collision_detected);
+    run_samples(&monitor, &config, 0.0F, 0.4F * GRAVITY_MPS2, 40.0F, 1U, &timestamp_us);
     assert(monitor.collision_detected);
     assert(monitor.motion_event == IMU_EVENT_SUDDEN_IMPACT);
 
     /*
      * Normal readings for 290 ms.
-     * The 300 ms collision latch must still be active.
+     * The 300 ms stop indication must still be active.
      */
     run_samples(&monitor,
                 &config,
@@ -153,8 +169,8 @@ int main(void)
     assert(monitor.motion_event == IMU_EVENT_SUDDEN_IMPACT);
 
     /*
-     * After one more 10 ms sample, 300 ms has elapsed.
-     * The collision latch must clear.
+     * After one more 10 ms sample, 300 ms has elapsed since the last
+     * qualifying sample. The stop indication must clear.
      */
     run_samples(&monitor,
                 &config,

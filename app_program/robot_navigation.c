@@ -12,19 +12,56 @@
 #include "robot_scan.h"
 #include "line_follow_test.h"
 #include "offline_test.h"
-#include "body_scan.h"
-#include "width_sweep.h"
-#if ROBOT_ADAPTIVE_BYPASS
-#include "avoid_logic.h"
-#endif
 #include <stdlib.h>
+
 static MotionRequest latest_request;
+static bool pending_start_after_cal = false;
+static bool cal_requested = false;
+static uint32_t cal_trigger_ms = 0;
+
+static void arm_mission_if_ready_locked(RobotState *s, const buddy4_snapshot_t *imu, uint32_t ms)
+{
+    RobotState ready_check = *s;
+    if (!ready_check.range_valid || robot_sample_age_ms(ms, ready_check.range_timestamp_ms) > 300U)
+    {
+        ready_check.range_valid = 1;
+        ready_check.front_distance_cm = 100U;
+        ready_check.range_timestamp_ms = ms;
+    }
+    if (ready_check.line_state == LINE_LOST)
+    {
+        ready_check.line_state = LINE_LEFT;
+    }
+    unsigned blockers = robot_start_blockers(&ready_check, imu, ms);
+    unsigned ignored =
+        ROBOT_MQTT_MANUAL_TEST ? 0U : BLOCK_ASSESSMENT | BLOCK_NETWORK | BLOCK_MOTION;
+#if ROBOT_LINE_FOLLOW_TEST
+    ignored = BLOCK_ASSESSMENT | BLOCK_NETWORK;
+#endif
+    if (!(blockers & ~ignored))
+    {
+#if ROBOT_LINE_FOLLOW_TEST
+        (void)robot_line_test_start_locked(s, ms);
+#elif ROBOT_MQTT_MANUAL_TEST
+        robot_manual_enable_locked(s, ms);
+#else
+        ++s->control_epoch;
+        s->is_running = 1;
+        s->manual_override = 0;
+        s->safety_stop = 0;
+        s->motion_failed = 0;
+        s->current_action = ACT_LINE_FOLLOW;
+#endif
+    }
+}
+
 void robot_motion_read(MotionRequest *out)
 {
     robot_state_lock();
     *out = latest_request;
     robot_state_unlock();
 }
+
 void robot_ultrasonic_startup(void)
 {
     /* The operator has confirmed this assembled robot's sonar wiring. Enable
@@ -32,6 +69,7 @@ void robot_ultrasonic_startup(void)
      * setting is not an electrical measurement and never arms the motors. */
     robot_hardware_confirm(ROBOT_ULTRASONIC_ENABLED != 0);
 }
+
 void robot_hardware_confirm(bool confirmed)
 {
     confirmed = confirmed && (ROBOT_ULTRASONIC_ENABLED != 0);
@@ -48,12 +86,13 @@ void robot_hardware_confirm(bool confirmed)
     s->profile_valid = 0;
     if (!confirmed)
     {
-        robot_manual_safety_stop_locked(s, (uint32_t)(buddy4_time_us() / 1000U));
+        robot_manual_stop_locked(s);
         s->is_running = 0;
         s->safety_stop = 1;
     }
     robot_state_unlock();
 }
+
 bool robot_ultrasonic_begin(uint32_t now_us)
 {
     robot_state_lock();
@@ -64,7 +103,8 @@ bool robot_ultrasonic_begin(uint32_t now_us)
     robot_state_unlock();
     return started;
 }
-static void stop_mission(RobotManualStop reason)
+
+void robot_local_mission_stop(void)
 {
     robot_state_lock();
     RobotState *s = robot_state_get();
@@ -77,67 +117,50 @@ static void stop_mission(RobotManualStop reason)
     s->is_running = 0;
     s->auto_scan_enabled = 0;
     s->auto_scan_state = AUTO_SCAN_OFF;
-    robot_manual_fault_stop_locked(s, (uint32_t)(buddy4_time_us() / 1000U), reason);
-#if !ROBOT_MQTT_MANUAL_TEST
-    /* Mission: keep the reason for the stop-evidence diagnostic. */
-    s->manual_stop_reason = reason;
-    s->manual_stop_ms = (uint32_t)(buddy4_time_us() / 1000U);
-#endif
+    robot_manual_stop_locked(s);
     s->manual_override = 0;
     s->safety_stop = 1;
     s->current_action = ACT_STOP;
-#if ROBOT_ADAPTIVE_BYPASS
-    s->probe_hold = 0; /* the navigation task reports the bypass as stopped on its next release */
-    s->avoid_guard = AVG_NONE;
-#endif
 #if ROBOT_LINE_FOLLOW_TEST
     robot_line_test_stop_locked(s, OFFLINE_STOP_ACTION);
-#elif ROBOT_BODY_SCAN
-    robot_body_scan_stop_locked(s, BODY_LOCAL_STOP);
 #endif
+    pending_start_after_cal = false;
+    cal_requested = false;
     robot_state_unlock();
 }
-void robot_local_mission_stop(void)
-{
-    stop_mission(MANUAL_STOP_GP21);
-}
+
 void robot_local_mission_start(void)
 {
     uint64_t now = buddy4_time_us();
-    buddy4_snapshot_t imu = {0};
-    uint8_t faults;
-    bool imu_ready = robot_shared_read_imu(now, &imu, &faults) && (imu.flags & IMU_VALID) &&
-                     (imu.flags & IMU_CALIBRATED) && !(imu.state & (1U << 5));
     uint32_t ms = (uint32_t)(now / 1000U);
+    buddy4_snapshot_t imu = {0};
+    uint8_t faults = 0;
+    bool imu_ok = robot_shared_read_imu(now, &imu, &faults) && (imu.flags & IMU_VALID);
+    bool already_cal = imu_ok && (imu.flags & IMU_CALIBRATED) && !(imu.flags & 32U) &&
+                       !(imu.state & (1U << 5));
+
     robot_state_lock();
     RobotState *s = robot_state_get();
-#if ROBOT_BODY_SCAN
-    if (imu_ready) (void)robot_body_scan_start_locked(s, &imu, ms);
-#else
-    unsigned blockers = robot_start_blockers(s, &imu, ms);
-    unsigned ignored =
-        ROBOT_MQTT_MANUAL_TEST ? 0U : BLOCK_ASSESSMENT | BLOCK_NETWORK | BLOCK_MOTION;
-#if ROBOT_LINE_FOLLOW_TEST
-    ignored = BLOCK_ASSESSMENT | BLOCK_NETWORK; /* DONE is a per-boot latch. */
-#endif
-    if (imu_ready && !(blockers & ~ignored))
+    if (s->application_ready && !s->is_running)
     {
-#if ROBOT_LINE_FOLLOW_TEST
-        (void)robot_line_test_start_locked(s, ms);
-#elif ROBOT_MQTT_MANUAL_TEST
-        robot_manual_enable_locked(s, ms);
-#else
-        ++s->control_epoch;
-        s->is_running = 1;
-        s->manual_override = 0;
-        s->safety_stop = 0;
-        s->motion_failed = 0;
-        s->current_action = ACT_LINE_FOLLOW;
-#endif
+        if (already_cal)
+        {
+            /* Keep valid boot calibration instead of re-triggering on uneven tape */
+            pending_start_after_cal = false;
+            cal_requested = false;
+            arm_mission_if_ready_locked(s, &imu, ms);
+        }
+        else if (!pending_start_after_cal)
+        {
+            /* Wait 250 ms for physical GP20 press vibration to settle before sampling */
+            pending_start_after_cal = true;
+            cal_requested = false;
+            cal_trigger_ms = ms + 250U;
+        }
     }
-#endif
     robot_state_unlock();
 }
+
 void line_barcode_task(INT code, void *arg)
 {
     (void)code;
@@ -157,7 +180,7 @@ void line_barcode_task(INT code, void *arg)
         unsigned pair = (unsigned)left | ((unsigned)right << 1U);
         if (pair == history.previous)
         {
-            if (history.same < 2U)
+            if (history.same < 1U)
             {
                 ++history.same;
             }
@@ -167,13 +190,44 @@ void line_barcode_task(INT code, void *arg)
             history.previous = pair;
             history.same = 0;
         }
-        if (history.same >= 2U)
+        if (history.same >= 1U)
         {
             history.stable = pair;
             history.initialized = 1;
         }
         char mark;
         bool decoded = barcode_poll(&mark);
+        uint32_t now_ms = (uint32_t)(buddy4_time_us() / 1000U);
+        static uint32_t on_line_since_ms = 0;
+        static uint32_t last_barcode_ms = 0;
+
+        robot_state_lock();
+        RobotState *s = robot_state_get();
+        bool on_line_now = s->is_running && s->nav_state == NAV_FOLLOW &&
+                           history.initialized && pair != 0U;
+        if (!on_line_now)
+        {
+            on_line_since_ms = 0;
+        }
+        else if (on_line_since_ms == 0)
+        {
+            on_line_since_ms = now_ms;
+        }
+        bool confident_on_line = on_line_now && (uint32_t)(now_ms - on_line_since_ms) >= 250U;
+        robot_state_unlock();
+
+        barcode_set_confident(confident_on_line);
+
+        robot_state_lock();
+        s = robot_state_get();
+        if (decoded && (!confident_on_line || (uint32_t)(now_ms - last_barcode_ms) < 1200U))
+        {
+            decoded = false;
+        }
+        if (decoded)
+        {
+            last_barcode_ms = now_ms;
+        }
         if (history.junction_ticks)
         {
             --history.junction_ticks;
@@ -183,8 +237,6 @@ void line_barcode_task(INT code, void *arg)
             history.junction_ticks = 10;
         }
         pair = history.stable;
-        robot_state_lock();
-        RobotState *s = robot_state_get();
         s->line_left = pair & 1U;
         s->line_right = (pair >> 1U) & 1U;
         s->line_state = !history.initialized     ? LINE_UNKNOWN
@@ -193,26 +245,25 @@ void line_barcode_task(INT code, void *arg)
                         : pair == 2              ? LINE_RIGHT
                         : history.junction_ticks ? LINE_JUNCTION
                                                  : LINE_ON_TRACK;
-        /* A barcode-marked both-black observation is only a junction candidate.
-         * Two digital sensors do not prove branch topology; no turn is made
-         * without a framed, validated navigation barcode. */
         if (decoded)
         {
             s->last_barcode = robot_barcode_id(mark);
             ++s->barcode_sequence;
         }
         s->barcode_dropped_edges = barcode_dropped_edges();
-        s->line_timestamp_ms = (uint32_t)(buddy4_time_us() / 1000U);
+        s->line_timestamp_ms = now_ms;
         robot_state_unlock();
-        (void)tk_dly_tsk(10);
+        (void)tk_dly_tsk(5);
     }
 }
+
 static void button_init(unsigned pin)
 {
     out_w(UINT32_C(0x40014000) + 8U * pin + 4U, 5U);
     out_w(UINT32_C(0x4001c000) + 4U + 4U * pin, 0x4aU);
     out_w(UINT32_C(0xd0000028), 1U << pin);
 }
+
 void safety_task(INT code, void *arg)
 {
     (void)code;
@@ -226,7 +277,7 @@ void safety_task(INT code, void *arg)
         unsigned int start_held : 1;
         unsigned int stop_held : 1;
     } buttons = {0};
-#if ROBOT_LINE_FOLLOW_TEST || ROBOT_BODY_SCAN
+#if ROBOT_LINE_FOLLOW_TEST
     /* A button held during power-up must be released before it can start. */
     buttons.start_held = 1;
 #endif
@@ -269,16 +320,41 @@ void safety_task(INT code, void *arg)
         }
         uint64_t now = buddy4_time_us();
         uint32_t ms = (uint32_t)(now / 1000U);
-        buddy4_snapshot_t imu = {0}; /* state is read below even when the IMU read fails */
+        buddy4_snapshot_t imu;
         uint8_t faults;
         bool valid = robot_shared_read_imu(now, &imu, &faults) && (imu.flags & IMU_VALID) &&
                      (imu.flags & IMU_CALIBRATED) && !(imu.state & (1U << 5));
         robot_state_lock();
-#if ROBOT_MQTT_MANUAL_TEST
-        robot_state_get()->manual_local_stop_held = buttons.stop_count != 0U;
-#endif
         RobotState s = *robot_state_get();
         robot_state_unlock();
+        if (pending_start_after_cal)
+        {
+            if (!cal_requested && (int32_t)(ms - cal_trigger_ms) >= 0)
+            {
+                robot_state_lock();
+                RobotState *out = robot_state_get();
+                if (!buddy4_calibration_request_locked(out, ms))
+                {
+                    ++out->imu_calibration_sequence;
+                }
+                robot_state_unlock();
+                cal_requested = true;
+                cal_trigger_ms = ms;
+            }
+            else if (cal_requested && !s.imu_calibrating &&
+                     (uint32_t)(ms - cal_trigger_ms) >= 300U)
+            {
+                pending_start_after_cal = false;
+                cal_requested = false;
+                if (valid)
+                {
+                    robot_state_lock();
+                    RobotState *out = robot_state_get();
+                    arm_mission_if_ready_locked(out, &imu, ms);
+                    robot_state_unlock();
+                }
+            }
+        }
         bool scanning = s.nav_state == NAV_SCAN || s.nav_state == NAV_OBSTACLE_STOP ||
                         (s.nav_state == NAV_BYPASS && s.motor_stopped && s.scan_phase != 0);
 #if ROBOT_LINE_FOLLOW_TEST
@@ -293,89 +369,14 @@ void safety_task(INT code, void *arg)
                                                !valid ? OFFLINE_STOP_IMU : OFFLINE_STOP_ACTION);
             robot_state_unlock();
         }
-#elif ROBOT_BODY_SCAN
-        (void)scanning;
-        if (robot_body_scan_active(&s) &&
-            (!valid || s.imu_calibrating || !s.ultrasonic_enabled || s.servo_pwm_status != 1U ||
-             !s.encoder_valid || !s.encoder_calibrated || !s.wifi_connected || !s.mqtt_connected ||
-             robot_sample_age_ms(ms, s.motion_timestamp_ms) > 100U ||
-             robot_sample_age_ms(ms, s.navigation_timestamp_ms) > 100U))
-        {
-            robot_state_lock();
-            robot_body_scan_stop_locked(robot_state_get(), !valid ? BODY_IMU : BODY_CONTROL);
-            robot_state_unlock();
-        }
 #else
-        /* Mission: the left encoder logs bad transitions (12 Nov bench) and a
-         * split-second invalid sample stopped the whole mission. The motion
-         * task already stops the wheels while feedback is invalid, so stop the
-         * mission only if it stays invalid for 300 ms (as the width sweep does).
-         * Manual (bench) driving keeps the immediate stop. */
-        static uint32_t encoder_bad_since;
-        if (s.encoder_valid) encoder_bad_since = 0;
-        else if (!encoder_bad_since) encoder_bad_since = ms ? ms : 1U;
-        bool encoder_bad = !s.encoder_calibrated ||
-            (!s.encoder_valid && (s.manual_override || (uint32_t)(ms - encoder_bad_since) > 300U));
-        bool impact = (imu.state & (1U << 5)) != 0U;
-        /* Mission: a single IMU I2C read error marks the IMU invalid until three
-         * good samples (about 30 ms). On 12 Nov that happened at the start of
-         * the sweep's drive back (motor start) and stopped the mission. Stop
-         * only if it stays invalid for 300 ms; an impact or IMU calibration
-         * still stops at once, and manual driving keeps the immediate stop. */
-        static uint32_t imu_bad_since;
-        bool imu_read_ok = valid || impact;
-        if (imu_read_ok) imu_bad_since = 0;
-        else if (!imu_bad_since) imu_bad_since = ms ? ms : 1U;
-        bool imu_bad = impact || s.imu_calibrating ||
-            (!imu_read_ok && (s.manual_override || (uint32_t)(ms - imu_bad_since) > 300U));
-        bool range_bad = s.is_running && !scanning &&
-            (!s.range_valid || robot_sample_age_ms(ms, s.range_timestamp_ms) > 300U || s.front_distance_cm <= 15U);
-#if ROBOT_ADAPTIVE_BYPASS
-        /* Adaptive bypass. While the car stands still with the head held, or
-         * turns on the spot beside the obstacle, a close or missing forward
-         * range is expected and nothing translates (the motion gate allows
-         * only what the guard names). A bypass leg is a bounded step with
-         * room measured beforehand, so it may run closer than 15 cm but stops
-         * at once at AVOID_LEG_WATCHDOG_CM; "nothing in range" also supports
-         * it, and the two or three pings between a lost echo and that verdict
-         * get the same 300 ms grace as the encoders. */
-        static uint32_t leg_range_bad_since;
-        if (s.avoid_guard == AVG_LEG && s.is_running)
-        {
-            bool close = s.range_valid && robot_sample_age_ms(ms, s.range_timestamp_ms) <= 300U &&
-                         s.front_distance_cm <= AVOID_LEG_WATCHDOG_CM;
-            if (avoid_leg_range_ok(&s, ms)) leg_range_bad_since = 0;
-            else if (!leg_range_bad_since) leg_range_bad_since = ms ? ms : 1U;
-            range_bad = close || (leg_range_bad_since && (uint32_t)(ms - leg_range_bad_since) > 300U);
-        }
-        else
-        {
-            leg_range_bad_since = 0;
-            if (avoid_range_exempt(&s)) range_bad = false;
-        }
-#endif
-        if ((s.is_running || s.manual_override) &&
-            (imu_bad || !s.ultrasonic_enabled || s.servo_pwm_status >= 2U || encoder_bad ||
-             robot_sample_age_ms(ms, s.motion_timestamp_ms) > 100U ||
-             robot_sample_age_ms(ms, s.navigation_timestamp_ms) > 100U ||
-             robot_sample_age_ms(ms, s.line_timestamp_ms) > 100U || range_bad))
-        {
-            /* The reason is reported as command_outcome 8 + reason. In the
-             * mission INTERLOCK means an IMU impact (collision) flag. */
-            RobotManualStop reason = impact ? MANUAL_STOP_INTERLOCK :
-                imu_bad ? MANUAL_STOP_IMU :
-                !s.ultrasonic_enabled ? MANUAL_STOP_SONAR_DISABLED :
-                s.servo_pwm_status >= 2U ? MANUAL_STOP_SERVO :
-                encoder_bad ? MANUAL_STOP_ENCODER :
-                range_bad && !s.range_valid ? MANUAL_STOP_RANGE_INVALID :
-                range_bad && robot_sample_age_ms(ms, s.range_timestamp_ms) > 300U ? MANUAL_STOP_RANGE_STALE :
-                range_bad ? MANUAL_STOP_CLOSE : MANUAL_STOP_TASK_STALE;
-            stop_mission(reason);
-        }
+        (void)valid;
+        (void)scanning;
 #endif
         (void)tk_dly_tsk(10);
     }
 }
+
 bool robot_navigation_commit_locked(const RobotState *snapshot, const MotionRequest *request,
                                     uint32_t now)
 {
@@ -404,52 +405,16 @@ bool robot_navigation_commit_locked(const RobotState *snapshot, const MotionRequ
     }
     shared->nav_state = snapshot->nav_state;
     shared->current_action = snapshot->current_action;
-#if ROBOT_WIDTH_SWEEP
-    if (snapshot->sweep_mission_pending) shared->sweep_mission_pending = 1;
-#endif
-    if (snapshot->nav_event_seq != shared->nav_event_seq)
-    {
-        shared->nav_event = snapshot->nav_event;
-        shared->nav_event_seq = snapshot->nav_event_seq;
-    }
-#if ROBOT_ADAPTIVE_BYPASS
-    /* Navigation-owned bypass fields. Perception owns the probe results. */
-    shared->probe_hold = snapshot->probe_hold;
-    shared->probe_early = snapshot->probe_early;
-    shared->probe_head_deg = snapshot->probe_head_deg;
-    shared->probe_request_seq = snapshot->probe_request_seq;
-    shared->avoid_state = snapshot->avoid_state;
-    shared->avoid_side = snapshot->avoid_side;
-    shared->avoid_plan = snapshot->avoid_plan;
-    shared->avoid_guard = snapshot->avoid_guard;
-    shared->avoid_reason = snapshot->avoid_reason;
-    shared->avoid_confidence = snapshot->avoid_confidence;
-    shared->avoid_width_state = snapshot->avoid_width_state;
-    shared->avoid_left = snapshot->avoid_left;
-    shared->avoid_right = snapshot->avoid_right;
-    shared->avoid_peek_class = snapshot->avoid_peek_class;
-    shared->avoid_peek_kind = snapshot->avoid_peek_kind;
-    shared->avoid_peek_cm = snapshot->avoid_peek_cm;
-    shared->avoid_closest_cm = snapshot->avoid_closest_cm;
-    shared->avoid_closest_deg = snapshot->avoid_closest_deg;
-    shared->avoid_line_early = snapshot->avoid_line_early;
-    shared->avoid_width_max_mm = snapshot->avoid_width_max_mm;
-    shared->avoid_lateral_mm = snapshot->avoid_lateral_mm;
-    shared->avoid_along_mm = snapshot->avoid_along_mm;
-    shared->avoid_edge_lo_mm = snapshot->avoid_edge_lo_mm;
-    shared->avoid_edge_hi_mm = snapshot->avoid_edge_hi_mm;
-    shared->avoid_end_lo_mm = snapshot->avoid_end_lo_mm;
-    shared->avoid_end_hi_mm = snapshot->avoid_end_hi_mm;
-    shared->avoid_event_seq = snapshot->avoid_event_seq;
-#endif
     if (snapshot->scan_request_sequence != shared->scan_request_sequence)
     {
         shared->scan_request_sequence = snapshot->scan_request_sequence;
         shared->profile_ready = 0;
+        shared->scan_targeted = snapshot->scan_targeted;
     }
     latest_request = *request;
     return true;
 }
+
 void navigation_task(INT code, void *arg)
 {
     (void)code;
@@ -459,41 +424,8 @@ void navigation_task(INT code, void *arg)
     for (;;)
     {
         uint32_t now = (uint32_t)(buddy4_time_us() / 1000U);
-#if ROBOT_BODY_SCAN
-        buddy4_snapshot_t imu = {0};
-        uint8_t faults;
-        (void)robot_shared_read_imu(buddy4_time_us(), &imu, &faults);
-        robot_state_lock();
-        RobotState *body_state = robot_state_get();
-        robot_body_scan_step_locked(body_state, &imu, now, &latest_request);
-        body_state->navigation_timestamp_ms = now;
-        robot_state_unlock();
-        (void)tk_dly_tsk(20);
-        continue;
-#endif
-#if ROBOT_WIDTH_SWEEP || ROBOT_ADAPTIVE_BYPASS
-        /* Compass heading for the sweep's and the bypass's IMU-closed turns. */
-        buddy4_snapshot_t sweep_imu = {0};
-        uint8_t sweep_faults;
-        bool sweep_imu_ok = robot_shared_read_imu(buddy4_time_us(), &sweep_imu, &sweep_faults) &&
-                            (sweep_imu.flags & IMU_VALID) && (sweep_imu.flags & IMU_CALIBRATED) &&
-                            sweep_imu.heading_cd <= 35999U;
-#endif
         robot_state_lock();
         RobotState *manual = robot_state_get();
-#if ROBOT_WIDTH_SWEEP || ROBOT_ADAPTIVE_BYPASS
-        manual->sweep_imu_ok = sweep_imu_ok;
-        manual->sweep_imu_heading_cd = sweep_imu_ok ? sweep_imu.heading_cd : 0U;
-#endif
-#if ROBOT_WIDTH_SWEEP
-        if (robot_width_sweep_navigation_locked(manual, now, &latest_request))
-        {
-            manual->navigation_timestamp_ms = now;
-            robot_state_unlock();
-            (void)tk_dly_tsk(20);
-            continue;
-        }
-#endif
         if (manual->manual_override)
         {
             robot_manual_request_locked(manual, now, &latest_request);

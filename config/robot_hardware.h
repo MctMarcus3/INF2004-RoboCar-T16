@@ -1,22 +1,5 @@
 #ifndef ROBOT_HARDWARE_H
 #define ROBOT_HARDWARE_H
-/* Separate local-started body scan: 1 = short turn verification, 2 = wider
- * acquisition. Neither profile starts the line-following mission. */
-#ifndef ROBOT_BODY_SCAN
-#define ROBOT_BODY_SCAN 0
-#endif
-#if ROBOT_BODY_SCAN < 0 || ROBOT_BODY_SCAN > 2
-#error "ROBOT_BODY_SCAN must be 0, 1 or 2"
-#endif
-#ifndef ROBOT_BODY_SCAN_PWM_LIMIT
-#define ROBOT_BODY_SCAN_PWM_LIMIT 25
-#endif
-#if ROBOT_BODY_SCAN_PWM_LIMIT != 25 && ROBOT_BODY_SCAN_PWM_LIMIT != 35
-#error "Body-scan PWM limit must be the reviewed 25 or 35 percent profile"
-#endif
-#if ROBOT_BODY_SCAN_PWM_LIMIT == 35 && !ROBOT_BODY_SCAN
-#error "The 35 percent floor trial is only for a separate body-scan image"
-#endif
 #ifndef ROBOT_LINE_FOLLOW_TEST
 #define ROBOT_LINE_FOLLOW_TEST 0
 #endif
@@ -107,68 +90,17 @@
 #error "Robot geometry is outside the documented motion/planner ranges"
 #endif
 #define ROBOT_SERVO_OFFSET_DEG (-10) /* Buddy 5 measured alignment */
-/* Separate diagnostic image only. The two overhead photos suggest about half
- * the assumed travel. This bounded trial doubles pulse displacement about the
- * existing 1444 us forward position; physical bearings still need validation. */
-#ifndef ROBOT_SERVO_WIDE_TRIAL
-#define ROBOT_SERVO_WIDE_TRIAL 0
-#endif
-#if ROBOT_SERVO_WIDE_TRIAL != 0 && ROBOT_SERVO_WIDE_TRIAL != 1
-#error "ROBOT_SERVO_WIDE_TRIAL must be 0 or 1"
-#endif
-/* Rollback image after endpoint contact was reported with the wide trial.
- * Restore the original scan pulses and clamp every write to that span. */
-#ifndef ROBOT_SERVO_RESTRICTED_TRIAL
-#define ROBOT_SERVO_RESTRICTED_TRIAL 0
-#endif
-#if ROBOT_SERVO_RESTRICTED_TRIAL != 0 && ROBOT_SERVO_RESTRICTED_TRIAL != 1
-#error "ROBOT_SERVO_RESTRICTED_TRIAL must be 0 or 1"
-#endif
-#if ROBOT_SERVO_WIDE_TRIAL && ROBOT_SERVO_RESTRICTED_TRIAL
-#error "Select only one servo diagnostic profile"
-#endif
-#if ROBOT_BODY_SCAN && (ROBOT_LINE_FOLLOW_TEST || ROBOT_MQTT_MANUAL_TEST || ROBOT_OFFLINE_TEST || ROBOT_SERVO_WIDE_TRIAL || !ROBOT_SERVO_RESTRICTED_TRIAL)
-#error "Body scanning requires only the restricted servo profile, without other motion test modes"
-#endif
 #define ROBOT_LINE_BLACK_HIGH 1
-/* Wheel-assisted sideways width sweep (width_sweep.c). Bench MQTT image:
- * "Scan while stopped" runs it. Mission image (12 Nov 2026): the obstacle stop
- * runs it, then bypasses around the nearer measured edge and reacquires the
- * line. Not in the line-follow, offline or body-scan test images. */
-#ifndef ROBOT_WIDTH_SWEEP
-#if ROBOT_LINE_FOLLOW_TEST || ROBOT_OFFLINE_TEST || ROBOT_BODY_SCAN
-#define ROBOT_WIDTH_SWEEP 0
-#else
-#define ROBOT_WIDTH_SWEEP 1
+#ifndef ROBOT_BUDDY4_IMU_TEST
+#define ROBOT_BUDDY4_IMU_TEST 0
 #endif
-#endif
-#if ROBOT_WIDTH_SWEEP && (ROBOT_LINE_FOLLOW_TEST || ROBOT_OFFLINE_TEST || ROBOT_BODY_SCAN)
-#error "The width sweep is not part of the line-follow, offline or body-scan test images"
-#endif
-/* Who may start a sweep. Bench image: the dashboard "Scan while stopped" (wheel
- * sweep replaces the head scan). Mission image: only the autonomous obstacle
- * stop; dashboard scans there stay head-only and disarmed (no remote motion). */
-#if ROBOT_WIDTH_SWEEP && defined(ROBOT_MQTT_MANUAL_TEST) && ROBOT_MQTT_MANUAL_TEST
-#define ROBOT_WIDTH_SWEEP_BENCH 1
-#else
-#define ROBOT_WIDTH_SWEEP_BENCH 0
-#endif
-/* Adaptive obstacle bypass (avoid_logic.c, docs/ADAPTIVE_BYPASS.md). Mission
- * image only: at the obstacle stop the car scans with the head, then goes
- * round in short checked steps without reversing, and reacquires the line.
- * 0 restores the earlier behaviour (width sweep, then the fixed-distance
- * bypass). The bench image keeps the width sweep as a measuring tool. */
-#ifndef ROBOT_ADAPTIVE_BYPASS
-#if ROBOT_LINE_FOLLOW_TEST || ROBOT_OFFLINE_TEST || ROBOT_BODY_SCAN || (defined(ROBOT_MQTT_MANUAL_TEST) && ROBOT_MQTT_MANUAL_TEST)
-#define ROBOT_ADAPTIVE_BYPASS 0
-#else
-#define ROBOT_ADAPTIVE_BYPASS 1
-#endif
-#endif
-#if ROBOT_ADAPTIVE_BYPASS && (ROBOT_LINE_FOLLOW_TEST || ROBOT_OFFLINE_TEST || ROBOT_BODY_SCAN)
-#error "The adaptive bypass belongs to the mission image only"
+#if ROBOT_BUDDY4_IMU_TEST != 0 && ROBOT_BUDDY4_IMU_TEST != 1
+#error "ROBOT_BUDDY4_IMU_TEST must be 0 or 1"
 #endif
 #define ROBOT_BUDDY5_ULTRASONIC_TEST 0
+#if ROBOT_BUDDY4_IMU_TEST && (ROBOT_BUDDY5_ULTRASONIC_TEST || ROBOT_LINE_FOLLOW_TEST || ROBOT_MQTT_MANUAL_TEST)
+#error "Select only one isolated subsystem test"
+#endif
 #ifndef ROBOT_ULTRASONIC_ENABLED
 #define ROBOT_ULTRASONIC_ENABLED 1 /* acquisition enabled at boot; motion remains disarmed */
 #endif

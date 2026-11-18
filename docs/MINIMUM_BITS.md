@@ -19,7 +19,7 @@ The complete mechanically extracted inventory is
 [representation_fields.csv](../validation/representation_fields.csv), including
 private anonymous structs copied from the actual C sources. It records each
 member's C type, bit width, array size and declared range/unit. The inventory
-currently contains 385 members in 40 measured records. It includes task-lifetime
+currently contains 436 members in 40 measured records. It includes task-lifetime
 local scan, line-filter and button state, rather than auditing header types only.
 
 ## State, control, sensor and message contracts
@@ -99,12 +99,27 @@ fault. Physical width validity remains false pending geometric calibration.
 | Filter weights | 0..1000 thousandths | 10 each |
 | Pitch / roll thresholds | 0..9000 / 0..18000 centidegrees | 14 / 15 |
 | Turn / acceleration / norm thresholds | 0..7200 / 0..8191 / 0..14188 | 13 / 13 / 14 |
-| Hump duration / elapsed time | 0..4095 ms / 0..4095000 us | 12 / 22 |
+| Hump duration limit / elapsed time | 0..65535 ms, direct uint16 (firmware sets 15000) / 0..65534999 us (stored only below the limit) | 16 / 26 |
+| Level-abort setting / level wait | 0..4095 ms / 0..4095000 us | 12 / 22 |
 | Maximum sample interval | 100..50000 us, direct uint16 numeric value | 16 |
 | Collision hold setting | Full configurable 0..65535 ms | 16 |
-| Height-valid / source | Availability boolean / acceleration fallback or pitch-plus-encoder estimate | 1 / 1 |
+| Height-valid / source | Availability boolean / the IMU task always publishes 1, the encoder-gated estimate (pitch plus encoder, or KINc roll for a one-wheel crossing); 0 is reserved for the unselected acceleration path | 1 / 1 |
 | Shared IMU state | Hump2 + event3 + impact1 + completion1 | 7 |
 | Shared IMU flags | Eight defined validity/calibration/stale/error/overrun/experimental flags | 8 |
+| Last / maximum height validity, active crossing, latched kernel fault | Booleans in the shared snapshot; local console only | 1 each |
+| Current crossing peak height | 0..1000 mm; local console only | 10 |
+| Hump result sequence / incomplete count / kind / reason | Wrapping counter / saturating counter / three kinds / six reasons | 32 / 32 / 2 / 3 |
+| KINc wheel-centre spacing / IMU height settings | 0 off, 1..400 mm accepted, above 400 rejects every sample (firmware 111) / 0 or 10..300 mm, other values disable KINc (firmware 135); both build-time checked and stored through saturating setters | 9 / 9 |
+| KINc two-stage roll filter | ±4,608,000 centidegrees × 256 | 24 signed each |
+| KINc time constant / filter height | 0, or 31,932..174,904 µs / 0 or 10..300 mm | 18 / 9 |
+| KINc crossing result: height / peak time / IMU height / entry side / status | 0..282,843 µm / 0..4,294,967 ms / copy of the 9-bit setting / −1, 0, +1 / seven statuses | 19 / 23 / 9 / 2 / 3 |
+| KINc window start / peak offset, largest interval, duration / sequence | 64-bit µs timestamp / reach the full 32-bit range after sample gaps / wrapping copy | 64 / 32 each / 32 |
+| Buddy 4 odometry tracker: initialized / right and left invalid counts / discontinuities | Boolean / copies of the driver's 16-bit counters (left unused by Buddy 4, kept by decision) / saturating | 1 / 16 each / 32 |
+
+The KINc and tracker rows reflect the Buddy 4 minimum-bit correction of 14 November
+2026 ("Option B"), which narrowed twelve over-wide fields in place. It changed no
+record size, linked RAM or message: **0 bytes saved**. Field-by-field ranges and the
+before/after measurements are in [BUDDY4_CR1_EVIDENCE.md](BUDDY4_CR1_EVIDENCE.md).
 
 Direct signed internal fields use the minimum width for their signed numeric
 contract. For asymmetric ranges this can exceed an offset-coded information
@@ -115,12 +130,40 @@ Wire values use explicit biases where defined. Fixed-point operations widen
 products/divisions before range checking; narrowed persistent results remain
 bounded. The application no-floating-point guard covers `app_program`.
 
-Height uses body pitch and calibrated wheel path length when fresh odometry is
-available; acceleration integration remains a diagnostic estimator. The full
-image publishes the geometric estimate and invalidates it if fusion is unavailable.
-Both are experimental. Millimetre resolution, numerical unit tests and packed
-storage do not establish physical height accuracy or remove wheel slip/body
-geometry effects.
+Crossings are detected only with fresh right-encoder odometry. A pitch-led
+crossing's height uses body pitch and wheel path length; a roll-led (one-wheel)
+crossing's height uses the KINc roll estimate times the provisional 111 mm wheel
+spacing. Acceleration integration remains in the source but neither firmware
+image selects it. Both images publish the selected estimate and mark it
+unavailable rather than substituting another estimate. All height results are
+experimental. Millimetre resolution, numerical unit tests and packed storage do
+not establish physical height accuracy or remove wheel slip/body geometry effects.
+
+The shared IMU snapshot (`buddy4_snapshot_t`) is internal storage, not a
+message. Its current RP2040 ARM size is **72 bytes**, measured by the script
+below and matching the debug information of both linked images. Its declared
+member widths total 494 bits; the other 82 bits are bitfield-container and
+alignment padding (the 64-bit timestamp gives the record 8-byte alignment). The
+earlier 56-byte value is the Team Main record, reproduced with the same script.
+Buddy 4 added last/maximum height validity, the current crossing peak (10 bits),
+active-crossing and latched-fault bits, and a 12-byte hump result (sequence,
+incomplete count, kind and reason). The two validity bits fit existing spare
+bits; the remaining members need one new 32-bit bitfield container plus the hump
+result, exactly 16 bytes. These members serve only Buddy 4's local console
+diagnostics. The owner task publishes, and each reader copies, the whole record
+under the priority-inheritance snapshot mutex. The 72 bytes are not claimed to
+be the smallest possible ordering of these members.
+
+Minimum-bit widths apply to the individual fields in the table above, not to the
+record total, and the C layout is never transmitted. Of the 1075-bit (135-byte)
+full status frame, Buddy 4 supplies **245 bits**: 187 derived from the snapshot
+(flags, pitch, roll, heading, turn rate, hump state, motion event, three heights,
+age, crossing and impact counters, height validity and source) and 58 bits of
+calibration status held in RobotState. The shared five-bit fault mask and
+start-blocker field also report IMU conditions but are not counted here. Read
+errors, deadline misses, execution/lateness and acceleration magnitude travel
+only in the separate diagnostic packet. The snapshot members Buddy 4 added are
+not transmitted.
 
 ## Fault ownership and concurrency
 
@@ -199,11 +242,10 @@ or firmware build output is changed.
 | EncoderCounter / EncoderReading | 12 / 12 | 8 / 12 | 4 / 0 |
 | MotionFeedback | 96 | 80 | 16 |
 | PIDConfig / PIDController | 16 / 12 | 16 / 8 | 0 / 4 |
-| IMU sample / monitor configuration | 40 / 64 | 24 / 32 | 16 / 32 |
-| IMU calibration / monitor | 48 / 136 | 40 / 88 | 8 / 48 |
-| IMU snapshot / report | 88 / 48 | 56 / 32 | 32 / 16 |
-| IMU sensor/monitor/config/report aggregate | 264 | 168 | 96 |
-| TerrainHeight | 80 | 56 | 24 |
+| IMU sample / monitor configuration | 72 / 76 | 56 / 36 | 16 / 40 |
+| IMU calibration / monitor | 48 / 352 | 40 / 248 | 8 / 104 |
+| IMU snapshot / report | 120 / 88 | 72 / 48 | 48 / 40 |
+| IMU sensor/monitor/config/report/odometry aggregate | 576 | 384 | 192 |
 | RuntimeProfile | 504 | 504 | 0 |
 | Buddy1Link / network owner state | 20 / 28 | 8 / 4 | 12 / 24 |
 | RobotCommand | 24 | 8 | 16 |
@@ -220,6 +262,22 @@ All 40 results, including unchanged legacy/helper records and optional bench sta
 aggregates contain other listed records and actual instance counts differ.
 ABI padding explains the measured zero-saving rows. The 33-bit encoder
 remainder correction also leaves MotionFeedback at 80 bytes.
+
+The four IMU rows were re-measured on 14 November 2026 after the Buddy 4
+minimum-bit correction (Option B), with this script (Arm GNU Toolchain 15.3.Rel1,
+output written outside the repository); records outside Buddy 4 measured unchanged.
+**Option B saved no RAM:** every actual size in the "Current" column is the same as
+before it. Only the scalar reference grew (configuration 72 → 76, monitor 336 → 352,
+aggregate 552 → 576), because removing `: 9` turns a narrowed field into
+a 32-bit `unsigned int` where it used to be `uint16_t`. The larger differences in
+those rows are therefore an artefact of the reference, not a saving. The unlisted
+driver record `lsm303dlhc_t` grew from 8 to 24 bytes for failure diagnostics, with
+zero scalar-reference difference. The committed `validation/representation*`
+files were regenerated with this script on 14 November 2026; only the seven Buddy 4
+records changed in them. Their compiler metadata now identifies Arm GNU Toolchain
+15.3.Rel1 instead of the earlier team toolchain (15.2.Rel1).
+Sizes use the full-system profile; the IMU-only image adds a second odometry
+tracker, and its debug information records a 400-byte `buddy4_t`.
 
 The scalar-header experiment leaves explicitly packed arrays unchanged. Separate
 controlled array comparisons use the smallest addressable scalar able to store

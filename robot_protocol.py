@@ -233,6 +233,12 @@ def encode_command(name, value_ms=None):
     if name == "REQUEST_STATUS": return b"\x00"
     if name == "REQUEST_SCAN": return b"\x04"
     if name == "CALIBRATE_IMU": return b"\x08"
+    if name == "ARM_START": return b"\x10"
+    if name == "DISARM_STOP": return b"\x14"
+    if name == "MAP":
+        if not isinstance(value_ms, dict) or set(value_ms) != {"code", "action"}:
+            raise ValueError("MAP requires code and action")
+        return encode_mapping(value_ms["code"], value_ms["action"])
     if name == "SET_AUTO_SCAN":
         if not isinstance(value_ms, dict) or set(value_ms) != {"enabled", "period_ms"}:
             raise ValueError("Auto scan requires enabled and period_ms")
@@ -245,6 +251,10 @@ def encode_command(name, value_ms=None):
         if not isinstance(value_ms,int) or isinstance(value_ms,bool) or not 100 <= value_ms <= 10000:
             raise ValueError("Telemetry period must be 100..10000 ms")
         return (1 | ((value_ms-100)<<2)).to_bytes(2,"little")
+    if name == "MAP":
+        if not isinstance(value_ms, dict) or set(value_ms) != {"code", "action"}:
+            raise ValueError("MAP requires code and action")
+        return encode_mapping(value_ms["code"], value_ms["action"])
     raise ValueError("Only diagnostic/configuration commands are supported")
 
 

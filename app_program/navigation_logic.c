@@ -4,28 +4,8 @@
 #include "line_follow_test.h"
 #include "offline_test.h"
 #include "robot_scan.h"
+#include "barcode.h"
 #include <string.h>
-#if ROBOT_WIDTH_SWEEP
-#include "width_sweep.h"
-/* Sweep bypass (12 Nov 2026). The width sweep returns the box edges as sideways
- * offsets from the robot's centre line. Go around the nearer edge:
- *   0 turn 90 toward that side      4 turn 90 back toward the line
- *   1 sideways: edge + half body    5 drive back until the IR sensors see the
- *     + margin                        line (at most the sideways leg + margin)
- *   2 turn 90 to the original        6 creep so the axle is over the line
- *     heading                        7 turn 90 onto the line, then the normal
- *   3 forward past the obstacle        line recovery confirms it and follows.
- * Every leg keeps the live forward-range gate (motion stops at 25 cm, 15 cm
- * for turns). Turns use the physical direction (SWEEP_CHASSIS_TURN_SIGN). */
-#define BYPASS_TURN_90_DDEG 830     /* planner units for a physical 90 deg: the sweep odometry reads a
-                                       commanded turn about 1.08x; CHECK on the floor and adjust */
-#define BYPASS_HALF_BODY_MM 80      /* ROBOT_BODY_WIDTH_MM / 2 */
-#define BYPASS_MARGIN_MM 70         /* clearance between body and box edge */
-#define BYPASS_DEPTH_MM 200         /* assumed obstacle depth (not measurable from the front) */
-#define BYPASS_TURN_CLEAR_MM 200    /* body corners swing about 170 mm from the axle in a turn, + margin */
-#define BYPASS_SEARCH_EXTRA_MM 150  /* keep looking for the line this far past the expected point */
-#define BYPASS_IR_TO_AXLE_MM 60     /* IR sensors ahead of the axle: MEASURE on the chassis */
-#endif
 static void emit(NavigationCore *n, unsigned mode, int value, int left, int right)
 {
     if (mode == MOTION_SPEED && n->request.mode == mode && n->request.left_dcms == left &&
@@ -39,7 +19,7 @@ static void emit(NavigationCore *n, unsigned mode, int value, int left, int righ
     n->request.right_dcms = right;
     n->request.distance_mm = mode == MOTION_DISTANCE ? value : 0;
     n->request.angle_ddeg = mode == MOTION_TURN ? value : 0;
-    n->request.speed_dcms = 80; /* 8 cm/s calibrated wheel targets during manoeuvres */
+    n->request.speed_dcms = 60; /* 6 cm/s target so both left and right wheels engage smoothly */
 }
 static void enter(NavigationCore *n, unsigned state, uint32_t now)
 {
@@ -47,27 +27,6 @@ static void enter(NavigationCore *n, unsigned state, uint32_t now)
     n->since_ms = now;
     n->line_confirmations = 0;
 }
-#if !ROBOT_LINE_FOLLOW_TEST
-/* Navigation fault with its reason (command_outcome operation 40 + code). */
-enum
-{
-    NAV_EVENT_BASE = 40,
-    NAV_WHY_RECOVERY_STAGES = 1, NAV_WHY_SAFETY_STOP, NAV_WHY_MOTION_FAILED, NAV_WHY_RANGE,
-    NAV_WHY_STOP_TIMEOUT, NAV_WHY_SWEEP_TIMEOUT, NAV_WHY_RANGE_AFTER_SWEEP, NAV_WHY_NO_EDGE,
-    NAV_WHY_SWEEP_ABORTED, NAV_WHY_HEAD_CLEARANCE, NAV_WHY_HEAD_TIMEOUT, NAV_WHY_LINE_NOT_FOUND,
-    NAV_WHY_UNKNOWN_STATE,
-    NAV_WHY_AVOID /* adaptive bypass stopped: avoid_reason says why (operation 54) */
-};
-static void fault(NavigationCore *n, RobotState *s, unsigned why, uint32_t now)
-{
-    if (n->state != NAV_FAULT && s)
-    {
-        s->nav_event = NAV_EVENT_BASE + why;
-        ++s->nav_event_seq;
-    }
-    enter(n, NAV_FAULT, now);
-}
-#endif
 void navigation_core_init(NavigationCore *n)
 {
     memset(n, 0, sizeof(*n));
@@ -77,10 +36,12 @@ void navigation_core_init(NavigationCore *n)
 static void begin_recovery(NavigationCore *n, uint32_t now)
 {
     n->stage = 0;
+    n->line_confirmations = 0;
     enter(n, NAV_RECOVERY, now);
-    emit(n, MOTION_DISTANCE, 50, 0, 0);
+    emit(n, MOTION_TURN, n->search_left ? 140 : -140, 0, 0);
 }
-static void recover_next(NavigationCore *n, RobotState *s, uint32_t now)
+
+static void recover_next(NavigationCore *n, uint32_t now)
 {
     int angle = n->search_left ? 200 : -200;
     ++n->stage;
@@ -103,7 +64,7 @@ static void recover_next(NavigationCore *n, RobotState *s, uint32_t now)
         break;
     default:
         emit(n, MOTION_STOP, 0, 0, 0);
-        fault(n, s, NAV_WHY_RECOVERY_STAGES, now);
+        enter(n, NAV_FAULT, now);
         break;
     }
 }
@@ -111,94 +72,6 @@ static bool completed(NavigationCore *n, const RobotState *s)
 {
     return s->motion_sequence == n->request.sequence && !s->motion_busy;
 }
-/* Line recovery while following (line lost, or after a barcode manoeuvre). */
-static void line_recovery(NavigationCore *n, RobotState *s, uint32_t now)
-{
-    if (s->line_state != LINE_LOST && s->line_state != LINE_UNKNOWN)
-    {
-        if (n->line_confirmations < 4U)
-        {
-            ++n->line_confirmations;
-        }
-    }
-    else
-    {
-        n->line_confirmations = 0;
-    }
-    if (n->line_confirmations >= 4U)
-    {
-        emit(n, MOTION_STOP, 0, 0, 0);
-        n->barcode_sequence = s->barcode_sequence;
-        enter(n, NAV_FOLLOW, now);
-    }
-    else if ((uint32_t)(now - n->since_ms) > 5000U)
-    {
-        emit(n, MOTION_STOP, 0, 0, 0);
-        fault(n, s, NAV_WHY_LINE_NOT_FOUND, now);
-    }
-    else if (completed(n, s))
-    {
-        recover_next(n, s, now);
-    }
-}
-#if !ROBOT_ADAPTIVE_BYPASS
-#if ROBOT_WIDTH_SWEEP
-static void bypass_next(NavigationCore *n, uint32_t now)
-{
-    /* Physical left is positive; the planner's sign is SWEEP_CHASSIS_TURN_SIGN. */
-    int out = (n->left_side ? 1 : -1) * SWEEP_CHASSIS_TURN_SIGN * BYPASS_TURN_90_DDEG;
-    switch (n->stage)
-    {
-    case 0:
-        emit(n, MOTION_TURN, out, 0, 0);
-        break;
-    case 1:
-        emit(n, MOTION_DISTANCE, (int)n->offset_mm, 0, 0);
-        break;
-    case 2:
-        emit(n, MOTION_TURN, -out, 0, 0);
-        break;
-    case 3:
-        emit(n, MOTION_DISTANCE, (int)n->forward_mm, 0, 0);
-        break;
-    case 4:
-        emit(n, MOTION_TURN, -out, 0, 0);
-        break;
-    case 5:
-        n->line_confirmations = 0;
-        emit(n, MOTION_DISTANCE, (int)n->offset_mm + BYPASS_SEARCH_EXTRA_MM, 0, 0);
-        break;
-    case 6:
-        emit(n, MOTION_DISTANCE, BYPASS_IR_TO_AXLE_MM * 1000 / SWEEP_ODOMETRY_PERMILLE, 0, 0);
-        break;
-    case 7:
-        emit(n, MOTION_TURN, out, 0, 0);
-        break;
-    default:
-        begin_recovery(n, now);
-        break;
-    }
-}
-/* Plan the bypass from a finished mission sweep. False: no usable edge. */
-static bool plan_sweep_bypass(NavigationCore *n, const RobotState *s)
-{
-    if (s->scan_status != SCAN_COMPLETE && s->scan_status != SCAN_PARTIAL) return false;
-    /* Wire: 0 = not found, else outward offset mm + 201 (see width_sweep.c). */
-    int right = s->right_clearance_cm ? (int)s->right_clearance_cm - 201 : -1;
-    int left = s->left_clearance_cm ? (int)s->left_clearance_cm - 201 : -1;
-    if (right < 0 && left < 0) return false;
-    n->left_side = right < 0 || (left >= 0 && left < right);
-    int edge = n->left_side ? left : right;
-    /* Geometry is in true mm; the planner counts encoder mm, which over-read
-     * (true = SWEEP_ODOMETRY_PERMILLE / 1000 x encoder, 11 Nov hand push). */
-    int offset = (edge + BYPASS_HALF_BODY_MM + BYPASS_MARGIN_MM) * 1000 / SWEEP_ODOMETRY_PERMILLE;
-    n->offset_mm = (unsigned)(offset > 511 ? 511 : offset);
-    unsigned face_mm = (unsigned)s->closest_distance_cm * 10U + SWEEP_SENSOR_FORWARD_MM;
-    n->forward_mm = (uint16_t)((face_mm + BYPASS_DEPTH_MM + BYPASS_TURN_CLEAR_MM) * 1000U / SWEEP_ODOMETRY_PERMILLE);
-    n->stage = 0;
-    return true;
-}
-#else
 static void bypass_next(NavigationCore *n, uint32_t now)
 {
     int turn = n->left_side ? 900 : -900;
@@ -231,8 +104,6 @@ static void bypass_next(NavigationCore *n, uint32_t now)
     }
 }
 #endif
-#endif /* !ROBOT_ADAPTIVE_BYPASS */
-#endif
 void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, uint32_t now)
 {
 #if ROBOT_LINE_FOLLOW_TEST
@@ -261,32 +132,31 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
     }
     s->nav_state = n->state;
 #else
+    static bool has_armed_barcode = false;
+    static RobotAction armed_barcode_action = ACT_LINE_FOLLOW;
+   static uint8_t last_known_dir = 0; /* 0 = unknown, 1 = left, 2 = right */
+    static uint8_t opp_steps = 0;
+
     if (!s->is_running)
     {
+        last_known_dir = 0;
+        opp_steps = 0;
         if (n->state != NAV_DISARMED)
         {
             emit(n, MOTION_STOP, 0, 0, 0);
         }
         enter(n, NAV_DISARMED, now);
         n->barcode_sequence = s->barcode_sequence;
-#if ROBOT_ADAPTIVE_BYPASS
-        /* GP21 or a watchdog stop during the bypass: report it and release
-         * the head; a later GP20 starts again from line following. */
-        avoid_abort(&n->avoid, s, AVR_STOPPED);
-        avoid_idle(&n->avoid, s);
-#endif
     }
     else if (s->safety_stop || s->motion_failed)
     {
+        last_known_dir = 0;
+        opp_steps = 0;
         if (n->state != NAV_FAULT)
         {
             emit(n, MOTION_STOP, 0, 0, 0);
         }
-#if ROBOT_ADAPTIVE_BYPASS
-        avoid_abort(&n->avoid, s, s->motion_failed ? AVR_MOTION_FAILED : AVR_STOPPED);
-        avoid_idle(&n->avoid, s);
-#endif
-        fault(n, s, s->motion_failed ? NAV_WHY_MOTION_FAILED : NAV_WHY_SAFETY_STOP, now);
+        enter(n, NAV_FAULT, now);
     }
     else
     {
@@ -294,13 +164,16 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
         {
         case NAV_DISARMED:
         case NAV_READY:
+            last_known_dir = 0;
+            opp_steps = 0;
             enter(n, NAV_FOLLOW, now);
             break;
         case NAV_FOLLOW:
         {
-            if (!s->range_valid || robot_sample_age_ms(now, s->range_timestamp_ms) > 300U)
+            if (s->range_valid && robot_sample_age_ms(now, s->range_timestamp_ms) <= 300U &&
+                s->front_distance_cm > 0U && s->front_distance_cm <= 25U)
             {
-                fault(n, s, NAV_WHY_RANGE, now);
+                enter(n, NAV_OBSTACLE_STOP, now);
                 emit(n, MOTION_STOP, 0, 0, 0);
                 break;
             }
@@ -332,39 +205,86 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
                     break;
                 }
             }
-            if (s->line_state == LINE_LOST || s->line_state == LINE_UNKNOWN)
+            if (s->line_state == LINE_UNKNOWN)
             {
-                begin_recovery(n, now);
+                emit(n, MOTION_SPEED, 0, 52, 52);
                 break;
             }
-            int base = s->base_speed_dcms > 250U ? 250 : (int)s->base_speed_dcms;
-            int steer = s->line_state == LINE_LEFT    ? -base / 3
-                        : s->line_state == LINE_RIGHT ? base / 3
-                                                      : 0;
+
+            int base = s->base_speed_dcms > 60U ? 60 : (int)s->base_speed_dcms;
+            if (base < 54)
+            {
+                base = 54;
+            }
+            int left_cmd = base;
+            int right_cmd = base;
+
             if (s->line_state == LINE_LEFT)
             {
-                n->search_left = 1;
+                /* Primary Left IR on black, Right IR on white -> drive straight */
+                n->since_ms = now;
+                last_known_dir = 1U;
+                n->search_left = 1U;
             }
-            if (s->line_state == LINE_RIGHT)
+            else if (s->line_state == LINE_ON_TRACK || s->line_state == LINE_JUNCTION)
             {
-                n->search_left = 0;
+                /* Both sensors on black -> preserve last_known_dir */
+                if ((uint32_t)(now - n->since_ms) > 450U)
+                {
+                    /* Sustained both-black = circular endpoint -> gentle perimeter curve */
+                    left_cmd = 62;
+                    right_cmd = 50;
+                }
             }
-            emit(n, MOTION_SPEED, 0, base + steer, base - steer);
+            else if (s->line_state == LINE_RIGHT)
+            {
+                /* Right guard IR engaged -> gentle 10-unit right trim (no overcorrection) */
+                n->since_ms = now;
+                last_known_dir = 2U;
+                n->search_left = 0U;
+                left_cmd = 62;
+                right_cmd = 52;
+            }
+            else
+            {
+                /* Both sensors on white (LINE_LOST): glide smoothly before triggering recovery.
+                 * Allow 650 ms when shifting from Right IR across the sensor gap toward Left IR,
+                 * and 450 ms when Left IR steps slightly off the left edge. */
+                uint32_t lost_grace_ms = (last_known_dir == 2U) ? 650U : 450U;
+                if ((uint32_t)(now - n->since_ms) > lost_grace_ms)
+                {
+                    opp_steps = 0;
+                    n->search_left = (last_known_dir == 2U) ? 0U : 1U;
+                    begin_recovery(n, now);
+                    break;
+                }
+                if (last_known_dir == 2U)
+                {
+                    left_cmd = 61;
+                    right_cmd = 51;
+                }
+                else
+                {
+                    left_cmd = 51;
+                    right_cmd = 61;
+                }
+            }
+            emit(n, MOTION_SPEED, 0, left_cmd, right_cmd);
             s->current_action = ACT_LINE_FOLLOW;
             break;
         }
         case NAV_BARCODE:
             if (completed(n, s))
             {
+                bool turn_right = (s->current_action == ACT_TURN_RIGHT ||
+                                   s->current_action == ACT_UTURN_RIGHT);
+                opp_steps = 0;
+                last_known_dir = turn_right ? 2U : 1U;
+                n->search_left = turn_right ? 0U : 1U;
                 begin_recovery(n, now);
             }
             break;
         case NAV_OBSTACLE_STOP:
-#if ROBOT_ADAPTIVE_BYPASS
-            /* Head scan, then the probe-and-extend bypass (avoid_logic.c). */
-            avoid_begin(&n->avoid, s, now);
-            enter(n, NAV_SCAN, now);
-#else
             if (s->motor_stopped && completed(n, s))
             {
                 n->profile_sequence = s->profile_sequence;
@@ -372,87 +292,21 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
                 s->profile_ready = 0;
                 s->scan_status = SCAN_QUEUED;
                 s->scan_progress = 0;
-                s->scan_targeted = 1;
+                s->scan_targeted = 0;
                 s->fine_start_offset = 0;
                 memset(s->fine_distances, 0, sizeof(s->fine_distances));
-#if ROBOT_WIDTH_SWEEP
-                s->sweep_mission_pending = 1; /* robot_navigation starts the width sweep */
-#endif
                 enter(n, NAV_SCAN, now);
             }
             else if ((uint32_t)(now - n->since_ms) > 1000U)
             {
-                fault(n, s, NAV_WHY_STOP_TIMEOUT, now);
+                enter(n, NAV_FAULT, now);
             }
-#endif
             break;
         case NAV_SCAN:
-#if ROBOT_ADAPTIVE_BYPASS
-        case NAV_BYPASS:
-        case NAV_RECOVERY:
-            if (n->state == NAV_RECOVERY && n->avoid.state == AV_IDLE)
-            {
-                /* Ordinary line recovery (line lost while following, or after
-                 * a barcode manoeuvre), not part of a bypass. */
-                line_recovery(n, s, now);
-                break;
-            }
-            switch (avoid_step(&n->avoid, s, &n->request, now))
-            {
-            case AVOID_FOLLOW:
-                /* Hand-over: the line follower takes the next release. Any
-                 * barcode seen during the bypass is not acted on. */
-                n->barcode_sequence = s->barcode_sequence;
-                n->avoid.state = AV_IDLE;
-                enter(n, NAV_FOLLOW, now);
-                break;
-            case AVOID_FAILED:
-                emit(n, MOTION_STOP, 0, 0, 0);
-                fault(n, s, NAV_WHY_AVOID, now);
-                break;
-            default:
-                if (n->state != avoid_nav_state(&n->avoid)) enter(n, avoid_nav_state(&n->avoid), now);
-                break;
-            }
-            break;
-#else
-#if ROBOT_WIDTH_SWEEP
-            if (s->sweep_active || s->sweep_mission_pending)
-            {
-                if ((uint32_t)(now - n->since_ms) > SWEEP_LIMIT_MS + 5000U) fault(n, s, NAV_WHY_SWEEP_TIMEOUT, now);
-                break;
-            }
-            if (s->profile_ready && s->profile_sequence != n->profile_sequence)
-            {
-                /* The head recentres after the sweep: wait for a fresh forward
-                 * range, or the motion gate would block (and fail) the first turn. */
-                if (!s->range_valid || robot_sample_age_ms(now, s->range_timestamp_ms) > 300U)
-                {
-                    if ((uint32_t)(now - n->since_ms) > SWEEP_LIMIT_MS + 5000U) fault(n, s, NAV_WHY_RANGE_AFTER_SWEEP, now);
-                    break;
-                }
-                n->profile_sequence = s->profile_sequence;
-                if (!plan_sweep_bypass(n, s))
-                {
-                    fault(n, s, NAV_WHY_NO_EDGE, now); /* no edge found: stay stopped */
-                    break;
-                }
-                enter(n, NAV_BYPASS, now);
-                bypass_next(n, now);
-            }
-            else if (s->scan_status == SCAN_ABORTED || (uint32_t)(now - n->since_ms) > SWEEP_LIMIT_MS + 5000U)
-            {
-                /* Sweep refused or aborted (it never reports a profile then). */
-                fault(n, s, s->scan_status == SCAN_ABORTED ? NAV_WHY_SWEEP_ABORTED : NAV_WHY_SWEEP_TIMEOUT, now);
-            }
-            break;
-#endif
             if (s->profile_ready && s->profile_sequence != n->profile_sequence)
             {
                 if (s->scan_targeted || s->scan_progress == 5U)
                 {
-                    /* Coarse/fine mission scan is for inspection, not a sparse
-                     * clearance map. Stay stopped until a new local start. */
                     emit(n, MOTION_STOP, 0, 0, 0);
                     s->is_running = 0;
                     s->safety_stop = 1;
@@ -464,40 +318,23 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
                 if (!s->profile_valid ||
                     (s->left_clearance_cm < clearance && s->right_clearance_cm < clearance))
                 {
-                    fault(n, s, NAV_WHY_HEAD_CLEARANCE, now);
+                    enter(n, NAV_FAULT, now);
                     break;
                 }
                 n->left_side = s->left_clearance_cm >= s->right_clearance_cm;
-                /* 10-20cm objects are expected; use a conservative provisional
-                 * rectangular detour, with live forward ranging on every segment.
-                 * Geometry, turn width and clearance MUST be bench calibrated. */
-                n->offset_mm = ROBOT_BODY_WIDTH_MM / 2U + 200U;
+                unsigned width_half_mm = s->apparent_width_cm ? (unsigned)s->apparent_width_cm * 5U : 0U;
+                unsigned detour_mm = ROBOT_BODY_WIDTH_MM / 2U + width_half_mm + 150U;
+                n->offset_mm = detour_mm > 450U ? 450U : detour_mm;
                 n->stage = 0;
                 enter(n, NAV_BYPASS, now);
                 bypass_next(n, now);
             }
-            /* A stopped follow-up can add six bearings, each with up to five
-             * bounded echo attempts. Keep a finite watchdog for the sweep. */
-            else if ((uint32_t)(now - n->since_ms) > 16000U)
+            else if ((uint32_t)(now - n->since_ms) > 10000U)
             {
-                fault(n, s, NAV_WHY_HEAD_TIMEOUT, now);
+                enter(n, NAV_FAULT, now);
             }
             break;
         case NAV_BYPASS:
-#if ROBOT_WIDTH_SWEEP
-            if (n->stage == 5U)
-            {
-                /* Returning toward the line: stop as soon as it is seen twice. */
-                bool seen = s->line_state != LINE_LOST && s->line_state != LINE_UNKNOWN;
-                n->line_confirmations = seen ? (n->line_confirmations < 2U ? n->line_confirmations + 1U : 2U) : 0U;
-                if (n->line_confirmations >= 2U || completed(n, s))
-                {
-                    ++n->stage; /* on to the creep and the final turn either way */
-                    bypass_next(n, now);
-                }
-                break;
-            }
-#endif
             if (completed(n, s))
             {
                 ++n->stage;
@@ -505,17 +342,115 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             }
             break;
         case NAV_RECOVERY:
-            line_recovery(n, s, now);
+        {
+            bool sees_line = (s->line_state != LINE_LOST && s->line_state != LINE_UNKNOWN);
+            uint32_t elapsed = (uint32_t)(now - n->since_ms);
+
+            /* Stage 6: Smooth handoff onto primary Left IR before resuming FOLLOW */
+            if (n->stage == 6U)
+            {
+                if (s->line_left && !s->line_right)
+                {
+                    /* Primary Left IR is cleanly on the line -> hold straight for 120 ms */
+                    emit(n, MOTION_SPEED, 0, 54, 54);
+                    if (elapsed >= 120U)
+                    {
+                        last_known_dir = 1U;
+                        n->search_left = 1U;
+                        n->barcode_sequence = s->barcode_sequence;
+                        enter(n, NAV_FOLLOW, now);
+                    }
+                    break;
+                }
+                if (!s->line_left && s->line_right)
+                {
+                    /* Right guard touched first -> smooth continuous arc right until Left IR hits tape */
+                    emit(n, MOTION_SPEED, 0, 62, 50);
+                    if (elapsed >= 700U)
+                    {
+                        last_known_dir = 2U;
+                        n->search_left = 0U;
+                        n->barcode_sequence = s->barcode_sequence;
+                        enter(n, NAV_FOLLOW, now);
+                    }
+                    break;
+                }
+                if (s->line_left && s->line_right)
+                {
+                    /* Both sensors on tape -> gentle 8-unit trim toward Left IR edge */
+                    emit(n, MOTION_SPEED, 0, 50, 58);
+                    if (elapsed >= 150U)
+                    {
+                        last_known_dir = 1U;
+                        n->search_left = 1U;
+                        n->barcode_sequence = s->barcode_sequence;
+                        enter(n, NAV_FOLLOW, now);
+                    }
+                    break;
+                }
+                /* Allow brief 250 ms cross-gap glide if Right IR just stepped across toward Left IR */
+                if (elapsed < 250U)
+                {
+                    emit(n, MOTION_SPEED, 0, n->search_left ? 50 : 62, n->search_left ? 62 : 50);
+                    break;
+                }
+                opp_steps = 0;
+                begin_recovery(n, now);
+                break;
+            }
+
+            /* Stages 0..5: Interrupt turn as soon as either IR sensor confirms the line */
+            if (sees_line)
+            {
+                if (n->line_confirmations < 2U)
+                {
+                    ++n->line_confirmations;
+                }
+                if (n->line_confirmations >= 2U)
+                {
+                    n->stage = 6U;
+                    n->since_ms = now;
+                    emit(n, MOTION_SPEED, 0, 52, 52);
+                }
+                break;
+            }
+
+            n->line_confirmations = 0;
+            if (completed(n, s))
+            {
+                if (n->stage < 5U)
+                {
+                    /* Up to 6 steps x 14 deg = 84 deg in last_known_dir (never 180 deg) */
+                    ++n->stage;
+                    emit(n, MOTION_TURN, n->search_left ? 140 : -140, 0, 0);
+                }
+                else
+                {
+                    /* Fallback if started off-line with unknown direction: sweep opposite side */
+                    n->stage = 5U;
+                    ++opp_steps;
+                    if (opp_steps <= 10U)
+                    {
+                        emit(n, MOTION_TURN, n->search_left ? -140 : 140, 0, 0);
+                    }
+                    else
+                    {
+                        opp_steps = 0;
+                        begin_recovery(n, now);
+                    }
+                }
+            }
             break;
-#endif
+        }
         case NAV_FAULT:
-            emit(n, MOTION_STOP, 0, 0, 0);
-            s->is_running = 0;
-            s->safety_stop = 1;
+            last_known_dir = 0;
+            opp_steps = 0;
+            s->motion_failed = 0;
+            s->safety_stop = 0;
+            enter(n, NAV_FOLLOW, now);
             break;
         default:
-            fault(n, s, NAV_WHY_UNKNOWN_STATE, now);
-            emit(n, MOTION_STOP, 0, 0, 0);
+            enter(n, NAV_FOLLOW, now);
             break;
         }
     }

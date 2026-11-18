@@ -17,36 +17,18 @@
 ################################################################################
 
 SMP ?= 0
+BUDDY4_IMU_TEST ?= 0
+ifneq ($(filter $(BUDDY4_IMU_TEST),0 1),$(BUDDY4_IMU_TEST))
+$(error BUDDY4_IMU_TEST must be 0 or 1)
+endif
 BUDDY1 ?= 0
+ifeq ($(BUDDY4_IMU_TEST),1)
+ifneq ($(BUDDY1),0)
+$(error BUDDY4_IMU_TEST requires BUDDY1=0)
+endif
+endif
 MQTT_MANUAL_TEST ?= 0
 LINE_FOLLOW_TEST ?= 0
-SERVO_WIDE_TRIAL ?= 0
-SERVO_RESTRICTED_TRIAL ?= 0
-BODY_SCAN ?= 0
-BODY_PWM_LIMIT ?= 25
-ifneq ($(filter $(BODY_PWM_LIMIT),25 35),$(BODY_PWM_LIMIT))
-$(error BODY_PWM_LIMIT must be 25 or 35)
-endif
-ifeq ($(BODY_SCAN)$(BODY_PWM_LIMIT),035)
-$(error BODY_PWM_LIMIT=35 requires a separate body-scan image)
-endif
-ifneq ($(filter $(BODY_SCAN),0 1 2),$(BODY_SCAN))
-$(error BODY_SCAN must be 0, 1 or 2)
-endif
-ifneq ($(BODY_SCAN),0)
-ifneq ($(SERVO_RESTRICTED_TRIAL)$(SERVO_WIDE_TRIAL)$(MQTT_MANUAL_TEST)$(LINE_FOLLOW_TEST),1000)
-$(error Body scanning requires only the restricted servo profile)
-endif
-endif
-ifneq ($(filter $(SERVO_WIDE_TRIAL),0 1),$(SERVO_WIDE_TRIAL))
-$(error SERVO_WIDE_TRIAL must be 0 or 1)
-endif
-ifneq ($(filter $(SERVO_RESTRICTED_TRIAL),0 1),$(SERVO_RESTRICTED_TRIAL))
-$(error SERVO_RESTRICTED_TRIAL must be 0 or 1)
-endif
-ifeq ($(SERVO_WIDE_TRIAL)$(SERVO_RESTRICTED_TRIAL),11)
-$(error Servo wide and restricted trials are mutually exclusive)
-endif
 ifneq ($(filter $(LINE_FOLLOW_TEST),0 1),$(LINE_FOLLOW_TEST))
 $(error LINE_FOLLOW_TEST must be 0 or 1)
 endif
@@ -83,6 +65,17 @@ CONSOLE ?= uart
 # the qualified release; WIFI=cyw43 adds the core-0-owned polling service and
 # its Pico SDK 2.2.0 driver subset.
 WIFI ?= none
+ifeq ($(BUDDY4_IMU_TEST),1)
+ifneq ($(WIFI),none)
+$(error BUDDY4_IMU_TEST requires WIFI=none)
+endif
+ifeq ($(LINE_FOLLOW_TEST),1)
+$(error BUDDY4_IMU_TEST and LINE_FOLLOW_TEST are mutually exclusive)
+endif
+ifeq ($(MQTT_MANUAL_TEST),1)
+$(error BUDDY4_IMU_TEST and MQTT_MANUAL_TEST are mutually exclusive)
+endif
+endif
 ifneq ($(filter $(WIFI),none cyw43),$(WIFI))
 $(error Unknown WIFI '$(WIFI)'; use none or cyw43)
 endif
@@ -241,6 +234,9 @@ endif
 # only the banner in the log revealed it.
 #
 EXE_FILE := mtk3pico_smp$(SMP)_$(CONSOLE)$(WIFI_SUFFIX)
+ifeq ($(BUDDY4_IMU_TEST),1)
+EXE_FILE := $(EXE_FILE)_imu_test
+endif
 
 GCC := arm-none-eabi-gcc
 AS := arm-none-eabi-gcc
@@ -278,11 +274,12 @@ CFLAGS := -mcpu=cortex-m0plus -mthumb -ffreestanding\
     -MMD -MP \
     -mfloat-abi=soft \
 
+CFLAGS += -DROBOT_BUDDY4_IMU_TEST=$(BUDDY4_IMU_TEST)
+ifeq ($(BUDDY4_IMU_TEST),1)
+# IMU-only diagnostic profile; never starts motors or navigation.
+CFLAGS += -DROBOT_OFFLINE_TEST=1 -DROBOT_WHEEL_SPEED_TEST=0
+endif
 CFLAGS += -DBUDDY1=$(BUDDY1) -DROBOT_MQTT_MANUAL_TEST=$(MQTT_MANUAL_TEST) -DROBOT_LINE_FOLLOW_TEST=$(LINE_FOLLOW_TEST) -I"../app_program"
-CFLAGS += -DROBOT_SERVO_WIDE_TRIAL=$(SERVO_WIDE_TRIAL)
-CFLAGS += -DROBOT_SERVO_RESTRICTED_TRIAL=$(SERVO_RESTRICTED_TRIAL)
-CFLAGS += -DROBOT_BODY_SCAN=$(BODY_SCAN)
-CFLAGS += -DROBOT_BODY_SCAN_PWM_LIMIT=$(BODY_PWM_LIMIT)
 
 ASFLAGS := -mcpu=cortex-m0plus -mthumb -ffreestanding\
     -x assembler-with-cpp \
@@ -330,7 +327,7 @@ endif
 # before any recipe executes.
 ################################################################################
 
-PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)-buddy1$(BUDDY1)-manual$(MQTT_MANUAL_TEST)-line$(LINE_FOLLOW_TEST)-servowide$(SERVO_WIDE_TRIAL)-servorestricted$(SERVO_RESTRICTED_TRIAL)-body$(BODY_SCAN)-bodypwm$(BODY_PWM_LIMIT)
+PROFILE_ID := smp$(SMP)-$(CONSOLE)-wifi$(WIFI)-join$(WIFI_JOIN)-netif$(WIFI_NETIF)-static$(WIFI_STATIC)-dhcp$(WIFI_DHCP)-dns$(WIFI_DNS)-udp$(WIFI_UDP)-tcp$(WIFI_TCP)-bulk$(WIFI_TCPBULK)-buddy1$(BUDDY1)-manual$(MQTT_MANUAL_TEST)-line$(LINE_FOLLOW_TEST)-imutest$(BUDDY4_IMU_TEST)
 PROFILE_FILE := .build_profile
 
 ifneq ($(strip $(shell cat $(PROFILE_FILE) 2>/dev/null)),$(PROFILE_ID))

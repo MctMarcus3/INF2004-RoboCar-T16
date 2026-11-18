@@ -329,4 +329,4 @@ offline mode deliberately provides no dashboard connection.
 - [Encoder implementation, calibration and speed control](docs/ENCODERS_AND_SPEED.md)
 - [Minimum-bit ranges, packing and synchronization](docs/MINIMUM_BITS.md)
 - [Toolchain, SDK and underlying RP2040 port](docs/GETTING_STARTED.md)
-- [IMU integration](BUDDY4_INTEGRATION.md)
+- [IMU implementation and validation](docs/BUDDY4_IMPLEMENTATION.md)

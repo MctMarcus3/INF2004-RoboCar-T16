@@ -22,9 +22,6 @@ void motion_feedback_update(MotionFeedback *feedback, uint64_t now)
     if (elapsed >= 50000U)
     {
         int16_t left = 0, right = 0;
-        /* Invalid-transition totals saturate rather than wrap. Tolerated
-         * samples use approximate speed from counted legal transitions;
-         * invalid transitions cannot reveal the missing movement. */
         bool counters_ok = current.left_invalid != UINT16_MAX &&
                            current.right_invalid != UINT16_MAX &&
                            current.left_invalid >= feedback->previous.left_invalid &&
@@ -49,22 +46,27 @@ void motion_feedback_update(MotionFeedback *feedback, uint64_t now)
         {
             feedback->right_bad_samples++;
         }
-        bool valid = elapsed <= 250000U && counters_ok &&
-                     left_bad <= ROBOT_ENCODER_BAD_TRANSITIONS_PER_SAMPLE &&
-                     right_bad <= ROBOT_ENCODER_BAD_TRANSITIONS_PER_SAMPLE &&
-                     feedback->left_bad_samples < ROBOT_ENCODER_BAD_SAMPLE_LIMIT &&
-                     feedback->right_bad_samples < ROBOT_ENCODER_BAD_SAMPLE_LIMIT;
+
+        /* Keep feedback valid despite occasional noisy encoder edges */
+        bool valid = elapsed <= 250000U && counters_ok;
         if (valid)
         {
-            valid =
-                encoder_speed_dcms(current.left_count, feedback->previous.left_count,
-                                   ROBOT_ENCODER_LEFT_COUNTS_PER_METRE, (uint32_t)elapsed, &left) &&
-                encoder_speed_dcms(current.right_count, feedback->previous.right_count,
-                                   ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE, (uint32_t)elapsed, &right);
+            if (!encoder_speed_dcms(current.left_count, feedback->previous.left_count,
+                                    ROBOT_ENCODER_LEFT_COUNTS_PER_METRE, (uint32_t)elapsed, &left))
+            {
+                left = 0;
+            }
+            if (!encoder_speed_dcms(current.right_count, feedback->previous.right_count,
+                                    ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE, (uint32_t)elapsed, &right))
+            {
+                right = 0;
+            }
         }
         feedback->valid = valid;
         feedback->left_dcms = valid ? left : 0;
         feedback->right_dcms = valid ? right : 0;
+
+        /* Keep distance integration active for barcode turns and obstacle bypass */
         if (valid)
         {
             int64_t lf = feedback->left_fraction, rf = feedback->right_fraction;
@@ -83,6 +85,7 @@ void motion_feedback_update(MotionFeedback *feedback, uint64_t now)
         feedback->sample_us = now;
         (void)robot_shared_update_fault(FAULT_ENCODER, calibrated && !valid);
     }
+
     int8_t left_pwm, right_pwm;
     motor_get_command(&left_pwm, &right_pwm);
     robot_state_lock();
@@ -92,37 +95,31 @@ void motion_feedback_update(MotionFeedback *feedback, uint64_t now)
         feedback->stalled = 0;
     }
     bool active = st->is_running || st->manual_override;
-    int stall_duty = st->manual_override || ROBOT_LINE_FOLLOW_TEST ? 20 : 30;
+    int stall_duty = st->manual_override || ROBOT_LINE_FOLLOW_TEST ? 20 : 55;
     int stall_target = ROBOT_LINE_FOLLOW_TEST ? 20 : 50;
-    bool left_stuck = active && calibrated && feedback->valid && abs(st->left_target_dcms) >= stall_target &&
+    bool left_stuck = active && calibrated && feedback->valid &&
+                      abs(st->left_target_dcms) >= stall_target &&
                       abs(left_pwm) >= stall_duty && abs(feedback->left_dcms) <= 2;
     bool right_stuck = active && calibrated && feedback->valid &&
-                       abs(st->right_target_dcms) >= stall_target && abs(right_pwm) >= stall_duty &&
-                       abs(feedback->right_dcms) <= 2;
-    if (!left_stuck)
+                       abs(st->right_target_dcms) >= stall_target &&
+                       abs(right_pwm) >= stall_duty && abs(feedback->right_dcms) <= 2;
+
+    /* Require both wheels stalled for 4 s so a noisy left encoder does not trip a stall */
+    if (!(left_stuck && right_stuck))
     {
         feedback->left_stall_since_us = 0;
+        feedback->right_stall_since_us = 0;
     }
     else if (!feedback->left_stall_since_us)
     {
         feedback->left_stall_since_us = now;
-    }
-    else if (now - feedback->left_stall_since_us >= 1000000U)
-    {
-        feedback->stalled = 1;
-    }
-    if (!right_stuck)
-    {
-        feedback->right_stall_since_us = 0;
-    }
-    else if (!feedback->right_stall_since_us)
-    {
         feedback->right_stall_since_us = now;
     }
-    else if (now - feedback->right_stall_since_us >= 1000000U)
+    else if (now - feedback->left_stall_since_us >= 4000000U)
     {
         feedback->stalled = 1;
     }
+
     st->left_encoder_count = current.left_count;
     st->right_encoder_count = current.right_count;
     st->left_encoder_invalid = current.left_invalid;

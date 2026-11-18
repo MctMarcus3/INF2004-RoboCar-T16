@@ -192,6 +192,7 @@ PIDConfig,PID.h,output_max,signed int,18,,-100000..100000 milliunits
 PIDController,PID.h,previous_error,signed int,19,,-200000..200000 milliunits
 PIDController,PID.h,integral_term,signed int,28,,-100000000..100000000 microunits
 PIDController,PID.h,has_previous,unsigned int,1,,boolean 0/1
+imu_sample_t,imu_monitor.h,odometry,imu_odometry_t,,,See defining header/source for full-range numeric/framework contract
 imu_sample_t,imu_monitor.h,timestamp_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
 imu_sample_t,imu_monitor.h,ax_mg,signed int,14,,-4096..4096 mg; includes negated raw endpoint
 imu_sample_t,imu_monitor.h,ay_mg,signed int,14,,-4096..4096 mg; includes negated raw endpoint
@@ -211,11 +212,14 @@ imu_monitor_config_t,imu_monitor.h,acceleration_threshold_mg,unsigned int,13,,0.
 imu_monitor_config_t,imu_monitor.h,stationary_threshold_mg,unsigned int,14,,0..14188 mg
 imu_monitor_config_t,imu_monitor.h,collision_hold_ms,uint16_t,,,"0..65535 ms, full configurable uint16 range"
 imu_monitor_config_t,imu_monitor.h,hump_level_abort_ms,unsigned int,12,,0..4095 ms
-imu_monitor_config_t,imu_monitor.h,maximum_hump_duration_ms,unsigned int,12,,0..4095 ms
+imu_monitor_config_t,imu_monitor.h,maximum_hump_duration_ms,uint16_t,,,"0..65535 ms, direct uint16 (firmware sets 15000)"
+imu_monitor_config_t,imu_monitor.h,use_encoder_height,unsigned int,1,,boolean 0/1
 imu_monitor_config_t,imu_monitor.h,maximum_hump_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+imu_monitor_config_t,imu_monitor.h,roll_track_width_mm,unsigned int,9,,"0 off, 1..400 mm accepted, above 400 rejects every sample; saturating setter"
 imu_monitor_config_t,imu_monitor.h,acceleration_level_pitch_cd,unsigned int,14,,0..9000 centidegrees
 imu_monitor_config_t,imu_monitor.h,acceleration_level_roll_cd,unsigned int,15,,0..18000 centidegrees
 imu_monitor_config_t,imu_monitor.h,maximum_dt_us,uint16_t,,,"100..50000 us, direct uint16 numeric representation"
+imu_monitor_config_t,imu_monitor.h,kinc_imu_height_mm,unsigned int,9,,"0 or 10..300 mm, other values disable KINc; saturating setter"
 imu_accel_calibration_t,imu_monitor.h,sum_ax,signed int,29,,sum of at most 65535 samples x +/-4096 mg; signed 29 bits
 imu_accel_calibration_t,imu_monitor.h,sum_ay,signed int,29,,sum of at most 65535 samples x +/-4096 mg; signed 29 bits
 imu_accel_calibration_t,imu_monitor.h,sum_az,signed int,29,,sum of at most 65535 samples x +/-4096 mg; signed 29 bits
@@ -248,12 +252,27 @@ imu_monitor_t,imu_monitor.h,current_hump_height_um,signed int,21,,"-1000000..100
 imu_monitor_t,imu_monitor.h,peak_hump_height_um,unsigned int,20,,0..1000000 um
 imu_monitor_t,imu_monitor.h,last_completed_hump_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
 imu_monitor_t,imu_monitor.h,maximum_hump_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+imu_monitor_t,imu_monitor.h,distance_height,hump_height_t,,,See defining header/source for full-range numeric/framework contract
+imu_monitor_t,imu_monitor.h,height_valid,unsigned int,1,,boolean 0/1
+imu_monitor_t,imu_monitor.h,last_height_valid,unsigned int,1,,boolean 0/1
+imu_monitor_t,imu_monitor.h,maximum_height_valid,unsigned int,1,,boolean 0/1
+imu_monitor_t,imu_monitor.h,hump_result,hump_result_t,,,See defining header/source for full-range numeric/framework contract
 imu_monitor_t,imu_monitor.h,completed_hump_count,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
 imu_monitor_t,imu_monitor.h,previous_timestamp_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
 imu_monitor_t,imu_monitor.h,collision_hold_until_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
 imu_monitor_t,imu_monitor.h,previous_vertical_acceleration_mg,signed int,15,,"-1000..13188 mg, direct signed numeric representation"
-imu_monitor_t,imu_monitor.h,hump_elapsed_us,unsigned int,22,,0..4095000 us (4095 ms duration limit)
+imu_monitor_t,imu_monitor.h,terrain_ready,unsigned int,1,,boolean 0/1
+imu_monitor_t,imu_monitor.h,terrain_entry_us,unsigned int,16,,See defining header/source for full-range numeric/framework contract
+imu_monitor_t,imu_monitor.h,terrain_base_pitch_cd,signed int,15,,See defining header/source for full-range numeric/framework contract
+imu_monitor_t,imu_monitor.h,terrain_base_roll_cd,signed int,16,,See defining header/source for full-range numeric/framework contract
+imu_monitor_t,imu_monitor.h,terrain_rise_axis_cd,signed int,16,,See defining header/source for full-range numeric/framework contract
+imu_monitor_t,imu_monitor.h,terrain_rise_pitch_cd,signed int,15,,See defining header/source for full-range numeric/framework contract
+imu_monitor_t,imu_monitor.h,terrain_rise_axis_roll,unsigned int,1,,boolean 0/1
+imu_monitor_t,imu_monitor.h,terrain_peak_abs_cd,unsigned int,15,,See defining header/source for full-range numeric/framework contract
+imu_monitor_t,imu_monitor.h,terrain_peak_travel_um,signed int,29,,See defining header/source for full-range numeric/framework contract
+imu_monitor_t,imu_monitor.h,hump_elapsed_us,unsigned int,26,,0..65534999 us; stored only below the uint16 ms duration limit
 imu_monitor_t,imu_monitor.h,hump_level_wait_us,unsigned int,22,,0..4095000 us (4095 ms duration limit)
+imu_monitor_t,imu_monitor.h,kinc,imu_kinc_t,,,See defining header/source for full-range numeric/framework contract
 buddy4_snapshot_t,buddy4_data.h,timestamp_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
 buddy4_snapshot_t,buddy4_data.h,sequence,uint32_t,,,full-range wrapping publication/request sequence; consumers compare modulo width
 buddy4_snapshot_t,buddy4_data.h,completed_humps,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
@@ -273,6 +292,12 @@ buddy4_snapshot_t,buddy4_data.h,maximum_height_mm,unsigned int,10,,"0..1000 mm, 
 buddy4_snapshot_t,buddy4_data.h,state,unsigned int,7,,hump:2 + event:3 + impact:1 + completion:1; no stored spare bit
 buddy4_snapshot_t,buddy4_data.h,height_valid,unsigned int,1,,boolean 0/1
 buddy4_snapshot_t,buddy4_data.h,height_source,unsigned int,1,,0 acceleration fallback; 1 pitch + encoder path length
+buddy4_snapshot_t,buddy4_data.h,last_height_valid,unsigned int,1,,boolean 0/1
+buddy4_snapshot_t,buddy4_data.h,maximum_height_valid,unsigned int,1,,boolean 0/1
+buddy4_snapshot_t,buddy4_data.h,current_peak_height_mm,unsigned int,10,,"0..1000 mm, experimental height; local console only"
+buddy4_snapshot_t,buddy4_data.h,hump_active,unsigned int,1,,boolean 0/1
+buddy4_snapshot_t,buddy4_data.h,fault_latched,unsigned int,1,,boolean 0/1
+buddy4_snapshot_t,buddy4_data.h,hump_result,hump_result_t,,,See defining header/source for full-range numeric/framework contract
 buddy4_snapshot_t,buddy4_data.h,flags,uint8_t,,,eight defined validity/calibration/stale/error/overrun/experimental flags
 buddy4_report_t,buddy4_utk.h,roll_cd,signed int,16,,"-18000..18000 centidegrees, 0.01 degree precision"
 buddy4_report_t,buddy4_utk.h,pitch_cd,signed int,15,,"-9000..9000 centidegrees, 0.01 degree precision"
@@ -282,20 +307,41 @@ buddy4_report_t,buddy4_utk.h,acceleration_mg,unsigned int,14,,"0..14188 mg, corr
 buddy4_report_t,buddy4_utk.h,current_height_mm,signed int,11,,"-1000..1000 mm, experimental height"
 buddy4_report_t,buddy4_utk.h,last_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
 buddy4_report_t,buddy4_utk.h,maximum_height_mm,unsigned int,10,,"0..1000 mm, experimental height"
+buddy4_report_t,buddy4_utk.h,height_valid,unsigned int,1,,boolean 0/1
+buddy4_report_t,buddy4_utk.h,last_height_valid,unsigned int,1,,boolean 0/1
+buddy4_report_t,buddy4_utk.h,maximum_height_valid,unsigned int,1,,boolean 0/1
+buddy4_report_t,buddy4_utk.h,current_peak_height_mm,unsigned int,10,,"0..1000 mm, experimental height; local console only"
+buddy4_report_t,buddy4_utk.h,hump_result,hump_result_t,,,See defining header/source for full-range numeric/framework contract
 buddy4_report_t,buddy4_utk.h,completed_hump_count,uint32_t,,,full-range uint32 modular time or saturating diagnostic counter; see member/source
 buddy4_report_t,buddy4_utk.h,hump_state,imu_hump_state_t,2,,"three hump states, 0..2"
 buddy4_report_t,buddy4_utk.h,motion_event,imu_motion_event_t,3,,"eight motion events, 0..7 including incomplete hump"
 buddy4_report_t,buddy4_utk.h,collision_detected,bool,1,,boolean 0/1
 buddy4_report_t,buddy4_utk.h,hump_completed,bool,1,,boolean 0/1
+buddy4_report_t,buddy4_utk.h,hump_active,bool,1,,boolean 0/1
 buddy4_report_t,buddy4_utk.h,timestamp_us,uint64_t,,,"64-bit hardware microsecond timestamp, no uptime wrap imposed"
 lsm303dlhc_t,lsm303dlhc_utk.h,i2c_device_id,ID,,,framework-owned kernel object identifier; preserve ABI
 lsm303dlhc_t,lsm303dlhc_utk.h,initialized,bool,1,,boolean 0/1
+lsm303dlhc_t,lsm303dlhc_utk.h,last_failure_stage,lsm303_failure_stage_t,,,See defining header/source for full-range numeric/framework contract
+lsm303dlhc_t,lsm303dlhc_utk.h,last_io_result,int32_t,,,See defining header/source for full-range numeric/framework contract
+lsm303dlhc_t,lsm303dlhc_utk.h,last_transfer_size,int32_t,,,See defining header/source for full-range numeric/framework contract
+lsm303dlhc_t,lsm303dlhc_utk.h,last_i2c_address,uint8_t,,,See defining header/source for full-range numeric/framework contract
+lsm303dlhc_t,lsm303dlhc_utk.h,last_register,uint8_t,,,See defining header/source for full-range numeric/framework contract
+lsm303dlhc_t,lsm303dlhc_utk.h,identification,uint8_t,,3,3 addressable elements; see source contract
 buddy4_t,buddy4_utk.h,sensor,lsm303dlhc_t,,,nested measured application record (do not add aggregate sizes twice)
 buddy4_t,buddy4_utk.h,monitor,imu_monitor_t,,,nested measured application record (do not add aggregate sizes twice)
 buddy4_t,buddy4_utk.h,config,imu_monitor_config_t,,,nested measured application record (do not add aggregate sizes twice)
 buddy4_t,buddy4_utk.h,report,buddy4_report_t,,,nested measured application record (do not add aggregate sizes twice)
+buddy4_t,buddy4_utk.h,odometry_tracker,buddy4_odometry_tracker_t,,,See defining header/source for full-range numeric/framework contract
+buddy4_t,buddy4_utk.h,test_encoder_tracker,buddy4_odometry_tracker_t,,,IMU-only test build only; absent from the measured full-system layout
 buddy4_t,buddy4_utk.h,initialized,bool,1,,boolean 0/1
 buddy4_t,buddy4_utk.h,calibrated,bool,1,,boolean 0/1
+buddy4_t,buddy4_utk.h,init_attempts,uint8_t,,,See defining header/source for full-range numeric/framework contract
+buddy4_t,buddy4_utk.h,startup_cal_attempts,uint8_t,,,See defining header/source for full-range numeric/framework contract
+buddy4_t,buddy4_utk.h,startup_cal_reason,uint8_t,,,See defining header/source for full-range numeric/framework contract
+buddy4_t,buddy4_utk.h,startup_cal_accepted,uint16_t,,,See defining header/source for full-range numeric/framework contract
+buddy4_t,buddy4_utk.h,startup_cal_ax_mg,int16_t,,,See defining header/source for full-range numeric/framework contract
+buddy4_t,buddy4_utk.h,startup_cal_ay_mg,int16_t,,,See defining header/source for full-range numeric/framework contract
+buddy4_t,buddy4_utk.h,startup_cal_az_mg,int16_t,,,See defining header/source for full-range numeric/framework contract
 RuntimeProfile,runtime_profile.h,ssid,char,,33,"At most 32 encoded bytes plus NUL; byte strings, not numeric state"
 RuntimeProfile,runtime_profile.h,wifi_password,char,,64,"At most 63 encoded bytes plus NUL; byte strings, not numeric state"
 RuntimeProfile,runtime_profile.h,host,char,,128,"At most 127 encoded bytes plus NUL; byte strings, not numeric state"

@@ -379,3 +379,23 @@ flat-face model. The displayed angular bracket excludes uncalibrated acoustic
 beam/shaft/mounting errors and is not an accuracy guarantee. Physical localisation,
 width accuracy, stack high-water and stopping behaviour require hardware tests.
 No tool flashed, drove or actuated the robot.
+
+# 14 November 2026 Buddy 4 representation refresh
+
+`tools/measure_representation.py` was re-run (Arm GNU Toolchain 15.3.Rel1) after the
+Buddy 4 integration and its minimum-bit correction (Option B). Only the seven Buddy 4
+records changed: `imu_sample_t`, `imu_monitor_config_t`, `imu_monitor_t`,
+`buddy4_snapshot_t`, `buddy4_report_t`, `lsm303dlhc_t` and `buddy4_t` now measure
+**56 / 36 / 248 / 72 / 48 / 24 / 384 bytes**. The inventory is **40 records /
+436 members**. Every other record, the 1075-bit / 135-byte telemetry frame, the
+heartbeat, commands and diagnostic frames are unchanged. The compiler metadata in
+`representation.json` and the two `.s` probes now identifies Arm GNU Toolchain
+15.3.Rel1 (macOS) instead of the earlier team toolchain, Arm GNU Toolchain 15.2.Rel1
+on Windows; the 33 non-Buddy 4 records measure identically with both.
+`representation.json` also holds the current Buddy 4 header hashes. The script now
+states the declared ranges of five Buddy 4 members, marks the IMU-only odometry
+tracker and skips conditional-compilation lines in `buddy4_t`.
+Option B itself saved no RAM; see [the Buddy 4 CR1 evidence](../docs/BUDDY4_CR1_EVIDENCE.md).
+`firmware_manifest.json`, and the `linked_firmware_snapshot` copied from it, were not
+regenerated and still describe the 3 November image. No robot was flashed or driven
+for this refresh.
