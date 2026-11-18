@@ -30,7 +30,7 @@ static void arm_mission_if_ready_locked(RobotState *s, const buddy4_snapshot_t *
     }
     if (ready_check.line_state == LINE_LOST)
     {
-        ready_check.line_state = LINE_LEFT;
+        ready_check.line_state = LINE_RIGHT;
     }
     unsigned blockers = robot_start_blockers(&ready_check, imu, ms);
     unsigned ignored =
@@ -198,29 +198,30 @@ void line_barcode_task(INT code, void *arg)
         char mark;
         bool decoded = barcode_poll(&mark);
         uint32_t now_ms = (uint32_t)(buddy4_time_us() / 1000U);
-        static uint32_t on_line_since_ms = 0;
+        static uint32_t armed_since_ms = 0;
         static uint32_t last_barcode_ms = 0;
 
         robot_state_lock();
         RobotState *s = robot_state_get();
-        bool on_line_now = s->is_running && s->nav_state == NAV_FOLLOW &&
-                           history.initialized && pair != 0U;
-        if (!on_line_now)
+        bool nav_active = s->is_running &&
+                          (s->nav_state == NAV_FOLLOW || s->nav_state == NAV_RECOVERY ||
+                           barcode_is_active());
+        if (!nav_active)
         {
-            on_line_since_ms = 0;
+            armed_since_ms = 0;
         }
-        else if (on_line_since_ms == 0)
+        else if (armed_since_ms == 0)
         {
-            on_line_since_ms = now_ms;
+            armed_since_ms = now_ms;
         }
-        bool confident_on_line = on_line_now && (uint32_t)(now_ms - on_line_since_ms) >= 250U;
+        bool confident_on_line = nav_active && (uint32_t)(now_ms - armed_since_ms) >= 100U;
         robot_state_unlock();
 
         barcode_set_confident(confident_on_line);
 
         robot_state_lock();
         s = robot_state_get();
-        if (decoded && (!confident_on_line || (uint32_t)(now_ms - last_barcode_ms) < 1200U))
+        if (decoded && (!confident_on_line || (uint32_t)(now_ms - last_barcode_ms) < 600U))
         {
             decoded = false;
         }
