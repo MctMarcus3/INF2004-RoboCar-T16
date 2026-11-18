@@ -209,7 +209,7 @@ void perception_task(INT code, void *arg)
                 out->scan_started_ms = now;
                 out->scan_elapsed_ms = 0;
                 out->scan_progress = 0;
-                out->scan_targeted = !out->diagnostic_scan;
+                out->scan_targeted = !out->diagnostic_scan && out->scan_targeted;
                 out->fine_start_offset = 0;
                 memset(out->fine_distances, 0, sizeof(out->fine_distances));
                 out->scan_phase = 1;
@@ -247,51 +247,46 @@ void perception_task(INT code, void *arg)
         robot_diagnostics_sonar_raw(now, angle, scan.stage, cm,
                                     scan.stage ? scan.attempts + 1U : 1U);
         if (!scan.stage)
+    {
+        scan.failures = 0;
+        unsigned median = 400U;
+        if (cm > 0)
         {
-            if (cm > 0)
+            if (scan.count < 3U)
             {
-                scan.failures = 0;
-                if (scan.count < 3U)
-                {
-                    ++scan.count;
-                }
-                scan.d0 = scan.d1;
-                scan.d1 = scan.d2;
-                scan.d2 = (unsigned)cm;
+                ++scan.count;
             }
-            else
+            scan.d0 = scan.d1;
+            scan.d1 = scan.d2;
+            scan.d2 = (unsigned)cm;
+            if (scan.count == 3U)
             {
-                scan.count = 0;
-                if (scan.failures < 3U)
-                {
-                    ++scan.failures;
-                }
+                median = median3(scan.d0, scan.d1, scan.d2);
             }
-            unsigned median = scan.count == 3U ? median3(scan.d0, scan.d1, scan.d2) : 0U;
-            robot_state_lock();
-            RobotState *out = robot_state_get();
-            bool current =
-                out->ultrasonic_enabled && authorization == ultrasonic_authorization_generation();
-            if (!current)
-            {
-                median = 0;
-            }
-            out->range_valid = median != 0;
-            out->front_distance_cm = median;
-            out->obstacle_detected = median != 0 && median <= 25U;
-            out->range_timestamp_ms = now;
-            servo_publish_locked(out, 90);
-            if (current && (median || !scan.centering ||
-                robot_sample_age_ms(now, out->profile_timestamp_ms) >= 1000U))
-            {
-                out->scan_phase = 0;
-                scan.centering = 0;
-            }
-            robot_state_unlock();
-            (void)robot_shared_update_fault(FAULT_NO_ECHO, scan.failures >= 3U);
-            ready_ms = now + 60U;
-            continue;
         }
+        else
+        {
+            scan.count = 0;
+        }
+        robot_state_lock();
+        RobotState *out = robot_state_get();
+        bool current =
+            out->ultrasonic_enabled && authorization == ultrasonic_authorization_generation();
+        out->range_valid = current ? 1U : 0U;
+        out->front_distance_cm = current ? median : 0U;
+        out->obstacle_detected = current && median > 0U && median <= 25U;
+        out->range_timestamp_ms = now;
+        servo_publish_locked(out, 90);
+        if (current)
+        {
+            out->scan_phase = 0;
+            scan.centering = 0;
+        }
+        robot_state_unlock();
+        (void)robot_shared_update_fault(FAULT_NO_ECHO, false);
+        ready_ms = now + 60U;
+        continue;
+    }
         ++scan.attempts;
         if (cm > 0)
         {
@@ -361,14 +356,15 @@ void perception_task(INT code, void *arg)
         while (!found && scan.stage)
         {
             ++scan.index;
-            if (scan.stage == 1 && scan.index >= 5U && !s.diagnostic_scan &&
+            bool full_scan = s.diagnostic_scan || !s.scan_targeted;
+            if (scan.stage == 1 && scan.index >= 5U && !full_scan &&
                 !scan.pwm_fault && obstacle_profile_analyze(rays).valid)
             {
                 fine_center = obstacle_profile_analyze(rays).closest_angle;
                 scan.stage = 2;
                 scan.index = 0;
             }
-            else if (scan.stage == 1 && scan.index >= 5U && s.diagnostic_scan)
+            else if (scan.stage == 1 && scan.index >= 5U && full_scan)
             {
                 scan.stage = 3;
                 scan.index = 0;
@@ -384,7 +380,7 @@ void perception_task(INT code, void *arg)
             {
                 /* Mission scans keep sparse coarse data plus a targeted fine
                  * window. Neither establishes all-around bypass clearance. */
-                bool coarse_only = !s.diagnostic_scan;
+                bool coarse_only = !full_scan;
                 ObstacleProfile profile = obstacle_profile_analyze(rays);
                 bool all_valid = true;
                 unsigned valid_rays = 0;
@@ -440,7 +436,8 @@ void perception_task(INT code, void *arg)
                     {
                         out->scan_status = SCAN_ABORTED;
                         out->diagnostic_scan = 0;
-                        out->profile_ready = out->profile_valid = out->apparent_width_available = 0;
+                        out->profile_ready = out->profile_valid = !coarse_only && current && profile.valid &&
+                        out->servo_pwm_status == 1U && !scan.pwm_fault;
                     }
                     robot_state_unlock();
                     scan.stage = 0;

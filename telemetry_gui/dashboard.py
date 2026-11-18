@@ -414,6 +414,8 @@ class Dashboard(QMainWindow):
         commands.addWidget(self.calibrate_button, 0, 4)
         commands.setColumnStretch(0, 1)
         layout.addLayout(commands)
+        self.mission_barcode_box = MissionAndBarcodeBox(self._publish_mission_or_barcode, self)
+        layout.addWidget(self.mission_barcode_box)
         layout.addWidget(bench)
         self.main_tabs.setCurrentIndex(self.setup_index)
         self.setup_toggle.setChecked(True)
@@ -646,6 +648,14 @@ class Dashboard(QMainWindow):
             payload = encode_command(self.command.currentText(), value_ms)
             result = self.client.publish(self.settings.command_topic, payload, qos=0, retain=False)
             self.log.appendPlainText(f"Diagnostic queued ({len(payload)} bytes, result {result.rc}); verify resulting telemetry")
+
+    def _publish_mission_or_barcode(self, payload, description):
+        if not self.client or not self.state.connected:
+            self.log.appendPlainText(f"{description} not sent: connect to the MQTT broker first.")
+            return False
+        result = self.client.publish(self.settings.command_topic, payload, qos=0, retain=False)
+        self.log.appendPlainText(f"{description}: queued ({len(payload)} B, 0x{payload.hex()}, rc={result.rc})")
+        return result.rc == 0
 
     def request_scan(self):
         now = time.monotonic()
@@ -1369,6 +1379,8 @@ class Dashboard(QMainWindow):
                                 session_id=data.get("session_id"), robot_uptime_ms=data.get("uptime_ms"),
                                 source="desktop_advisory")
         self.send.setEnabled(self.state.connected)
+        self.mission_barcode_box.set_connected(self.state.connected)
+        self.mission_barcode_box.update_telemetry(data, fresh)
         self.scan_request.update(data, fresh, self.state.received_at, now)
         scan_help = scan_blocker(data, fresh, age)
         if self.scan_request.pending and not scan_help:
@@ -1393,6 +1405,97 @@ class Dashboard(QMainWindow):
         self.closed = True
         event.accept()
 
+class MissionAndBarcodeBox(QGroupBox):
+    """ARM/STOP mission controls and live Code 39 barcode-to-action assignment."""
+
+    ACTION_CHOICES = (
+        ("Straight (Forward)", "STRAIGHT"),
+        ("Left (90° CCW)", "TURN_LEFT"),
+        ("Right (90° CW)", "TURN_RIGHT"),
+        ("U-Turn Left (180° CCW)", "UTURN_LEFT"),
+        ("U-Turn Right (180° CW)", "UTURN_RIGHT"),
+        ("Stop & Disarm", "STOP"),
+        ("Ignore / Line Follow", "LINE_FOLLOW"),
+    )
+
+    def __init__(self, send_payload_fn, parent=None):
+        super().__init__("Mission Control & Barcode Mapping", parent)
+        self._send_payload = send_payload_fn
+        self._mappings = {
+            "A": "TURN_LEFT",
+            "B": "TURN_RIGHT",
+            "C": "STRAIGHT",
+            "D": "UTURN_LEFT",
+            "E": "UTURN_RIGHT",
+            "S": "STOP",
+        }
+
+        box_layout = QVBoxLayout(self)
+        box_layout.setSpacing(6)
+
+        # Row 0: ARM / START and STOP / STANDBY
+        power_row = QHBoxLayout()
+        self.arm_button = QPushButton("ARM / START (Follow Line)")
+        self.arm_button.setObjectName("primary")
+        self.arm_button.clicked.connect(lambda: self._send_cmd("ARM_START"))
+        self.stop_button = QPushButton("STOP / STANDBY")
+        self.stop_button.clicked.connect(lambda: self._send_cmd("DISARM_STOP"))
+        power_row.addWidget(self.arm_button)
+        power_row.addWidget(self.stop_button)
+        box_layout.addLayout(power_row)
+
+        # Row 1: Barcode letter -> action mapping
+        map_row = QHBoxLayout()
+        map_row.addWidget(QLabel("Barcode Letter:"))
+        self.letter_combo = QComboBox()
+        # Exclude '*' because Code 39 reserves '*' as the start/stop frame symbol
+        self.letter_combo.addItems([ch for ch in wire.SYMBOLS if ch != "*"])
+        map_row.addWidget(self.letter_combo)
+
+        map_row.addWidget(QLabel("Action:"))
+        self.action_combo = QComboBox()
+        for label, code in self.ACTION_CHOICES:
+            self.action_combo.addItem(label, code)
+        map_row.addWidget(self.action_combo, 1)
+
+        self.assign_button = QPushButton("Assign Barcode")
+        self.assign_button.clicked.connect(self._assign_barcode)
+        map_row.addWidget(self.assign_button)
+        box_layout.addLayout(map_row)
+
+        # Row 2: Active mappings + last decoded barcode readout
+        self.summary_label = QLabel()
+        self.summary_label.setWordWrap(True)
+        self.summary_label.setObjectName("subtitle")
+        box_layout.addWidget(self.summary_label)
+        self._refresh_summary("NONE")
+
+    def set_connected(self, connected: bool):
+        self.arm_button.setEnabled(connected)
+        self.stop_button.setEnabled(connected)
+        self.assign_button.setEnabled(connected)
+
+    def update_telemetry(self, data: dict, fresh: bool):
+        last_code = data.get("code", "NONE") if fresh else "NONE"
+        self._refresh_summary(last_code)
+
+    def _send_cmd(self, name, arg=None):
+        payload = encode_command(name, arg)
+        self._send_payload(payload, name)
+
+    def _assign_barcode(self):
+        code = self.letter_combo.currentText()
+        action = self.action_combo.currentData()
+        payload = encode_command("MAP", {"code": code, "action": action})
+        if self._send_payload(payload, f"MAP *{code}* -> {action}"):
+            self._mappings[code] = action
+            self._refresh_summary()
+
+    def _refresh_summary(self, last_code=None):
+        if last_code is not None:
+            self._last_code = last_code
+        pairs = ", ".join(f"*{k}*={v}" for k, v in sorted(self._mappings.items()))
+        self.summary_label.setText(f"Last Barcode: *{getattr(self, '_last_code', 'NONE')}*  |  Mapped: {pairs}")
 
 def main():
     parser = argparse.ArgumentParser(description="CSC16 native binary MQTT telemetry viewer")

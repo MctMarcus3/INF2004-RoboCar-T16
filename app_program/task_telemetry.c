@@ -9,6 +9,7 @@
 #include "manual_test.h"
 #include "robot_scan.h"
 #include "robot_diagnostics.h"
+#include "robot_navigation.h"
 _Static_assert(ROBOT_FULL_BYTES == BUDDY1_SNAPSHOT_BYTES, "Wire snapshot size mismatch");
 
 void telemetry_mqtt_task(INT stacd, void *exinf)
@@ -29,24 +30,21 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
             {
                 break;
             }
-#if ROBOT_MQTT_MANUAL_TEST
-            if (size == MANUAL_COMMAND_BYTES)
+            if (size == 1 && (payload[0] == 0x10U || payload[0] == 0x14U))
             {
-                uint32_t stamp = (uint32_t)(buddy4_time_us() / 1000U);
-                bool accepted = robot_manual_receive_result(payload, (size_t)size,
-                    buddy1_session_id(), stamp) == MANUAL_RESULT_ACCEPTED;
-                uint16_t command_sequence = 0;
-                for (unsigned bit = 0; bit < 16U; ++bit)
+                if (payload[0] == 0x10U)
                 {
-                    command_sequence |=
-                        ((uint16_t)(payload[(37U + bit) / 8U] >> ((37U + bit) % 8U)) & 1U) << bit;
+                    robot_local_mission_start();
                 }
-                robot_diagnostics_command(stamp, 3U, (payload[0] >> 2U) & 7U, accepted ? 0U : 1U,
-                                          command_sequence);
-                buddy1_request_status(); /* Prompt durable result/armed-state acknowledgement. */
+                else
+                {
+                    robot_local_mission_stop();
+                }
+                robot_diagnostics_command((uint32_t)(buddy4_time_us() / 1000U), 0U,
+                                          (unsigned)(payload[0] >> 2U), 0U, 0U);
+                buddy1_request_status();
                 continue;
             }
-#endif
             RobotCommand command;
             if (!robot_command_decode(payload, (size_t)size, &command))
             {
@@ -63,16 +61,21 @@ void telemetry_mqtt_task(INT stacd, void *exinf)
                     outcome = robot_scan_request_locked(robot_state_get()) ? 0U : 3U;
                     robot_state_unlock();
                 }
-                else if (command.code == 2) {
+                else if (command.code == 2)
+                {
                     robot_state_lock();
-                    outcome = buddy4_calibration_request_locked(robot_state_get(),
-                        (uint32_t)(buddy4_time_us()/1000U)) ? 0U : 3U;
+                    outcome = buddy4_calibration_request_locked(
+                                  robot_state_get(), (uint32_t)(buddy4_time_us() / 1000U))
+                                  ? 0U
+                                  : 3U;
                     robot_state_unlock();
                 }
-                else if (command.code == 3) {
+                else if (command.code == 3)
+                {
                     robot_state_lock();
                     robot_auto_scan_configure_locked(robot_state_get(), command.auto_scan_enabled,
-                        command.auto_scan_period_offset, (uint32_t)(buddy4_time_us()/1000U));
+                                                     command.auto_scan_period_offset,
+                                                     (uint32_t)(buddy4_time_us() / 1000U));
                     robot_state_unlock();
                 }
                 buddy1_request_status();

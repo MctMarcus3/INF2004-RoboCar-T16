@@ -20,6 +20,9 @@ _debug_spec = importlib.util.spec_from_file_location("csc16_debug_protocol", FIR
 debug_wire = importlib.util.module_from_spec(_debug_spec)
 _debug_spec.loader.exec_module(debug_wire)
 
+SYMBOLS = wire.SYMBOLS
+ACTIONS = wire.ACTIONS
+encode_mapping = wire.encode_mapping
 
 
 def ascii_field(value, name, maximum, *, required=False):
@@ -128,8 +131,18 @@ def decode(payload, kind):
 
 
 def encode_command(name, value_ms=None):
-    if name not in ("REQUEST_STATUS", "REQUEST_SCAN", "SET_TELEMETRY_RATE", "SET_AUTO_SCAN", "CALIBRATE_IMU"):
-        raise ValueError("Only diagnostic/configuration commands are permitted")
+    allowed = (
+        "REQUEST_STATUS",
+        "REQUEST_SCAN",
+        "SET_TELEMETRY_RATE",
+        "SET_AUTO_SCAN",
+        "CALIBRATE_IMU",
+        "ARM_START",
+        "DISARM_STOP",
+        "MAP",
+    )
+    if name not in allowed:
+        raise ValueError("Unsupported command")
     if name == "SET_TELEMETRY_RATE":
         if type(value_ms) is not int or not 100 <= value_ms <= 10000:
             raise ValueError("Telemetry interval must be 100-10000 ms")
@@ -140,8 +153,11 @@ def encode_command(name, value_ms=None):
                 not 1000 <= value_ms["period_ms"] <= 60000 or value_ms["period_ms"] % 500):
             raise ValueError("Auto scan requires an enable flag and a 1–60 s interval in 0.5 s steps")
         return wire.encode_command(name, value_ms)
+    if name == "MAP":
+        if not isinstance(value_ms, dict) or set(value_ms) != {"code", "action"}:
+            raise ValueError("MAP requires code and action")
+        return wire.encode_mapping(value_ms["code"], value_ms["action"])
     return wire.encode_command(name)
-
 
 FAULT_NAMES = ((0, "Motor stall"), (1, "Encoder"), (2, "IMU"),
                (3, "No echo"), (4, "Wi-Fi loss"))

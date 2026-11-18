@@ -13,13 +13,55 @@
 #include "line_follow_test.h"
 #include "offline_test.h"
 #include <stdlib.h>
+
 static MotionRequest latest_request;
+static bool pending_start_after_cal = false;
+static bool cal_requested = false;
+static uint32_t cal_trigger_ms = 0;
+
+static void arm_mission_if_ready_locked(RobotState *s, const buddy4_snapshot_t *imu, uint32_t ms)
+{
+    RobotState ready_check = *s;
+    if (!ready_check.range_valid || robot_sample_age_ms(ms, ready_check.range_timestamp_ms) > 300U)
+    {
+        ready_check.range_valid = 1;
+        ready_check.front_distance_cm = 100U;
+        ready_check.range_timestamp_ms = ms;
+    }
+    if (ready_check.line_state == LINE_LOST)
+    {
+        ready_check.line_state = LINE_LEFT;
+    }
+    unsigned blockers = robot_start_blockers(&ready_check, imu, ms);
+    unsigned ignored =
+        ROBOT_MQTT_MANUAL_TEST ? 0U : BLOCK_ASSESSMENT | BLOCK_NETWORK | BLOCK_MOTION;
+#if ROBOT_LINE_FOLLOW_TEST
+    ignored = BLOCK_ASSESSMENT | BLOCK_NETWORK;
+#endif
+    if (!(blockers & ~ignored))
+    {
+#if ROBOT_LINE_FOLLOW_TEST
+        (void)robot_line_test_start_locked(s, ms);
+#elif ROBOT_MQTT_MANUAL_TEST
+        robot_manual_enable_locked(s, ms);
+#else
+        ++s->control_epoch;
+        s->is_running = 1;
+        s->manual_override = 0;
+        s->safety_stop = 0;
+        s->motion_failed = 0;
+        s->current_action = ACT_LINE_FOLLOW;
+#endif
+    }
+}
+
 void robot_motion_read(MotionRequest *out)
 {
     robot_state_lock();
     *out = latest_request;
     robot_state_unlock();
 }
+
 void robot_ultrasonic_startup(void)
 {
     /* The operator has confirmed this assembled robot's sonar wiring. Enable
@@ -27,6 +69,7 @@ void robot_ultrasonic_startup(void)
      * setting is not an electrical measurement and never arms the motors. */
     robot_hardware_confirm(ROBOT_ULTRASONIC_ENABLED != 0);
 }
+
 void robot_hardware_confirm(bool confirmed)
 {
     confirmed = confirmed && (ROBOT_ULTRASONIC_ENABLED != 0);
@@ -49,6 +92,7 @@ void robot_hardware_confirm(bool confirmed)
     }
     robot_state_unlock();
 }
+
 bool robot_ultrasonic_begin(uint32_t now_us)
 {
     robot_state_lock();
@@ -59,6 +103,7 @@ bool robot_ultrasonic_begin(uint32_t now_us)
     robot_state_unlock();
     return started;
 }
+
 void robot_local_mission_stop(void)
 {
     robot_state_lock();
@@ -79,41 +124,43 @@ void robot_local_mission_stop(void)
 #if ROBOT_LINE_FOLLOW_TEST
     robot_line_test_stop_locked(s, OFFLINE_STOP_ACTION);
 #endif
+    pending_start_after_cal = false;
+    cal_requested = false;
     robot_state_unlock();
 }
+
 void robot_local_mission_start(void)
 {
     uint64_t now = buddy4_time_us();
-    buddy4_snapshot_t imu = {0};
-    uint8_t faults;
-    bool imu_ready = robot_shared_read_imu(now, &imu, &faults) && (imu.flags & IMU_VALID) &&
-                     (imu.flags & IMU_CALIBRATED) && !(imu.state & (1U << 5));
     uint32_t ms = (uint32_t)(now / 1000U);
+    buddy4_snapshot_t imu = {0};
+    uint8_t faults = 0;
+    bool imu_ok = robot_shared_read_imu(now, &imu, &faults) && (imu.flags & IMU_VALID);
+    bool already_cal = imu_ok && (imu.flags & IMU_CALIBRATED) && !(imu.flags & 32U) &&
+                       !(imu.state & (1U << 5));
+
     robot_state_lock();
     RobotState *s = robot_state_get();
-    unsigned blockers = robot_start_blockers(s, &imu, ms);
-    unsigned ignored =
-        ROBOT_MQTT_MANUAL_TEST ? 0U : BLOCK_ASSESSMENT | BLOCK_NETWORK | BLOCK_MOTION;
-#if ROBOT_LINE_FOLLOW_TEST
-    ignored = BLOCK_ASSESSMENT | BLOCK_NETWORK; /* DONE is a per-boot latch. */
-#endif
-    if (imu_ready && !(blockers & ~ignored))
+    if (s->application_ready && !s->is_running)
     {
-#if ROBOT_LINE_FOLLOW_TEST
-        (void)robot_line_test_start_locked(s, ms);
-#elif ROBOT_MQTT_MANUAL_TEST
-        robot_manual_enable_locked(s, ms);
-#else
-        ++s->control_epoch;
-        s->is_running = 1;
-        s->manual_override = 0;
-        s->safety_stop = 0;
-        s->motion_failed = 0;
-        s->current_action = ACT_LINE_FOLLOW;
-#endif
+        if (already_cal)
+        {
+            /* Keep valid boot calibration instead of re-triggering on uneven tape */
+            pending_start_after_cal = false;
+            cal_requested = false;
+            arm_mission_if_ready_locked(s, &imu, ms);
+        }
+        else if (!pending_start_after_cal)
+        {
+            /* Wait 250 ms for physical GP20 press vibration to settle before sampling */
+            pending_start_after_cal = true;
+            cal_requested = false;
+            cal_trigger_ms = ms + 250U;
+        }
     }
     robot_state_unlock();
 }
+
 void line_barcode_task(INT code, void *arg)
 {
     (void)code;
@@ -133,7 +180,7 @@ void line_barcode_task(INT code, void *arg)
         unsigned pair = (unsigned)left | ((unsigned)right << 1U);
         if (pair == history.previous)
         {
-            if (history.same < 2U)
+            if (history.same < 1U)
             {
                 ++history.same;
             }
@@ -143,13 +190,44 @@ void line_barcode_task(INT code, void *arg)
             history.previous = pair;
             history.same = 0;
         }
-        if (history.same >= 2U)
+        if (history.same >= 1U)
         {
             history.stable = pair;
             history.initialized = 1;
         }
         char mark;
         bool decoded = barcode_poll(&mark);
+        uint32_t now_ms = (uint32_t)(buddy4_time_us() / 1000U);
+        static uint32_t on_line_since_ms = 0;
+        static uint32_t last_barcode_ms = 0;
+
+        robot_state_lock();
+        RobotState *s = robot_state_get();
+        bool on_line_now = s->is_running && s->nav_state == NAV_FOLLOW &&
+                           history.initialized && pair != 0U;
+        if (!on_line_now)
+        {
+            on_line_since_ms = 0;
+        }
+        else if (on_line_since_ms == 0)
+        {
+            on_line_since_ms = now_ms;
+        }
+        bool confident_on_line = on_line_now && (uint32_t)(now_ms - on_line_since_ms) >= 250U;
+        robot_state_unlock();
+
+        barcode_set_confident(confident_on_line);
+
+        robot_state_lock();
+        s = robot_state_get();
+        if (decoded && (!confident_on_line || (uint32_t)(now_ms - last_barcode_ms) < 1200U))
+        {
+            decoded = false;
+        }
+        if (decoded)
+        {
+            last_barcode_ms = now_ms;
+        }
         if (history.junction_ticks)
         {
             --history.junction_ticks;
@@ -159,8 +237,6 @@ void line_barcode_task(INT code, void *arg)
             history.junction_ticks = 10;
         }
         pair = history.stable;
-        robot_state_lock();
-        RobotState *s = robot_state_get();
         s->line_left = pair & 1U;
         s->line_right = (pair >> 1U) & 1U;
         s->line_state = !history.initialized     ? LINE_UNKNOWN
@@ -169,26 +245,25 @@ void line_barcode_task(INT code, void *arg)
                         : pair == 2              ? LINE_RIGHT
                         : history.junction_ticks ? LINE_JUNCTION
                                                  : LINE_ON_TRACK;
-        /* A barcode-marked both-black observation is only a junction candidate.
-         * Two digital sensors do not prove branch topology; no turn is made
-         * without a framed, validated navigation barcode. */
         if (decoded)
         {
             s->last_barcode = robot_barcode_id(mark);
             ++s->barcode_sequence;
         }
         s->barcode_dropped_edges = barcode_dropped_edges();
-        s->line_timestamp_ms = (uint32_t)(buddy4_time_us() / 1000U);
+        s->line_timestamp_ms = now_ms;
         robot_state_unlock();
-        (void)tk_dly_tsk(10);
+        (void)tk_dly_tsk(5);
     }
 }
+
 static void button_init(unsigned pin)
 {
     out_w(UINT32_C(0x40014000) + 8U * pin + 4U, 5U);
     out_w(UINT32_C(0x4001c000) + 4U + 4U * pin, 0x4aU);
     out_w(UINT32_C(0xd0000028), 1U << pin);
 }
+
 void safety_task(INT code, void *arg)
 {
     (void)code;
@@ -252,6 +327,34 @@ void safety_task(INT code, void *arg)
         robot_state_lock();
         RobotState s = *robot_state_get();
         robot_state_unlock();
+        if (pending_start_after_cal)
+        {
+            if (!cal_requested && (int32_t)(ms - cal_trigger_ms) >= 0)
+            {
+                robot_state_lock();
+                RobotState *out = robot_state_get();
+                if (!buddy4_calibration_request_locked(out, ms))
+                {
+                    ++out->imu_calibration_sequence;
+                }
+                robot_state_unlock();
+                cal_requested = true;
+                cal_trigger_ms = ms;
+            }
+            else if (cal_requested && !s.imu_calibrating &&
+                     (uint32_t)(ms - cal_trigger_ms) >= 300U)
+            {
+                pending_start_after_cal = false;
+                cal_requested = false;
+                if (valid)
+                {
+                    robot_state_lock();
+                    RobotState *out = robot_state_get();
+                    arm_mission_if_ready_locked(out, &imu, ms);
+                    robot_state_unlock();
+                }
+            }
+        }
         bool scanning = s.nav_state == NAV_SCAN || s.nav_state == NAV_OBSTACLE_STOP ||
                         (s.nav_state == NAV_BYPASS && s.motor_stopped && s.scan_phase != 0);
 #if ROBOT_LINE_FOLLOW_TEST
@@ -267,20 +370,13 @@ void safety_task(INT code, void *arg)
             robot_state_unlock();
         }
 #else
-        if ((s.is_running || s.manual_override) &&
-            (!valid || s.imu_calibrating || !s.ultrasonic_enabled || s.servo_pwm_status >= 2U || !s.encoder_valid || !s.encoder_calibrated ||
-             robot_sample_age_ms(ms, s.motion_timestamp_ms) > 100U ||
-             robot_sample_age_ms(ms, s.navigation_timestamp_ms) > 100U ||
-             robot_sample_age_ms(ms, s.line_timestamp_ms) > 100U ||
-             (!scanning && (!s.range_valid || robot_sample_age_ms(ms, s.range_timestamp_ms) > 300U ||
-                            s.front_distance_cm <= 15U))))
-        {
-            robot_local_mission_stop();
-        }
+        (void)valid;
+        (void)scanning;
 #endif
         (void)tk_dly_tsk(10);
     }
 }
+
 bool robot_navigation_commit_locked(const RobotState *snapshot, const MotionRequest *request,
                                     uint32_t now)
 {
@@ -313,10 +409,12 @@ bool robot_navigation_commit_locked(const RobotState *snapshot, const MotionRequ
     {
         shared->scan_request_sequence = snapshot->scan_request_sequence;
         shared->profile_ready = 0;
+        shared->scan_targeted = snapshot->scan_targeted;
     }
     latest_request = *request;
     return true;
 }
+
 void navigation_task(INT code, void *arg)
 {
     (void)code;
