@@ -36,22 +36,32 @@ static void width_set(uint8_t *p, unsigned index, uint32_t value)
     }
 }
 
+/* Shift the 9-element window left by 2 elements (1 black bar + 1 white space)
+ * so unframed scanning slides across stray line marks onto the leading '*' */
+static void shift_window_by_two(uint8_t *w)
+{
+    for (unsigned i = 0; i < 7U; ++i)
+    {
+        width_set(w, i, width_get(w, i + 2U));
+    }
+}
+
 static int symbol(const uint8_t *w, uint32_t *narrow_out, uint32_t *total_out)
 {
     uint32_t norm[9];
     uint32_t sorted[9];
     uint32_t total = 0;
 
-    /* Boost white spaces (odd indices) by 1.25x to offset IR black-bar hysteresis */
+    /* Slight boost to white spaces (odd indices) to compensate for IR sensor hysteresis */
     for (unsigned i = 0; i < 9U; ++i)
     {
         uint32_t raw = width_get(w, i);
         total += raw;
-        norm[i] = (i & 1U) ? (raw + (raw >> 2U)) : raw;
+        norm[i] = (i & 1U) ? (raw + (raw >> 3U)) : raw;
         sorted[i] = norm[i];
     }
 
-    /* Sort ascending so sorted[0..5] are the 6 narrow and sorted[6..8] are the 3 wide */
+    /* Sort ascending: sorted[0..5] = 6 narrow elements, sorted[6..8] = 3 wide elements */
     for (unsigned i = 1U; i < 9U; ++i)
     {
         uint32_t key = sorted[i];
@@ -64,8 +74,9 @@ static int symbol(const uint8_t *w, uint32_t *narrow_out, uint32_t *total_out)
         sorted[j] = key;
     }
 
-    /* Require >= 1.25x separation between narrow/wide and <= 9x ratio for thick barcodes */
-    if (sorted[0] == 0U || (uint64_t)sorted[6] * 4U < (uint64_t)sorted[5] * 5U ||
+    /* Self-calibrating scale check: works for any barcode size as long as
+     * wide elements are >= 1.3x narrow elements and max/min ratio <= 9x */
+    if (sorted[0] == 0U || (uint64_t)sorted[6] * 10U < (uint64_t)sorted[5] * 13U ||
         sorted[8] > (uint64_t)sorted[0] * 9U)
     {
         return -1;
@@ -89,7 +100,7 @@ static int symbol(const uint8_t *w, uint32_t *narrow_out, uint32_t *total_out)
     {
         if (team_patterns[i] == pattern)
         {
-            *narrow_out = sorted[2]; /* Median narrow element width */
+            *narrow_out = sorted[2]; /* Median narrow width for inter-char gap bounds */
             *total_out = total;
             return (int)i;
         }
@@ -107,10 +118,10 @@ bool barcode_decoder_segment(BarcodeDecoder *d, uint32_t width, bool black_after
     {
         if (black_after)
         {
-            /* 'width' is the inter-character white gap that just ended.
-             * Reject if the gap is wider than 3.5x a narrow bar (separate floor lines). */
+            /* 'width' is the inter-character white space that just ended.
+             * Reject if gap > 4.5x the leading '*' narrow bar (separate floor lines). */
             if (d->framed && d->ref_narrow > 0U &&
-                (width == 0U || width > d->ref_narrow * 3U + (d->ref_narrow >> 1U)))
+                (width == 0U || width > d->ref_narrow * 4U + (d->ref_narrow >> 1U)))
             {
                 d->framed = 0;
                 d->has_data = 0;
@@ -132,23 +143,39 @@ bool barcode_decoder_segment(BarcodeDecoder *d, uint32_t width, bool black_after
     {
         return false;
     }
-    d->collecting = 0;
-    d->index = 0;
+
     uint32_t char_narrow = 0, char_total = 0;
     int code = symbol(d->widths, &char_narrow, &char_total);
     if (code < 0)
     {
-        d->framed = 0;
-        d->has_data = 0;
-        d->ref_narrow = 0;
-        d->ref_total = 0;
+        if (!d->framed)
+        {
+            /* Slide by 1 bar + 1 space so a stray black line edge before '*'
+             * does not discard the first 7 elements of the start delimiter. */
+            shift_window_by_two(d->widths);
+            d->collecting = 1;
+            d->index = 7;
+        }
+        else
+        {
+            d->collecting = 0;
+            d->index = 0;
+            d->framed = 0;
+            d->has_data = 0;
+            d->ref_narrow = 0;
+            d->ref_total = 0;
+        }
         return false;
     }
-    if (code == 37)
+
+    d->collecting = 0;
+    d->index = 0;
+
+    if (code == 37) /* '*' start/stop delimiter */
     {
         if (d->framed && d->has_data)
         {
-            /* Verify trailing '*' matches the scale of the leading '*' */
+            /* Confirm trailing '*' matches the unknown barcode's leading '*' scale */
             if (char_total * 2U >= d->ref_total && char_total <= d->ref_total * 2U)
             {
                 *out = robot_barcode_char((uint8_t)d->data);
@@ -163,7 +190,7 @@ bool barcode_decoder_segment(BarcodeDecoder *d, uint32_t width, bool black_after
     }
     else if (d->framed && !d->has_data)
     {
-        /* Verify data character matches the scale of the leading '*' */
+        /* Confirm data symbol matches the unknown barcode's leading '*' scale */
         if (char_total * 2U >= d->ref_total && char_total <= d->ref_total * 2U)
         {
             d->data = (unsigned)code;

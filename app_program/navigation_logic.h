@@ -27,6 +27,7 @@ typedef struct
 {
     MotionRequest request;
     uint32_t since_ms;
+    uint32_t curve_since_ms;
     uint16_t barcode_sequence, profile_sequence;
     unsigned int state : 4;
     unsigned int stage : 3;

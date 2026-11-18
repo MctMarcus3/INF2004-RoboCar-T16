@@ -1,10 +1,10 @@
 #include "barcode.h"
 #include "barcode_decode.h"
 #include "encoder.h"
+#include "robot_hardware.h"
 #include <stdatomic.h>
 
-/* Single producer GPIO IRQ, one consumer Line/Barcode task. Full-range
- * encoder totals/timestamps retain required hardware widths; level is one bit.
+/* Single producer GPIO IRQ, one consumer Line/Barcode task.
  * Release/acquire indices publish complete records across either SMP core. */
 typedef struct
 {
@@ -12,9 +12,10 @@ typedef struct
     unsigned char level : 1;
 } BarcodeEdge;
 
-#define EDGE_CAPACITY 32U
-#define BARCODE_GLITCH_US 1500U
-#define BARCODE_TIMEOUT_US 1500000U
+#define EDGE_CAPACITY 128U
+#define BARCODE_GLITCH_US 400U
+#define BARCODE_TIMEOUT_US 4000000U
+#define BARCODE_MAX_ELEMENT_UM 180000U
 
 static BarcodeEdge edges[EDGE_CAPACITY];
 static atomic_uchar write_index, read_index;
@@ -34,13 +35,61 @@ static struct
     unsigned int pending_black : 1;
 } history;
 
+static uint32_t segment_width_units(const BarcodeEdge *from, const BarcodeEdge *to, uint32_t elapsed_us)
+{
+    int64_t dl_counts = encoder_count_delta(to->left_count, from->left_count);
+    int64_t dr_counts = encoder_count_delta(to->right_count, from->right_count);
+
+    int64_t dl_um = (ROBOT_ENCODER_LEFT_COUNTS_PER_METRE > 0U)
+                        ? (dl_counts * 1000000) / (int64_t)ROBOT_ENCODER_LEFT_COUNTS_PER_METRE
+                        : 0;
+    int64_t dr_um = (ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE > 0U)
+                        ? (dr_counts * 1000000) / (int64_t)ROBOT_ENCODER_RIGHT_COUNTS_PER_METRE
+                        : 0;
+
+    int64_t dist_um = 0;
+    if (dl_um > 0 && dr_um > 0)
+    {
+        /* Guard against noisy left-encoder bursts while preserving turn-averaged travel */
+        if (dl_um > dr_um * 3 + 5000)
+        {
+            dist_um = dr_um;
+        }
+        else if (dr_um > dl_um * 3 + 5000)
+        {
+            dist_um = dl_um;
+        }
+        else
+        {
+            dist_um = (dl_um + dr_um) / 2;
+        }
+    }
+    else if (dr_um > 0)
+    {
+        dist_um = dr_um;
+    }
+    else if (dl_um > 0)
+    {
+        dist_um = dl_um;
+    }
+
+    if (dist_um > 0)
+    {
+        return dist_um > BARCODE_MAX_ELEMENT_UM ? BARCODE_MAX_ELEMENT_UM : (uint32_t)dist_um;
+    }
+
+    /* Fallback to elapsed time (8 us units) if wheels are stationary during bench spin */
+    uint32_t time_units = elapsed_us >> 3U;
+    return time_units == 0U ? 1U : time_units;
+}
+
 void barcode_init(void)
 {
     atomic_store(&write_index, 0);
     atomic_store(&read_index, 0);
     atomic_store(&dropped, 0);
     atomic_store(&barcode_active, false);
-    atomic_store(&barcode_confident, false);
+    atomic_store(&barcode_confident, true);
     barcode_decoder_reset(&decoder);
     history.initialized = 0;
     history.has_pending = 0;
@@ -68,12 +117,9 @@ void barcode_reset(void)
 
 void barcode_set_confident(bool confident)
 {
-    bool prev = atomic_load_explicit(&barcode_confident, memory_order_relaxed);
+    /* Do not discard an in-progress barcode frame just because line sensors wobble
+     * while crossing barcode stripes on the track; only update the flag. */
     atomic_store_explicit(&barcode_confident, confident, memory_order_relaxed);
-    if (!confident && prev)
-    {
-        barcode_reset();
-    }
 }
 
 void barcode_capture_edge(uint32_t now, bool level, uint32_t left, uint32_t right)
@@ -103,15 +149,6 @@ uint32_t barcode_dropped_edges(void)
 
 BOOL barcode_poll(char *out)
 {
-    if (!atomic_load_explicit(&barcode_confident, memory_order_relaxed))
-    {
-        barcode_decoder_reset(&decoder);
-        history.initialized = 0;
-        history.has_pending = 0;
-        atomic_store_explicit(&barcode_active, false, memory_order_relaxed);
-        atomic_store(&read_index, atomic_load(&write_index));
-        return FALSE;
-    }
     uint32_t lost = atomic_load(&dropped);
     if (lost != previous_dropped)
     {
@@ -123,6 +160,7 @@ BOOL barcode_poll(char *out)
         atomic_store(&read_index, atomic_load(&write_index));
         return FALSE;
     }
+
     for (unsigned budget = 0; budget < EDGE_CAPACITY; ++budget)
     {
         unsigned at = atomic_load_explicit(&read_index, memory_order_relaxed);
@@ -166,13 +204,13 @@ BOOL barcode_poll(char *out)
         uint32_t pending_hold = edge.timestamp_us - pending_edge.timestamp_us;
         if (pending_hold < BARCODE_GLITCH_US)
         {
-            /* Comparator bounce: absorb glitch and remain in confirmed state */
             history.has_pending = 0;
             continue;
         }
 
         /* Commit the confirmed segment [confirmed_edge -> pending_edge] */
         uint32_t elapsed = pending_edge.timestamp_us - confirmed_edge.timestamp_us;
+        uint32_t width = segment_width_units(&confirmed_edge, &pending_edge, elapsed);
         bool seg_black_after = history.pending_black != 0U;
         confirmed_edge = pending_edge;
         history.confirmed_black = history.pending_black;
@@ -199,12 +237,6 @@ BOOL barcode_poll(char *out)
             continue;
         }
 
-        /* 8 us resolution fits up to 1.6 s per bar inside the 18-bit width field */
-        uint32_t width = elapsed >> 3U;
-        if (width == 0U)
-        {
-            width = 1U;
-        }
         if (barcode_decoder_segment(&decoder, width, seg_black_after, out))
         {
             history.has_pending = 0;
@@ -212,7 +244,9 @@ BOOL barcode_poll(char *out)
             return TRUE;
         }
     }
-    atomic_store_explicit(&barcode_active, decoder.collecting != 0U || decoder.framed != 0U,
-                          memory_order_relaxed);
+
+    /* Hold line-follow steady once a leading '*' has been framed or >= 5 bars collected */
+    bool active = decoder.framed != 0U || (decoder.collecting != 0U && decoder.index >= 5U);
+    atomic_store_explicit(&barcode_active, active, memory_order_relaxed);
     return FALSE;
 }
