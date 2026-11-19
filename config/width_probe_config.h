@@ -73,8 +73,12 @@
  * the tape fix, the true lost-face points were ~8.2 / ~7.0 cm from the tape:
  * (152 - 115) / (220 + 199) -> ~88. PROVISIONAL 90: refit from the [WIDTH]
  * edge lines of tape-fixed runs (raw_mm there is already corrected). */
+/* 19 Nov 11:45-12:17, four encoder-only runs (11.5 / 16.2 cm, centred): the
+ * raw spans fell short of (box + 2 x 90-permille spill) by 1.2, 2.1, 1.2,
+ * 2.1 cm, the same for both boxes and both odometry scales: a fixed ~0.8 cm
+ * per edge. 50 removes it (~1.0 cm spill at 21 cm instead of 1.9). */
 #ifndef WP_EDGE_SPILL_PERMILLE
-#define WP_EDGE_SPILL_PERMILLE 90
+#define WP_EDGE_SPILL_PERMILLE 50
 #endif
 /* 19 Nov (07:20 run and every earlier clean run): with the 16.2 cm box
  * centred on the car, side 1 (first side searched, shown as L) loses the echo
@@ -95,8 +99,10 @@
  * during the scan, not the beam. Measured from the tape the two lost-face
  * points were 2.9 cm past side 1's edge and still on 1 cm past side 2's:
  * no clear beam offset. 0 until tape-fixed runs say otherwise. */
+/* 19 Nov, same four runs with the slide preset on: (lost side 2 - lost
+ * side 1) / 2 = 2.6, 0.35, 1.5, 1.05 cm, side 2 long every time. Median 13. */
 #ifndef WP_BEAM_SHIFT_MM
-#define WP_BEAM_SHIFT_MM 0
+#define WP_BEAM_SHIFT_MM 13
 #endif
 
 /* ---- Tape re-reference -------------------------------------------------- */

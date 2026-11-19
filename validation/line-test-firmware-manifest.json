@@ -1,5 +1,5 @@
 {
-  "verified_utc": "2026-11-19T11:55:24.095938+00:00",
+  "verified_utc": "2026-11-19T12:19:15.861132+00:00",
   "target": "RP2040 / Pico W",
   "uf2_sha256": "8fbad425838527898545dabf221a062b45469e30226bbc992b69a27e9e402cda",
   "elf_sha256": "37f7937f1cc72032e4db64f8d9164ddd6c0a8267fca290bc17298eccfb877fd7",
@@ -233,9 +233,9 @@
   },
   "python_protocol_sha256": "b485bf3c95fc0b189faf4a257908cb4f9be54c1c2a5385c849c217dc55361d7d",
   "debug_protocol_sha256": "d085e40081f4a86459a3f4a321de63c55dace278cf20802c92a37b5ddecbd753",
-  "source_commit": "20a4545ba3204f2e226b1a2a0fea614e1cd453cc",
+  "source_commit": "bc1a86a18ba4560825e1b477217b779f37c02529",
   "source_branch": "bettina",
-  "includes_local_source_changes": true,
+  "includes_local_source_changes": false,
   "uf2_aliases": [],
   "canonical_uf2": "robocar_line_follow_test.uf2"
 }

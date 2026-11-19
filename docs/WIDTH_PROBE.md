@@ -581,3 +581,43 @@ off-centre still finds its far edge.
   odometry to 777 (11:45). The bench 860 turns the same raw spans into
   11.8 / 15.9 cm.
 - `WP_ODOM_SELF 0` now uses 860 always.
+
+### 19 Nov 12:10 / 12:15 runs (odometry 860) and the resulting calibration
+
+| Run | Box | Lost face side 1 / side 2 | Width |
+|---|---|---|---|
+| 12:10 | 16.2 | 7.9 / 10.9 | 15.0 |
+| 12:15 | 11.5 | 5.5 / 7.6 | 9.3 |
+
+Across all four runs:
+
+- **Side 2 always reads long.** (lost 2 − lost 1) / 2 was 2.6, 0.35, 1.5
+  and 1.05 cm, so `WP_BEAM_SHIFT_MM` is now 13 (the median).
+- **The raw spans are short by a fixed amount.** They fell short of
+  (box + 2 × spill) by 1.2–2.1 cm, the same for both boxes, so
+  `WP_EDGE_SPILL_PERMILLE` goes from 90 to 50.
+
+Applied to the same four runs, these settings give widths of about 11.9,
+15.8, 16.7 and 11.0 cm, with L/R within about 1 cm.
+
+### 19 Nov 12:22–12:40 check runs (shift 13, spill 50): width confirmed
+
+| Run | Box | Lost face side 1 / side 2 | Width | Edges R / L |
+|---|---|---|---|---|
+| 12:22 | 16.2 | 8.7 / 9.8 | 16.5 | 9.0 / 7.5 |
+| 12:28 | 16.2 | 8.1 / 11.7 | 17.6 | 8.3 / 9.3 |
+| 12:36 | 11.5 | 6.8 / 5.3 | 10.0 | 7.1 / 2.9 |
+| 12:40 | 11.5 | 4.5 / 10.0 | 12.4 | 4.7 / 7.7 |
+
+- **Width is calibrated.** Over all eight encoder-only runs, the mean width
+  error is about +0.1 cm, with a spread of about ±1.5 cm. The constants
+  stay as they are.
+- **L/R does not repeat.** On the same 11.5 cm box, the side-2 imbalance
+  swung from −0.75 to +2.75 cm between back-to-back runs. Each edge was
+  bracketed tightly (12:40: side 1 between 4.1 and 5.0 cm, side 2 between
+  9.8 and 10.3 cm), so a swing that large is most likely where the line
+  follower stopped, not probe error. The edges are measured from the stop
+  point, so they are only "correct" when L = R if the car stopped centred.
+- **Next:** measure the stop offset with a ruler (sonar against box
+  centre) before a few runs. Only then can a residual beam-shift error be
+  separated from the stop offset.

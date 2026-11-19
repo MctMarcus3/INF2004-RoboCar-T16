@@ -1,8 +1,8 @@
 {
-  "verified_utc": "2026-11-19T11:55:11.272260+00:00",
+  "verified_utc": "2026-11-19T12:19:10.505112+00:00",
   "target": "RP2040 / Pico W",
-  "uf2_sha256": "38a6a543a8a58732c4e58227bf9d76c00262c65151cd3ec6c4449084715966b4",
-  "elf_sha256": "572cb19232ac6482efffe26f202684a13c7df4785a9672ff56c7683af73e9507",
+  "uf2_sha256": "8f6f3f906108f230fa8f93a206d975faa120561db7d605eb33fd463aabb2130e",
+  "elf_sha256": "078a57379386542ab3b5a350de50e27a8d24dc812ccfca74c781b832ea8aa446",
   "uf2_matches_elf": true,
   "build_configuration": {
     "SMP": 1,
@@ -29,7 +29,7 @@
   },
   "uf2_bytes": 928768,
   "uf2_blocks": 1814,
-  "flash_image_bytes": 464244,
+  "flash_image_bytes": 464364,
   "reserved_config_bytes": 8192,
   "static_main_ram_bytes": 69152,
   "main_ram_bytes": 262144,
@@ -233,9 +233,9 @@
   },
   "python_protocol_sha256": "b485bf3c95fc0b189faf4a257908cb4f9be54c1c2a5385c849c217dc55361d7d",
   "debug_protocol_sha256": "d085e40081f4a86459a3f4a321de63c55dace278cf20802c92a37b5ddecbd753",
-  "source_commit": "20a4545ba3204f2e226b1a2a0fea614e1cd453cc",
+  "source_commit": "bc1a86a18ba4560825e1b477217b779f37c02529",
   "source_branch": "bettina",
-  "includes_local_source_changes": true,
+  "includes_local_source_changes": false,
   "uf2_aliases": [
     "robocar_full_system_v2.uf2"
   ],
