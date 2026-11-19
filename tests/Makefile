@@ -19,10 +19,14 @@ TARGETS += test_imu_recalibration test_manual_actuation
 TARGETS += test_motor_output
 TARGETS += test_line_follow_test
 TARGETS += test_b4_overturn test_b4_overturn_isolation
+TARGETS += test_width_probe
 all: $(TARGETS)
 
 test_line_follow_test: test_line_follow_test.c fake_kernel.c ../app_program/line_follow_test.c ../app_program/robot_navigation.c ../app_program/navigation_logic.c ../app_program/task_motion.c ../app_program/motion_plan.c ../app_program/PID.c ../app_program/robot_state.c ../app_program/robot_protocol.c ../app_program/robot_values.c ../app_program/robot_actions.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DROBOT_LINE_FOLLOW_TEST=1 -include stubs/sonar_mmio.h -ffunction-sections -fdata-sections $^ -Wl,--gc-sections -pthread -o $@
+
+test_width_probe: test_width_probe.c ../app_program/width_probe.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/motion_plan.c ../app_program/obstacle_profile.c ../app_program/barcode_decode.c ../app_program/robot_values.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config $^ -o $@
 
 test_motor_output: test_motor_output.c ../app_program/motor.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -include stubs/motor_mmio.h $^ -o $@
@@ -37,11 +41,11 @@ test_mqtt_manual: test_mqtt_manual.c fake_kernel.c ../app_program/manual_test.c 
 test_manual_assessment: test_mqtt_manual.c fake_kernel.c ../app_program/robot_state.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -pthread -o $@
 
-test_sonar_gate: test_sonar_gate.c ../app_program/robot_navigation.c ../app_program/robot_state.c ../app_program/ultrasonic.c ../app_program/navigation_logic.c ../app_program/robot_actions.c ../app_program/robot_values.c
+test_sonar_gate: test_sonar_gate.c tm_printf_stub.c ../app_program/robot_navigation.c ../app_program/robot_state.c ../app_program/ultrasonic.c ../app_program/navigation_logic.c ../app_program/width_probe.c ../app_program/fixed_math.c ../app_program/robot_actions.c ../app_program/robot_values.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DULTRASONIC_HOST_TEST -include stubs/sonar_mmio.h $^ -pthread -o $@
 
-test_navigation_integration: test_navigation_integration.c ../app_program/motion_plan.c ../app_program/navigation_logic.c ../app_program/obstacle_profile.c ../app_program/barcode_decode.c ../app_program/robot_values.c ../app_program/fixed_math.c
-	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config $^ -o $@
+test_navigation_integration: test_navigation_integration.c ../app_program/motion_plan.c ../app_program/navigation_logic.c ../app_program/width_probe.c ../app_program/obstacle_profile.c ../app_program/barcode_decode.c ../app_program/robot_values.c ../app_program/fixed_math.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DROBOT_WIDTH_PROBE=0 -I../config $^ -o $@
 
 test_barcode_capture: test_barcode_capture.c ../app_program/barcode.c ../app_program/barcode_decode.c ../app_program/robot_values.c ../app_program/encoder.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config -DBARCODE_HOST_TEST $^ -pthread -o $@
@@ -97,7 +101,7 @@ test_robot_state: test_robot_state.c fake_kernel.c ../app_program/robot_state.c
 buddy4_layout_report: buddy4_layout_report.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs $^ -o $@
 syntax:
-	$(CC) $(CFLAGS) -Wno-unused-parameter -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/buddy4_runtime.c ../app_program/mqtt_client.c ../app_program/buddy4_utk.c ../app_program/PID.c ../app_program/task_motion.c ../app_program/encoder.c ../app_program/encoder_rp2040.c ../app_program/motion_feedback.c ../app_program/task_perception.c ../app_program/task_display.c ../app_program/task_telemetry.c ../app_program/barcode.c ../app_program/motor.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c ../app_program/mqtt_receive.c ../app_program/robot_navigation.c ../app_program/motion_plan.c ../app_program/navigation_logic.c ../app_program/obstacle_profile.c ../app_program/barcode_decode.c ../app_program/task_perception.c ../app_program/ultrasonic.c
+	$(CC) $(CFLAGS) -Wno-unused-parameter -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/buddy4_runtime.c ../app_program/mqtt_client.c ../app_program/buddy4_utk.c ../app_program/PID.c ../app_program/task_motion.c ../app_program/encoder.c ../app_program/encoder_rp2040.c ../app_program/motion_feedback.c ../app_program/task_perception.c ../app_program/task_display.c ../app_program/task_telemetry.c ../app_program/barcode.c ../app_program/motor.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c ../app_program/mqtt_receive.c ../app_program/robot_navigation.c ../app_program/motion_plan.c ../app_program/navigation_logic.c ../app_program/width_probe.c ../app_program/obstacle_profile.c ../app_program/barcode_decode.c ../app_program/task_perception.c ../app_program/ultrasonic.c
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DTK_SUPPORT_SMP=1 -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DROBOT_OFFLINE_TEST=0 -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/task_motion.c ../app_program/task_display.c ../app_program/task_telemetry.c ../app_program/mqtt_client.c
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DROBOT_WHEEL_SPEED_TEST=0 -Istubs $(CPPFLAGS) -I../config -fsyntax-only ../app_program/app_main.c ../app_program/task_motion.c ../app_program/task_display.c
@@ -153,7 +157,7 @@ test_imu_recalibration: test_imu_recalibration.c fake_kernel.c ../app_program/bu
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -DBUDDY4_HOST_TEST $^ -pthread -lm -o $@
 
 
-test_diagnostic_scan: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c
+test_diagnostic_scan: test_diagnostic_scan.c fake_kernel.c ../app_program/task_perception.c ../app_program/robot_state.c ../app_program/obstacle_profile.c ../app_program/fixed_math.c ../app_program/navigation_logic.c ../app_program/width_probe.c ../app_program/robot_protocol.c ../app_program/robot_actions.c ../app_program/robot_values.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Istubs -I../config $^ -pthread -o $@
 
 

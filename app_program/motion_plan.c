@@ -112,6 +112,18 @@ void motion_plan_update(MotionPlan *p, const MotionRequest *r, int32_t lm, int32
         }
         *left = -direction * dl >= target ? 0 : (int16_t)(-direction * (int)r->speed_dcms);
         *right = direction * dr >= target ? 0 : (int16_t)(direction * (int)r->speed_dcms);
+        /* Keep the two wheels in step (19 Nov field runs): a wheel that runs
+         * ahead finishes its arc first, the other then pivots the car about
+         * it, and every turn slides the car sideways by a few cm. */
+        int64_t lead = -direction * dl - direction * dr;
+        if (lead > 3 && *left)
+        {
+            *left = (int16_t)(*left * 3 / 4);
+        }
+        if (lead < -3 && *right)
+        {
+            *right = (int16_t)(*right * 3 / 4);
+        }
     }
     /* Watchdog allows nominal travel time plus five seconds. A missing encoder
      * cannot turn a distance primitive into an unbounded motor run. */

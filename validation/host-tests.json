@@ -1,442 +1,337 @@
 {
-  "utc": "2026-11-11T10:36:20.195939+00:00",
-  "native_programs": 58,
-  "python_programs": 10,
+  "utc": "2026-11-19T11:14:42.465849+00:00",
+  "native_programs": 43,
+  "python_programs": 9,
   "all_passed": false,
   "results": [
     {
       "test": "test_control_cadence",
       "exit_code": 0,
-      "elapsed_seconds": 0.17,
+      "elapsed_seconds": 0.296,
       "output": "Timing: configured tick sustains modeled10ms/20ms releases across15 phases with3.5ms work; former10ms tick loses releases. Relative-delay model only, hardware timing unverified.\n",
       "passed": true
     },
     {
       "test": "test_oled_preemption",
       "exit_code": 0,
-      "elapsed_seconds": 0.122,
+      "elapsed_seconds": 0.291,
       "output": "OLED: real frame transfer leaves dispatch enabled, permits simulated higher-priority releases during bytes, yields at all8 page boundaries; no hardware timing claim.\n",
       "passed": true
     },
     {
       "test": "test_lsm303_driver",
       "exit_code": 0,
-      "elapsed_seconds": 0.119,
+      "elapsed_seconds": 0.322,
       "output": "LSM303 driver: real init/register writes, endian/axis/scaling, invalid magnetic output, I2C/short transfer failures and cleanup passed (I2C simulated).\n",
       "passed": true
     },
     {
       "test": "test_robot_diagnostics",
       "exit_code": 0,
-      "elapsed_seconds": 0.131,
+      "elapsed_seconds": 0.292,
       "output": "Diagnostics: C/Python golden, checked ranges, nonblocking trylock, bounded32-frame queue, stale/wrap handling, three concurrent sensor producers and saturating loss counters passed.\n",
       "passed": true
     },
     {
       "test": "test_diagnostic_scan",
-      "exit_code": 0,
-      "elapsed_seconds": 0.123,
-      "output": "MODEL_SCAN scenario=0 duration_ms=9468 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=1 width_available=1\nMODEL_SCAN scenario=1 duration_ms=9592 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=1\nMODEL_SCAN scenario=2 duration_ms=11700 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=3 duration_ms=0 progress=1 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=4 duration_ms=9468 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=5 duration_ms=9468 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=1 width_available=1\nMODEL_SCAN scenario=6 duration_ms=9468 progress=18 elapsed_ms=0 pwm_status=3 scan_pwm_fault=1 profile_valid=0 width_available=0\nMODEL_SCAN scenario=7 duration_ms=9468 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=1 profile_valid=0 width_available=0\nMODEL_COARSE scenario=8 duration_ms=2420 rays=5, exact five angles, center return, two-second stopped hold\nCOARSE_PACKET c3b3a291400070a9000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd082a2a503000001000000000000000000c800004006000014000090010080acf4c1ffffff3f000000005a18ab03802e01004085b40000000099326502000000000000c019142850a04001\nMODEL_COARSE scenario=9 duration_ms=3980 rays=10, exact five angles, center return, two-second stopped hold\nCOARSE_PACKET c3b3a291480030da000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd082a2b502000001000000000000000000c8902103800c001400c890214386acf4c1ffffff3f000000005a18d40380f101000086b40000000099326502000000000000c019142850a04001\nMODEL_COARSE scenario=10 duration_ms=1930 rays=0, exact five angles, center return, two-second stopped hold\nCOARSE_PACKET c3b3a2915000209a000020030c3000a00f7de8431f00020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0020000000000010000000000000000000000000000000000000000000000a0f4c1ffffff3f000000005a19050340f10000a084b400000000993265020000000000004000000000000000\nMODEL_COARSE scenario=12 duration_ms=1310 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=14: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=14 duration_ms=2520 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_PACKET c3b3a291700090ac000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0eae00100000001000000000000000000160000080100000b00006e000020a4f4c1ffffff3f000000005a182b03003b01004085b40000000099326502000000000000c040070f1f408400\nMEDIAN_COARSE scenario=15: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=15 duration_ms=3140 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_PACKET c3b3a2917800f0bf000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0eae00100000001000000000000000000160000080100000b00006e000020a4f4c1ffffff3f000000005a182b03808801004085b40000000099326502000000000000c040070f1f408400\nMEDIAN_COARSE scenario=16: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=16 duration_ms=2644 rays=4, exact five angles, center return, two-second stopped hold\nMEDIAN_PACKET c3b3a291800070b0000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0eae00100000001000000000000000000160000080100000000006e000020a4f4c1ffffff3f000000005a182403804a01004085b40000000099326502000000000000c040070f1f408400\nMEDIAN_COARSE scenario=17: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=17 duration_ms=2480 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=18: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=18 duration_ms=2360 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=19: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=19 duration_ms=2320 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=20: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=20 duration_ms=3140 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=22: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=22 duration_ms=3140 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=25: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=25 duration_ms=3856 rays=11, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=26: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=26 duration_ms=2420 rays=5, exact five angles, center return, two-second stopped hold\nPROFILE_PACKET c3b3a291d00070a9000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1a500000001000000000000000000960000b00400000a00002c010060a9f4c1ffffff3f000000005a18ab03802e01004085b40000000099326502000000000000c099251428505802\nMEDIAN_COARSE scenario=27: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=27 duration_ms=2544 rays=5, exact five angles, center return, two-second stopped hold\nPROFILE_PACKET c3b3a291d80050ad000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a10500000001000000000000000000960000b00400000a00002c010060a9f4c1ffffff3f000000005a182c03003e01004085b40000000099326502000000000000c019001428505802\nMEDIAN_COARSE scenario=28: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=28 duration_ms=2420 rays=5, exact five angles, center return, two-second stopped hold\nPROFILE_PACKET c3b3a291e00070a9000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1a500000001000000000000000000960000b00400000a00002c010060a9f4c1ffffff3f00000000da182c03802e0100408db40000000099326502000000000000e099251428505802\nOPEN_SPACE_PACKET c3b3a291e800b0c0000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1a500000001000000000000000000910100880c00000a000022030010b9f4c1ffffff3f000000005a188c03808b01004085b40000000099326502000000000000c059641428504406\nOPEN_SPACE_PACKET c3b3a291f00090ed000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1050000000100000000000000000091912103800c000a00c822234316b9f4c1ffffff3f000000005a183c03003f02000086b40000000099326502000000000000c059641428504406\nREFINED_PACKET c3b3a291200150d6000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0baa0750200000100000000000000000019c878b89001c005001930408132a5f4c1ffffff3f000000005a18db0300e201000086b40000000099326502000000000000c0d9850b172e6000\nREFINED_PACKET c3b3a291280130da000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0baa0050000000100000000000000000019c800b89001c005001930408132a5f4c1ffffff3f000000005a18540380f101000086b40000000099326502000000000000c0d9850b172e6000\nUSB servo hold: stopped-only gating, renew, release, local STOP, sensor revoke, lease expiry and settled raw echoes without forward validity passed.\nStopped edge retries: recovered both boundary bearings with new medians; kept persistent misses unknown; local STOP canceled the retry.\nDiagnostic scan: real acquisition task, complete/partial/no-echo/canceled scans, center return, coherent angle/readback, persistent/transient PWM fault rejection, stopped-only ownership and readiness masks passed; per-angle three-reading medians, all six input orders, outliers, missing-echo retries and insufficient-sample rejection passed (sensor I/O simulated).\n",
-      "passed": true
+      "exit_code": -1,
+      "elapsed_seconds": 0.002,
+      "output": "[Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_diagnostic_scan'",
+      "passed": false
     },
     {
       "test": "test_mqtt_manual",
       "exit_code": 0,
-      "elapsed_seconds": 0.119,
+      "elapsed_seconds": 0.269,
       "output": "Remote bench ARM: stopped/healthy, GP21 interlock, bounded clock skew, watchdog and separate link-stop outcomes passed.\nMQTT manual: C/Python golden, local permission, fixed directions, sequence/time wrap, stale/replayed/malformed/session rejection, STOP and sender-based 500ms lease passed.\n",
       "passed": true
     },
     {
       "test": "test_manual_assessment",
       "exit_code": 0,
-      "elapsed_seconds": 0.121,
+      "elapsed_seconds": 0.324,
       "output": "Assessment firmware: manual MQTT command API disabled.\n",
       "passed": true
     },
     {
       "test": "test_sonar_gate",
-      "exit_code": 0,
-      "elapsed_seconds": 0.119,
-      "output": "Sonar gate: enabled disarmed boot/restart without USB, real echo, serialized concurrent revoke, canceled echo, 1000 denied admissions, stale rising/falling ISR rejection across revoke/re-enable and clean acquisition recovery passed (MMIO simulated).\n",
-      "passed": true
+      "exit_code": -1,
+      "elapsed_seconds": 0.004,
+      "output": "[Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_sonar_gate'",
+      "passed": false
     },
     {
       "test": "test_navigation_integration",
-      "exit_code": 0,
-      "elapsed_seconds": 0.118,
-      "output": "Integrated navigation: encoder distance/turn/watchdog, packed13-ray profile, framed Code39, autonomous stop-scan-bypass-sweep-reacquisition, invalid-range safe hold passed (simulated). \n",
-      "passed": true
+      "exit_code": -1,
+      "elapsed_seconds": 0.002,
+      "output": "[Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_navigation_integration'",
+      "passed": false
     },
     {
       "test": "test_barcode_capture",
-      "exit_code": 0,
-      "elapsed_seconds": 0.123,
-      "output": "Barcode IRQ/task ring: spatially normalised framed markers, overflow/recovery and concurrent producer/consumer passed (60 decoded, 244485 dropped edges).\n",
-      "passed": true
-    },
-    {
-      "test": "test_terrain_height",
-      "exit_code": 0,
-      "elapsed_seconds": 0.119,
-      "output": "Terrain height: known triangular hump, no level drift, stale/invalid odometry and incomplete recovery passed.\n",
-      "passed": true
+      "exit_code": -6,
+      "elapsed_seconds": 0.303,
+      "output": "Assertion failed: (barcode_poll(&code) && code == 'A'), function main, file test_barcode_capture.c, line 43.\n",
+      "passed": false
     },
     {
       "test": "test_config_record",
       "exit_code": 0,
-      "elapsed_seconds": 0.117,
+      "elapsed_seconds": 0.309,
       "output": "Config records: torn writes, bit corruption, generation wrap, binary zeros and bounded sizes passed.\n",
       "passed": true
     },
     {
       "test": "test_runtime_profile",
       "exit_code": 0,
-      "elapsed_seconds": 0.117,
+      "elapsed_seconds": 0.31,
       "output": "Runtime profile: bounded transactional parsing, invalid inputs and credential preservation passed; profile=504 bytes.\n",
       "passed": true
     },
     {
       "test": "test_full_protocol",
       "exit_code": 0,
-      "elapsed_seconds": 0.119,
+      "elapsed_seconds": 0.308,
       "output": "Full protocol: unchanged105-byte prefix, 1075-bit/135-byte feature golden, cross-core20ms age-skew, heartbeat and semantic range rejection passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy1_bridge",
       "exit_code": 0,
-      "elapsed_seconds": 0.122,
+      "elapsed_seconds": 0.281,
       "output": "Buddy1 bridge: saved boot profile, bounded USB, malformed/overflow recovery, binary zero, diagnostic ownership and concurrent snapshots passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy1_network",
       "exit_code": 0,
-      "elapsed_seconds": 0.119,
+      "elapsed_seconds": 0.273,
       "output": "Buddy1 network: owner callbacks, binary LWT/telemetry, bounded commands, stale snapshots, bounded cross-core skew/preemption, heartbeat/full-frame pressure/retry, profile switch, DNS generation, timeout/backoff passed (mock transport).\n",
       "passed": true
     },
     {
       "test": "test_buddy1_network_manual",
       "exit_code": 0,
-      "elapsed_seconds": 0.117,
+      "elapsed_seconds": 0.291,
       "output": "Buddy1 network: owner callbacks, binary LWT/telemetry, bounded commands, stale snapshots, bounded cross-core skew/preemption, heartbeat/full-frame pressure/retry, profile switch, DNS generation, timeout/backoff passed (mock transport).\n",
       "passed": true
     },
     {
       "test": "test_offline_test",
       "exit_code": 0,
-      "elapsed_seconds": 0.116,
+      "elapsed_seconds": 0.285,
       "output": "Offline test: readiness/delay, timed stop, faults, no re-arm and clock wrap passed.\n",
       "passed": true
     },
     {
       "test": "test_wifi_retry",
       "exit_code": 0,
-      "elapsed_seconds": 0.117,
+      "elapsed_seconds": 0.287,
       "output": "Wi-Fi retries: startup failure, DHCP timeout/late lease, link/lease loss, backoff and clock wrap passed.\n",
       "passed": true
     },
     {
       "test": "test_encoder",
       "exit_code": 0,
-      "elapsed_seconds": 0.119,
+      "elapsed_seconds": 0.277,
       "output": "Encoder: x4 forward/reverse, polarity, invalid edges, wrap and calibrated speed passed.\n",
       "passed": true
     },
     {
       "test": "test_fixed_math",
       "exit_code": 0,
-      "elapsed_seconds": 0.134,
+      "elapsed_seconds": 0.341,
       "output": "Fixed maths: 36001 angle references, max 0.00 centidegrees, trig error 0.00003059; integer sqrt passed.\n",
       "passed": true
     },
     {
       "test": "test_imu_numeric",
       "exit_code": 0,
-      "elapsed_seconds": 0.138,
-      "output": "IMU 3D references: 21420 orientations, max error pitch=6 roll=11 heading=21 centidegrees.\n",
+      "elapsed_seconds": 0.353,
+      "output": "IMU 3D references: 107100 orientations, max error pitch=6 roll=11 heading=35 centidegrees.\n",
       "passed": true
     },
     {
       "test": "test_robot_protocol",
       "exit_code": 0,
-      "elapsed_seconds": 0.122,
+      "elapsed_seconds": 0.301,
       "output": "Vehicle protocol: golden202-bit legacy frame, all65536 two-byte words, 9901 rates, 273 mappings, 238 auto-scan settings and calibration opcode; RobotState=296 bytes.\n",
       "passed": true
     },
     {
       "test": "test_motion_feedback",
-      "exit_code": 0,
-      "elapsed_seconds": 0.12,
-      "output": "Motion feedback: bounded noise tolerance, independent streaks, hard guards, stall and offline stop/recovery passed.\n",
-      "passed": true
+      "exit_code": -6,
+      "elapsed_seconds": 0.28,
+      "output": "Assertion failed: ((bool)state->encoder_valid == valid), function expect_valid, file test_motion_feedback.c, line 70.\n",
+      "passed": false
     },
     {
       "test": "test_speed_loop",
       "exit_code": 0,
-      "elapsed_seconds": 0.117,
+      "elapsed_seconds": 0.338,
       "output": "Wheel regulation: unequal simulated motors converge to 15 cm/s using different PWM commands.\n",
       "passed": true
     },
     {
       "test": "test_mqtt_receive",
       "exit_code": 0,
-      "elapsed_seconds": 0.117,
+      "elapsed_seconds": 0.303,
       "output": "MQTT receive: every split, coalesced packets, embedded-zero STOP and malformed lengths passed.\n",
       "passed": true
     },
     {
       "test": "test_pid",
       "exit_code": 0,
-      "elapsed_seconds": 0.119,
+      "elapsed_seconds": 0.307,
       "output": "Fixed PID: timing, small integral, saturation recovery, limits and overflow bounds passed.\n",
       "passed": true
     },
     {
       "test": "test_robot_state",
       "exit_code": 0,
-      "elapsed_seconds": 0.119,
+      "elapsed_seconds": 0.273,
       "output": "Marcus shared state: stopped startup and coherent concurrent reads passed (host mutex model).\n",
       "passed": true
     },
     {
       "test": "test_imu_monitor",
       "exit_code": 0,
-      "elapsed_seconds": 0.127,
+      "elapsed_seconds": 0.279,
       "output": "All imu_monitor tests passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy4_codec",
       "exit_code": 0,
-      "elapsed_seconds": 0.12,
+      "elapsed_seconds": 0.374,
       "output": "Buddy4 codec: exhaustive pitch bounds, all byte codes, freshness and wire vectors passed.\n",
       "passed": true
     },
     {
       "test": "test_robot_shared",
       "exit_code": 0,
-      "elapsed_seconds": 0.128,
+      "elapsed_seconds": 0.313,
       "output": "Shared state: four-thread stress, coherent snapshots, fault ownership and stale recovery passed (host mutex model).\n",
       "passed": true
     },
     {
       "test": "test_mqtt_publish",
       "exit_code": 0,
-      "elapsed_seconds": 0.117,
+      "elapsed_seconds": 0.29,
       "output": "MQTT QoS0 framing: embedded zeros, two-byte lengths and bounds passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy4_runtime",
       "exit_code": 0,
-      "elapsed_seconds": 0.118,
-      "output": "Runtime: real processing + initialization retry, calibration rejection, read fault, recovery and overrun accounting passed (simulated sensor/kernel).\n",
+      "elapsed_seconds": 0.435,
+      "output": "Runtime: deterministic cyclic releases, overrun coalescing, calibration, active crossing publication, single cancellation, read fault, recovery and timer-wrap path passed (simulated kernel).\n",
       "passed": true
     },
     {
       "test": "buddy4_layout_report",
       "exit_code": 0,
-      "elapsed_seconds": 0.119,
-      "output": "Host sizeof buddy4_report_t=32 snapshot=56 sample=24 monitor=88 runtime=168\nPitch/hump field=1 byte; dedicated IMU payload=8 bytes.\nRobotState=296 PIDController=8 PIDConfig=16 EncoderCounter=8; vehicle payload=26 bytes.\nHost ABI sizes are not RP2040 linked RAM; runtime adds stacks/mutex/diagnostics.\n",
+      "elapsed_seconds": 0.293,
+      "output": "Host sizeof buddy4_report_t=48 snapshot=72 sample=56 monitor=264 runtime=488\nLegacy standalone IMU codec=8 bytes; active full-system binary frame=135 bytes.\nRobotState=296 PIDController=8 PIDConfig=16 EncoderCounter=8; legacy vehicle codec=26 bytes.\nBuddy4 private elapsed timer=26 meaningful bits; local error latch=1 bit; wire schema unchanged.\nHost ABI sizes are not RP2040 linked RAM; runtime adds stacks/mutex/diagnostics.\n",
       "passed": true
     },
     {
       "test": "test_imu_recalibration",
       "exit_code": 0,
-      "elapsed_seconds": 0.12,
-      "output": "IMU recalibration: queued/busy, 200-sample success, invalid publication/recovery, pose/spread/read/timeout failures, mid-read unsafe cancellation and retained old biases passed (simulated).\n",
+      "elapsed_seconds": 0.277,
+      "output": "IMU recalibration: queued/busy, 200-sample success, invalid publication/recovery, pose/spread/read/timeout failures into recoverable ERROR, gated dashboard recovery with re-initialization, recoverable unsafe cancellation and retained old biases passed (simulated).\n",
       "passed": true
     },
     {
       "test": "test_manual_actuation",
       "exit_code": 0,
-      "elapsed_seconds": 0.118,
+      "elapsed_seconds": 0.284,
       "output": "Manual actuator pipeline: binary ARM/all directions/HOLD/STOP, signed wheel targets, capped breakaway duty and normal gains after rotation, stopped acknowledgement, lease/network/range-loss zero output passed (time/feedback/MMIO simulated; no robot).\n",
       "passed": true
     },
     {
       "test": "test_servo_output",
       "exit_code": 0,
-      "elapsed_seconds": 0.118,
+      "elapsed_seconds": 0.301,
       "output": "Servo: real GP12/PWM6 MMIO, 125MHz/50Hz setup, 1111..1777us corrected scan commands, angle/pulse bounds and mux/config/compare/pad failures passed; register evidence only, no physical PWM/servo measurement.\n",
       "passed": true
     },
     {
       "test": "test_scan_scheduler",
       "exit_code": 0,
-      "elapsed_seconds": 0.118,
+      "elapsed_seconds": 0.288,
       "output": "Auto scan scheduler: 2s default interval, bounded configuration, no overlap or catch-up queue, 600ms recenter/forward phase hold, all local ownership/readiness pauses, explicit disable and uint32 deadline wrap passed (synthetic clock only).\n",
-      "passed": true
-    },
-    {
-      "test": "test_servo_wide",
-      "exit_code": 0,
-      "elapsed_seconds": 0.215,
-      "output": "Servo wide trial: real MMIO, exact 778/1111/1444/1777/2110 us scan outputs, unchanged 1444 us forward, 750..2150 us hard bounds, monotonic mapping and register fault checks passed; physical angles unverified.\n",
-      "passed": true
-    },
-    {
-      "test": "test_servo_restricted",
-      "exit_code": 0,
-      "elapsed_seconds": 0.115,
-      "output": "Servo restricted rollback: original 1111/1277/1444/1611/1777 us scan pulses, 1444 us startup/forward, all writes clamped to 1111..1777 us, 1 s stopped settling, monotonic mapping and register fault checks passed; mechanical clearance unverified.\n",
-      "passed": true
-    },
-    {
-      "test": "test_diagnostic_scan_settled",
-      "exit_code": 0,
-      "elapsed_seconds": 0.126,
-      "output": "MODEL_SCAN scenario=0 duration_ms=20268 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=1 width_available=1\nMODEL_SCAN scenario=1 duration_ms=20392 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=1\nMODEL_SCAN scenario=2 duration_ms=22500 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=3 duration_ms=0 progress=1 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=4 duration_ms=20268 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=5 duration_ms=20268 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=1 width_available=1\nMODEL_SCAN scenario=6 duration_ms=20268 progress=18 elapsed_ms=0 pwm_status=3 scan_pwm_fault=1 profile_valid=0 width_available=0\nMODEL_SCAN scenario=7 duration_ms=20268 progress=18 elapsed_ms=0 pwm_status=1 scan_pwm_fault=1 profile_valid=0 width_available=0\nMODEL_COARSE scenario=8 duration_ms=2420 rays=5, exact five angles, center return, two-second stopped hold\nCOARSE_PACKET c3b3a291400070a9000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd082a2a503000001000000000000000000c800004006000014000090010080acf4c1ffffff3f000000005a18ab03802e01004085b40000000099326502000000000000c019142850a04001\nMODEL_COARSE scenario=9 duration_ms=3980 rays=10, exact five angles, center return, two-second stopped hold\nCOARSE_PACKET c3b3a291480030da000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd082a2b502000001000000000000000000c8902103800c001400c890214386acf4c1ffffff3f000000005a18d40380f101000086b40000000099326502000000000000c019142850a04001\nMODEL_COARSE scenario=10 duration_ms=1930 rays=0, exact five angles, center return, two-second stopped hold\nCOARSE_PACKET c3b3a2915000209a000020030c3000a00f7de8431f00020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0020000000000010000000000000000000000000000000000000000000000a0f4c1ffffff3f000000005a19050340f10000a084b400000000993265020000000000004000000000000000\nMODEL_COARSE scenario=12 duration_ms=1310 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=14: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=14 duration_ms=2520 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_PACKET c3b3a291700090ac000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0eae00100000001000000000000000000160000080100000b00006e000020a4f4c1ffffff3f000000005a182b03003b01004085b40000000099326502000000000000c040070f1f408400\nMEDIAN_COARSE scenario=15: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=15 duration_ms=3140 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_PACKET c3b3a2917800f0bf000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0eae00100000001000000000000000000160000080100000b00006e000020a4f4c1ffffff3f000000005a182b03808801004085b40000000099326502000000000000c040070f1f408400\nMEDIAN_COARSE scenario=16: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=16 duration_ms=2644 rays=4, exact five angles, center return, two-second stopped hold\nMEDIAN_PACKET c3b3a291800070b0000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0eae00100000001000000000000000000160000080100000000006e000020a4f4c1ffffff3f000000005a182403804a01004085b40000000099326502000000000000c040070f1f408400\nMEDIAN_COARSE scenario=17: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=17 duration_ms=2480 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=18: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=18 duration_ms=2360 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=19: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=19 duration_ms=2320 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=20: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=20 duration_ms=3140 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=22: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=22 duration_ms=3140 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=25: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=25 duration_ms=3856 rays=11, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=26: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=26 duration_ms=2420 rays=5, exact five angles, center return, two-second stopped hold\nPROFILE_PACKET c3b3a291d00070a9000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1a500000001000000000000000000960000b00400000a00002c010060a9f4c1ffffff3f000000005a18ab03802e01004085b40000000099326502000000000000c099251428505802\nMEDIAN_COARSE scenario=27: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=27 duration_ms=2544 rays=5, exact five angles, center return, two-second stopped hold\nPROFILE_PACKET c3b3a291d80050ad000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a10500000001000000000000000000960000b00400000a00002c010060a9f4c1ffffff3f000000005a182c03003e01004085b40000000099326502000000000000c019001428505802\nMEDIAN_COARSE scenario=28: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=28 duration_ms=2420 rays=5, exact five angles, center return, two-second stopped hold\nPROFILE_PACKET c3b3a291e00070a9000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1a500000001000000000000000000960000b00400000a00002c010060a9f4c1ffffff3f00000000da182c03802e0100408db40000000099326502000000000000e099251428505802\nOPEN_SPACE_PACKET c3b3a291e800b0c0000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1a500000001000000000000000000910100880c00000a000022030010b9f4c1ffffff3f000000005a188c03808b01004085b40000000099326502000000000000c059641428504406\nOPEN_SPACE_PACKET c3b3a291f00090ed000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1050000000100000000000000000091912103800c000a00c822234316b9f4c1ffffff3f000000005a183c03003f02000086b40000000099326502000000000000c059641428504406\nREFINED_PACKET c3b3a291200150d6000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0baa0750200000100000000000000000019c878b89001c005001930408132a5f4c1ffffff3f000000005a18db0300e201000086b40000000099326502000000000000c0d9850b172e6000\nREFINED_PACKET c3b3a291280130da000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0baa0050000000100000000000000000019c800b89001c005001930408132a5f4c1ffffff3f000000005a18540380f101000086b40000000099326502000000000000c0d9850b172e6000\nUSB servo hold: stopped-only gating, renew, release, local STOP, sensor revoke, lease expiry and settled raw echoes without forward validity passed.\nStopped edge retries: recovered both boundary bearings with new medians; kept persistent misses unknown; local STOP canceled the retry.\nDiagnostic scan: real acquisition task, complete/partial/no-echo/canceled scans, center return, coherent angle/readback, persistent/transient PWM fault rejection, stopped-only ownership and readiness masks passed; per-angle three-reading medians, all six input orders, outliers, missing-echo retries and insufficient-sample rejection passed (sensor I/O simulated).\n",
-      "passed": true
-    },
-    {
-      "test": "test_diagnostic_scan_bench",
-      "exit_code": 0,
-      "elapsed_seconds": 0.127,
-      "output": "MODEL_SCAN scenario=0 duration_ms=8262 progress=13 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=1 width_available=1\nMODEL_SCAN scenario=1 duration_ms=8386 progress=13 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=1\nMODEL_SCAN scenario=2 duration_ms=10370 progress=13 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=3 duration_ms=0 progress=1 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=4 duration_ms=9686 progress=13 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=0 width_available=0\nMODEL_SCAN scenario=5 duration_ms=8262 progress=13 elapsed_ms=0 pwm_status=1 scan_pwm_fault=0 profile_valid=1 width_available=1\nMODEL_SCAN scenario=6 duration_ms=6838 progress=13 elapsed_ms=0 pwm_status=3 scan_pwm_fault=1 profile_valid=0 width_available=0\nMODEL_SCAN scenario=7 duration_ms=6838 progress=13 elapsed_ms=0 pwm_status=1 scan_pwm_fault=1 profile_valid=0 width_available=0\nMODEL_COARSE scenario=8 duration_ms=2420 rays=5, exact five angles, center return, two-second stopped hold\nCOARSE_PACKET c3b3a291400070a9000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd082a2a503000001000000000000000000c800004006000014000090010080acf4c1ffffff3f000000005918ab03802e01004085b40000000099326502000000000000c019142850a04001\nMODEL_COARSE scenario=9 duration_ms=3980 rays=10, exact five angles, center return, two-second stopped hold\nCOARSE_PACKET c3b3a291480030da000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd082a2b502000001000000000000000000c8902103800c001400c890214386acf4c1ffffff3f000000005918d40380f101000086b40000000099326502000000000000c019142850a04001\nMODEL_COARSE scenario=10 duration_ms=1930 rays=0, exact five angles, center return, two-second stopped hold\nCOARSE_PACKET c3b3a2915000209a000020030c3000a00f7de8431f00020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0020000000000010000000000000000000000000000000000000000000000a0f4c1ffffff3f000000005918050340f10000a084b400000000993265020000000000004000000000000000\nMODEL_COARSE scenario=12 duration_ms=1310 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=14: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=14 duration_ms=2520 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_PACKET c3b3a291700090ac000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0eae00100000001000000000000000000160000080100000b00006e000020a4f4c1ffffff3f0000000059182b03003b01004085b40000000099326502000000000000c040070f1f408400\nMEDIAN_COARSE scenario=15: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=15 duration_ms=3140 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_PACKET c3b3a2917800f0bf000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0eae00100000001000000000000000000160000080100000b00006e000020a4f4c1ffffff3f0000000059182b03808801004085b40000000099326502000000000000c040070f1f408400\nMEDIAN_COARSE scenario=16: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=16 duration_ms=2644 rays=4, exact five angles, center return, two-second stopped hold\nMEDIAN_PACKET c3b3a291800070b0000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0eae00100000001000000000000000000160000080100000000006e000020a4f4c1ffffff3f0000000059182403804a01004085b40000000099326502000000000000c040070f1f408400\nMEDIAN_COARSE scenario=17: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=17 duration_ms=2480 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=18: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=18 duration_ms=2360 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=19: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=19 duration_ms=2320 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=20: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=20 duration_ms=3140 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=22: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=22 duration_ms=3140 rays=5, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=25: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=25 duration_ms=3856 rays=11, exact five angles, center return, two-second stopped hold\nMEDIAN_COARSE scenario=26: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=26 duration_ms=2420 rays=5, exact five angles, center return, two-second stopped hold\nPROFILE_PACKET c3b3a291d00070a9000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1a500000001000000000000000000960000b00400000a00002c010060a9f4c1ffffff3f000000005918ab03802e01004085b40000000099326502000000000000c099251428505802\nMEDIAN_COARSE scenario=27: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=27 duration_ms=2544 rays=5, exact five angles, center return, two-second stopped hold\nPROFILE_PACKET c3b3a291d80050ad000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a10500000001000000000000000000960000b00400000a00002c010060a9f4c1ffffff3f0000000059182c03003e01004085b40000000099326502000000000000c019001428505802\nMEDIAN_COARSE scenario=28: all five angles keep three readings independent, reject outliers, bound invalid-echo retries and publish only a three-valid-reading median\nMODEL_COARSE scenario=28 duration_ms=2420 rays=5, exact five angles, center return, two-second stopped hold\nPROFILE_PACKET c3b3a291e00070a9000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1a500000001000000000000000000960000b00400000a00002c010060a9f4c1ffffff3f00000000d9182c03802e0100408db40000000099326502000000000000e099251428505802\nOPEN_SPACE_PACKET c3b3a291e800b0c0000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1a500000001000000000000000000910100880c00000a000022030010b9f4c1ffffff3f0000000059188c03808b01004085b40000000099326502000000000000c059641428504406\nOPEN_SPACE_PACKET c3b3a291f00090ed000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd042a1050000000100000000000000000091912103800c000a00c822234316b9f4c1ffffff3f0000000059183c03003f02000086b40000000099326502000000000000c059641428504406\nREFINED_PACKET c3b3a291200150d6000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0baa0750200000100000000000000000019c878b89001c005001930408132a5f4c1ffffff3f000000005918db0300e201000086b40000000099326502000000000000c0d9850b172e6000\nREFINED_PACKET c3b3a291280130da000020030c3000a00f7de8431f94020000000000000000000000000000000000000000000000650465040000c201f40100c0ff7fd0baa0050000000100000000000000000019c800b89001c005001930408132a5f4c1ffffff3f000000005918540380f101000086b40000000099326502000000000000c0d9850b172e6000\nUSB servo hold: stopped-only gating, renew, release, local STOP, sensor revoke, lease expiry and settled raw echoes without forward validity passed.\nStopped edge retries: recovered both boundary bearings with new medians; kept persistent misses unknown; local STOP canceled the retry.\nBench acquisition: missing left edge probed at 105\u00b0, stops after success, recentres on success and GP21 cancel.\nBench echo recovery: isolated forward miss retains only the original timestamp; second miss/close hit fail safe. Mixed edge batch recovers a median but cannot become no-return.\nBoth-edge refinement: consistent order across scan IDs, matching medians, confirmed no-return and conflicting repeats handled.\nLimit fallback: one or both travel endpoints and a scan without any coarse target still probe both sides.\nDiagnostic scan: real acquisition task, complete/partial/no-echo/canceled scans, center return, coherent angle/readback, persistent/transient PWM fault rejection, stopped-only ownership and readiness masks passed; per-angle three-reading medians, all six input orders, outliers, missing-echo retries and insufficient-sample rejection passed (sensor I/O simulated).\n",
-      "passed": true
-    },
-    {
-      "test": "test_edge_focus",
-      "exit_code": 0,
-      "elapsed_seconds": 0.124,
-      "output": "Edge focus: recorded right/left transitions, preferred bounded edge, no invented edges from uniform/fault/empty profiles passed.\n",
       "passed": true
     },
     {
       "test": "test_motor_output",
       "exit_code": 0,
-      "elapsed_seconds": 0.125,
+      "elapsed_seconds": 0.289,
       "output": "Motor MMIO: disarmed initialization, physical left=M2/PWM5, right=M1/PWM4, encoder pairing, 58081 signed/saturated requests and STOP passed; no physical motion tested.\n",
       "passed": true
     },
     {
       "test": "test_line_follow_test",
-      "exit_code": 0,
-      "elapsed_seconds": 0.118,
-      "output": "Line test: local-only start, held-boot release, GP21 stop, one run/boot, five-second wrap-safe deadline, line loss, stale acquisition, IMU/encoder gates, real navigation->PID output cap and no sonar/network dependency passed (synthetic hardware).\n",
-      "passed": true
+      "exit_code": -1,
+      "elapsed_seconds": 0.002,
+      "output": "[Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_line_follow_test'",
+      "passed": false
     },
     {
       "test": "test_obstacle_profiling",
       "exit_code": 0,
-      "elapsed_seconds": 0.122,
+      "elapsed_seconds": 0.292,
       "output": "Stage 3: independent flat-face width reference at 60 distances, tentative no-background edges, nearest surface, missing/reserved echoes, scan limits, fine fallback and no physical-width/clearance claims passed.\n",
       "passed": true
     },
     {
-      "test": "test_width_sweep",
-      "exit_code": -6,
-      "elapsed_seconds": 0.126,
-      "output": "Assertion failed: (min_range_mm >= c->face_mm - SWEEP_SENSOR_FORWARD_MM - 3.0), function run, file test_width_sweep.c, line 219.\n",
-      "passed": false
-    },
-    {
-      "test": "test_mission_bypass",
+      "test": "test_b4_overturn",
       "exit_code": 0,
-      "elapsed_seconds": 0.121,
-      "output": "Mission bypass: 12.5 / 21.5 / 10 cm boxes offset either way; nearer side, no body contact, line reacquired along the original heading past the box; no-edge and aborted sweeps stop (simulated).\n",
+      "elapsed_seconds": 0.679,
+      "output": "b4_overturn prototype (SYNTHETIC traces, experiment parameters only)\n  cosine precompute: max |fx - libm| = 1 Q15 units over 1..17999 cd\n  upright                            -> safe, pose 1\n  sideways roll +90                  -> UNSAFE, pose 3\n  sideways roll -90                  -> UNSAFE, pose 3\n  upside down                        -> UNSAFE, pose 6\n  tail down / nose up (pitch +90)    -> UNSAFE, pose 4\n  nose down (pitch -90)              -> UNSAFE, pose 5\n  pitch +90 with arbitrary roll      -> UNSAFE, pose 4\n  pitch -90 with arbitrary roll      -> UNSAFE, pose 5\n  sphere sweep: 44286 pose/threshold cases, 0 decision mismatches outside +/-0.5 deg of the limit; diagnostic tilt max error 7 cd\n  band +/- 50 mg: alpha_max 17.8 deg; enter 19 deg -> 0/2408 sustained horizontal cases trigger; enter 16 deg -> 1 horizontal cases trigger\n  band +/-100 mg: alpha_max 24.6 deg; enter 26 deg -> 0/2408 sustained horizontal cases trigger; enter 22 deg -> 2 horizontal cases trigger\n  band +/-200 mg: alpha_max 33.6 deg; enter 35 deg -> 0/2408 sustained horizontal cases trigger; enter 31 deg -> 2 horizontal cases trigger\n  band +/-300 mg: alpha_max 39.7 deg; enter 41 deg -> 0/2408 sustained horizontal cases trigger; enter 37 deg -> 3 horizontal cases trigger\n  100 ms combined accelerations, enter 30 deg, band 300, hold   0 ms: 117/441 cases trigger\n  100 ms combined accelerations, enter 30 deg, band 300, hold 150 ms: 0/441 cases trigger\n  400 random-direction 1.5-4 g impacts (10-50 ms) while upright, enter 30 deg, band 300, hold  0 ms: 23 events\n  400 random-direction 1.5-4 g impacts (10-50 ms) while upright, enter 30 deg, band 300, hold 60 ms: 0 events\n  invalid/stale/rejection: alternate-invalid latch at 260 ms; >max_gap gap -> UNCONFIRMED; latched state survives 3 s stale; duplicate/old timestamps rejected unchanged\n\n  SWEEP (synthetic): FP = overturn events over 5 two-wheel + 5 one-wheel crossings per peak,\n  level vibration/accel and 1.5 g jolts. Latency = ms from reaching the final pose at rest (from\n  crossing the enter limit). '-' = not detected.\n  enter hold band | FP(2w 6/10/15/20/25) FP(1w 6/10/15/20/25) FPlvl FPjolt | side inverted nose-down tail-down tilt50 slow-side\n    20    0  100 | 0/0/0/5/5            0/0/0/5/5                0      0 |    0(   0)    0(  10)    0(   0)    0(   0)    0(   0)    0(   0)\n    20    0  200 | 0/0/0/5/5            0/0/0/5/5                0      0 |    0(   0)    0(  10)    0(   0)    0(   0)    0(   0)    0(   0)\n    20    0  300 | 0/0/0/5/5            0/0/0/5/5                0      0 |    0(   0)    0(  10)    0(   0)    0(   0)    0(   0)    0(   0)\n    20  100  100 | 0/0/0/0/5            0/0/0/0/5                0      0 |    0( 100)    0( 110)    0( 100)    0( 100)    0( 100)    0( 100)\n    20  100  200 | 0/0/0/0/5            0/0/0/0/5                0      0 |    0( 100)    0( 110)    0( 100)    0( 100)    0( 100)    0( 100)\n    20  100  300 | 0/0/0/0/5            0/0/0/0/5                0      0 |    0( 100)    0( 110)    0( 100)    0( 100)    0( 100)    0( 100)\n    20  250  100 | 0/0/0/0/2            0/0/0/0/5                0      0 |    0( 250)    0( 260)    0( 250)    0( 250)   20( 250)    0( 250)\n    20  250  200 | 0/0/0/0/1            0/0/0/0/5                0      0 |    0( 250)    0( 260)    0( 250)    0( 250)   20( 250)    0( 250)\n    20  250  300 | 0/0/0/0/1            0/0/0/0/5                0      0 |    0( 250)    0( 260)    0( 250)    0( 250)   20( 250)    0( 250)\n    20  500  100 | 0/0/0/0/0            0/0/0/0/5                0      0 |  210( 500)    0( 510)  210( 500)  210( 500)  270( 500)    0( 500)\n    20  500  200 | 0/0/0/0/0            0/0/0/0/5                0      0 |  210( 500)    0( 510)  210( 500)  210( 500)  270( 500)    0( 500)\n    20  500  300 | 0/0/0/0/0            0/0/0/0/4                0      0 |  210( 500)    0( 510)  210( 500)  210( 500)  270( 500)    0( 500)\n    30    0  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    30    0  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    30    0  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    30  100  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    30  100  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    30  100  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    30  250  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 260)    0( 250)    0( 260)    0( 260)   70( 250)    0( 250)\n    30  250  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 260)    0( 250)    0( 260)    0( 260)   70( 250)    0( 250)\n    30  250  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 260)    0( 250)    0( 260)    0( 260)   70( 250)    0( 250)\n    30  500  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |  240( 500)    0( 510)  240( 500)  240( 500)  320( 500)    0( 500)\n    30  500  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |  240( 500)    0( 510)  240( 500)  240( 500)  320( 500)    0( 500)\n    30  500  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |  240( 500)    0( 510)  240( 500)  240( 500)  320( 500)    0( 500)\n    45    0  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    45    0  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    45    0  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    45  100  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    45  100  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    45  100  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    45  250  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |   30( 250)    0( 250)   30( 250)   30( 250)  150( 250)    0( 250)\n    45  250  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |   30( 250)    0( 250)   30( 250)   30( 250)  150( 250)    0( 250)\n    45  250  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |   30( 250)    0( 250)   30( 250)   30( 250)  150( 250)    0( 250)\n    45  500  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |  280( 500)   30( 500)  280( 500)  280( 500)  400( 500)    0( 500)\n    45  500  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |  280( 500)   30( 500)  280( 500)  280( 500)  400( 500)    0( 500)\n    45  500  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |  280( 500)   30( 500)  280( 500)  280( 500)  400( 500)    0( 500)\n    60    0  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    60    0  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    60    0  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    60  100  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    60  100  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    60  100  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    60  250  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |   60( 250)    0( 250)   60( 250)   60( 250)         -    0( 250)\n    60  250  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |   60( 250)    0( 250)   60( 250)   60( 250)         -    0( 250)\n    60  250  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |   60( 250)    0( 250)   60( 250)   60( 250)         -    0( 250)\n    60  500  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |  310( 500)   60( 500)  310( 500)  310( 500)         -    0( 500)\n    60  500  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |  310( 500)   60( 500)  310( 500)  310( 500)         -    0( 500)\n    60  500  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |  310( 500)   60( 500)  310( 500)  310( 500)         -    0( 500)\n    75    0  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    75    0  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    75    0  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    75  100  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    75  100  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    75  100  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    75  250  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |  100( 250)    0( 250)  100( 250)  100( 250)         -    0( 250)\n    75  250  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |  100( 250)    0( 250)  100( 250)  100( 250)         -    0( 250)\n    75  250  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |  100( 250)    0( 250)  100( 250)  100( 250)         -    0( 250)\n    75  500  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |  350( 500)   90( 500)  350( 500)  350( 500)         -    0( 500)\n    75  500  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |  350( 500)   90( 500)  350( 500)  350( 500)         -    0( 500)\n    75  500  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |  350( 500)   90( 500)  350( 500)  350( 500)         -    0( 500)\nPASS b4_overturn prototype: 101437 checks\n",
       "passed": true
     },
     {
-      "test": "test_scan_profile",
+      "test": "test_b4_overturn_isolation",
       "exit_code": 0,
-      "elapsed_seconds": 0.122,
-      "output": "Scan profile: batch confidence, lane looks (an isolated miss is never clearance), coarse-then-fine sequencing with one retry, side evidence, and width unresolved on this head passed.\n",
+      "elapsed_seconds": 0.315,
+      "output": "Isolation: 1085 samples (1069 accepted, 16 rejected by the monitor); monitor state byte-identical with and without the guard after every sample; adapter magnitude/vector mismatches 0/0; guard events 1 (tip-over), final safe; monitor bias 37/-24/31 mg (synthetic 37/-24/31)\n",
       "passed": true
     },
     {
-      "test": "test_scan_profile_wide",
+      "test": "test_width_probe",
       "exit_code": 0,
-      "elapsed_seconds": 0.123,
-      "output": "Scan profile (hypothetical 60 degree head): width upper bound from drop-outs outside the beam passed.\n",
-      "passed": true
-    },
-    {
-      "test": "test_avoid_logic",
-      "exit_code": 0,
-      "elapsed_seconds": 0.13,
-      "output": "Avoid logic: motion gate per guard, status words, continue / stop / reverse / side decisions, one-side and unobserved-side handling, two-batch clear confirmation, stale range, compass turns, limits and STOP passed.\n",
-      "passed": true
-    },
-    {
-      "test": "test_adaptive_bypass",
-      "exit_code": 0,
-      "elapsed_seconds": 0.274,
-      "output": "Adaptive bypass simulation (models, not robot measurements):\n  box 125 x 200, centred             FOLLOW  in  69.3 s, reason  2, side 1, looks  6, least clearance  97 mm, max offset 367 mm, end x   -9 y  991 heading   -1\n  box 215 x 200, centred             FOLLOW  in  75.8 s, reason  2, side 2, looks  7, least clearance  89 mm, max offset 367 mm, end x    9 y 1112 heading    1\n  box 100 x 100, 30 mm right         FOLLOW  in  62.0 s, reason  2, side 1, looks  5, least clearance 119 mm, max offset 307 mm, end x   -9 y  990 heading   -1\n  thin board 300 x 20                FOLLOW  in  68.6 s, reason  2, side 2, looks  6, least clearance 131 mm, max offset 427 mm, end x    9 y  874 heading    1\n  long box 150 x 450                 FOLLOW  in  90.9 s, reason  2, side 1, looks  9, least clearance 118 mm, max offset 367 mm, end x   -9 y 1353 heading   -1\n  wide box 380 x 150                 FOLLOW  in  83.6 s, reason  2, side 2, looks  8, least clearance 127 mm, max offset 487 mm, end x    9 y  995 heading    1\n  open floor (no walls)              FOLLOW  in  76.4 s, reason  2, side 1, looks  7, least clearance 122 mm, max offset 367 mm, end x   -9 y 1112 heading   -1\n  no compass: encoder turns          FOLLOW  in  72.1 s, reason  2, side 1, looks  7, least clearance 109 mm, max offset 358 mm, end x   -9 y 1101 heading    0\n  every 7th echo missing             FOLLOW  in  77.8 s, reason  2, side 1, looks  7, least clearance 122 mm, max offset 367 mm, end x   -9 y 1112 heading   -1\n  wall 28 cm to the left             FOLLOW  in  81.1 s, reason  2, side 2, looks  7, least clearance 110 mm, max offset 367 mm, end x    9 y 1112 heading    1\n  wall 28 cm to the right            FOLLOW  in  76.4 s, reason  2, side 1, looks  7, least clearance 119 mm, max offset 367 mm, end x   -9 y 1112 heading   -1\n  walls both sides                   STOPPED in  18.7 s, reason  6, side 2, looks  0, least clearance 110 mm, max offset   0 mm, end x    0 y  274 heading  -89\n  barrier 1.6 m wide                 STOPPED in 108.0 s, reason  7, side 2, looks 14, least clearance 135 mm, max offset 461 mm, end x  460 y  295 heading   -1\n  obstacle 1.4 m long                STOPPED in  88.0 s, reason  8, side 1, looks 10, least clearance 111 mm, max offset 367 mm, end x -356 y 1458 heading  -89\n  obstacle removed                   FOLLOW  in   7.1 s, reason  1, side 0, looks  0, least clearance 176 mm, max offset   0 mm, end x    0 y  274 heading    0\n  obstacle pushed close              FOLLOW  in  90.1 s, reason  2, side 2, looks  8, least clearance  36 mm, max offset 366 mm, end x    9 y 1095 heading    1\n  line ends behind the obstacle      STOPPED in  89.1 s, reason 15, side 1, looks  7, least clearance 122 mm, max offset 367 mm, end x   88 y 1153 heading   -1\n  second line 15 cm to the left      FOLLOW  in  76.4 s, reason  2, side 1, looks  7, least clearance 122 mm, max offset 367 mm, end x   -9 y 1112 heading   -1\n  second line 15 cm to the right     FOLLOW  in  81.1 s, reason  2, side 2, looks  7, least clearance 110 mm, max offset 367 mm, end x    9 y 1112 heading    1\n  sonar silent during a look         STOPPED in  21.2 s, reason 14, side 1, looks  1, least clearance 156 mm, max offset 100 mm, end x -100 y  275 heading    1\n  STOP pressed alongside             STOPPED in  33.9 s, reason 17, side 1, looks  3, least clearance 156 mm, max offset 360 mm, end x -360 y  279 heading    1\n  STOP pressed during a turn         STOPPED in  42.0 s, reason 17, side 1, looks  3, least clearance 156 mm, max offset 367 mm, end x -367 y  737 heading    1\nAdaptive bypass: boxes 100-380 mm wide and 20-450 mm long passed without contact and the line reacquired; blocked sides, oversize obstacles, a lost line, a silent sonar and STOP all end stopped with a reason (simulated).\n",
-      "passed": true
-    },
-    {
-      "test": "test_probe_perception",
-      "exit_code": 0,
-      "elapsed_seconds": 0.141,
-      "output": "Probe perception: settle before the first ping, one batch per request, early end only on three agreeing echoes, no batch while rolling or after STOP, recentre and fresh forward range, single-miss and nothing-in-range rules on bypass legs passed.\n",
-      "passed": true
-    },
-    {
-      "test": "test_body_scan",
-      "exit_code": 0,
-      "elapsed_seconds": 0.119,
-      "output": "Body scan: complete bounded cycle, wrap, faults, typed echoes, STOP and real actuator gates passed\n",
-      "passed": true
-    },
-    {
-      "test": "test_body_scan_wide",
-      "exit_code": 0,
-      "elapsed_seconds": 0.145,
-      "output": "Body scan: complete bounded cycle, wrap, faults, typed echoes, STOP and real actuator gates passed\n",
-      "passed": true
-    },
-    {
-      "test": "test_body_scan_local",
-      "exit_code": 0,
-      "elapsed_seconds": 0.132,
-      "output": "Body scan local control: real GP20 dispatch, held-boot release, GP21 stop and one run per boot passed\n",
-      "passed": true
-    },
-    {
-      "test": "test_body_scan_floor",
-      "exit_code": 0,
-      "elapsed_seconds": 0.135,
-      "output": "Body scan: complete bounded cycle, wrap, faults, typed echoes, STOP and real actuator gates passed\n",
-      "passed": true
-    },
-    {
-      "test": "test_body_scan_wide_floor",
-      "exit_code": 0,
-      "elapsed_seconds": 0.123,
-      "output": "Body scan: complete bounded cycle, wrap, faults, typed echoes, STOP and real actuator gates passed\n",
+      "elapsed_seconds": 0.311,
+      "output": "118 mm centred                     state 7 reason 1 width  117 mm (true  118) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n125 mm off-centre                  state 7 reason 1 width  117 mm (true  125) moves 18  end (0, 1) mm\n    turn command for 90 deg: 830 (start 830), nearest face 220 mm\n215 mm centred                     state 7 reason 1 width  211 mm (true  215) moves 18  end (0, 0) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, sonar at its corner        state 7 reason 1 width  157 mm (true  162) moves 17  end (0, 3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, sonar at other corner      state 7 reason 1 width  157 mm (true  162) moves 17  end (0, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm centred, edges              state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n    edges 85 / 75 mm\n162 mm, probing at 180 mm          state 7 reason 1 width  159 mm (true  162) moves 24  end (1, 5) mm\n    turn command for 90 deg: 830 (start 830), nearest face 178 mm\n162 mm, probing at 225 mm          state 7 reason 1 width  160 mm (true  162) moves 20  end (31, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 194 mm\n118 mm, other turn sign            state 7 reason 1 width  117 mm (true  118) moves 20  end (0, -2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n118 mm, turn slip 800/1000, first run: state 7 reason 1 width 117, learned 1104\n118 mm, turn slip 800/1000, run 2  state 7 reason 1 width  117 mm (true  118) moves 20  end (7, 5) mm\n    turn command for 90 deg: 1104 (start 830), nearest face 173 mm\n118 mm, turn slip 950/1000, first run: state 7 reason 1 width 119, learned 935\n118 mm, turn slip 950/1000, run 2  state 7 reason 1 width  114 mm (true  118) moves 20  end (26, 2) mm\n    turn command for 90 deg: 935 (start 830), nearest face 175 mm\n118 mm, turn slip 1200/1000, first run: state 7 reason 1 width 114, learned 782\n118 mm, turn slip 1200/1000, run 2 state 7 reason 1 width  120 mm (true  118) moves 20  end (-7, 1) mm\n    turn command for 90 deg: 760 (start 830), nearest face 199 mm\n118 mm, turn slip 1350/1000, first run: state 7 reason 1 width 113, learned 683\n118 mm, turn slip 1350/1000, run 2 state 7 reason 1 width  112 mm (true  118) moves 20  end (-18, 4) mm\n    turn command for 90 deg: 683 (start 830), nearest face 196 mm\n118 mm, no compass                 state 7 reason 1 width  117 mm (true  118) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, uneven turns 4 deg/step, noisy state 7 reason 1 width  160 mm (true  162) moves 22  end (-30, -2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, 73 deg turns, first run, seed 1 state 7 reason 1 width  156 mm (true  162) moves 24  end (19, 0) mm\n    turn command for 90 deg: 994 (start 830), nearest face 167 mm\n162 mm, 73 deg turns, first run, seed 2 state 7 reason 1 width  163 mm (true  162) moves 22  end (17, 0) mm\n    turn command for 90 deg: 994 (start 830), nearest face 156 mm\n162 mm, 73 deg turns, first run, seed 3 state 7 reason 1 width  156 mm (true  162) moves 24  end (19, 0) mm\n    turn command for 90 deg: 994 (start 830), nearest face 167 mm\n162 mm, short + uneven turns, weak compass state 7 reason 1 width  162 mm (true  162) moves 22  end (17, -10) mm\n    turn command for 90 deg: 939 (start 830), nearest face 155 mm\ncrooked turn back: state 8 reason 7 width 0\n162 mm, compass scale 0/1000       state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, compass scale 300/1000     state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n118 mm, open background            state 7 reason 1 width  117 mm (true  118) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, noisy sonar, seed 1        state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, noisy sonar, seed 2        state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, noisy sonar, seed 3        state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, noisy sonar, seed 4        state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, noisy sonar, seed 5        state 7 reason 1 width  160 mm (true  162) moves 20  end (11, 2) mm\n    turn command for 90 deg: 822 (start 830), nearest face 190 mm\n162 mm, noisy sonar, seed 6        state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, start 250 mm, noisy        state 7 reason 1 width  160 mm (true  162) moves 20  end (50, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n    approach: 1 drives, nearest face 199 mm, probe range 200 mm\n162 mm, start 400 mm, noisy        state 7 reason 1 width  160 mm (true  162) moves 20  end (200, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n    approach: 2 drives, nearest face 199 mm, probe range 210 mm\n162 mm, start 600 mm, noisy        state 7 reason 1 width  160 mm (true  162) moves 20  end (400, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n    approach: 2 drives, nearest face 199 mm, probe range 200 mm\n162 mm, start 790 mm, noisy        state 7 reason 1 width  156 mm (true  162) moves 24  end (595, 3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 194 mm\n    approach: 3 drives, nearest face 194 mm, probe range 200 mm\n162 mm, start 790, odometry 15% off state 7 reason 1 width  157 mm (true  162) moves 20  end (607, 4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 182 mm\n    self-calibrated odometry 1004/1000 (measured 1)\n162 mm, start 790, odometry 12% long, noisy state 7 reason 1 width  151 mm (true  162) moves 22  end (585, 3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 204 mm\n11.5 cm, slide 6 mm/move toward side 1, tape on : state 7 width 115 edges 58 / 57 (true 58 / 57) fixes 11 end y 0 mm\n11.5 cm, slide 6 mm/move toward side 1, tape off: state 7 width 203 edges 26 / 177 (true 58 / 57) fixes 0 end y -138 mm\nslide -3000 um/turn, box 57+58: state 7 width 115 edges 58 / 57 (true 58 / 57) fixes 11 end y 0\nslide -3000 um/turn, box 30+85: state 7 width 110 edges 85 / 25 (true 85 / 30) fixes 10 end y 2\nslide -3000 um/turn, box 85+30: state 7 width 115 edges 31 / 84 (true 30 / 85) fixes 10 end y 3\nslide -3000 um/turn, box 81+81: state 7 width 161 edges 85 / 76 (true 81 / 81) fixes 12 end y 4\nslide -3000 um/turn, box 150+150: state 7 width 296 edges 146 / 150 (true 150 / 150) fixes 9 end y 2\nslide +3000 um/turn, box 57+58: state 7 width 120 edges 62 / 58 (true 58 / 57) fixes 11 end y 6\nslide +3000 um/turn, box 30+85: state 7 width 107 edges 82 / 25 (true 85 / 30) fixes 10 end y 4\nslide +3000 um/turn, box 85+30: state 7 width 116 edges 32 / 84 (true 30 / 85) fixes 11 end y 5\nslide +3000 um/turn, box 81+81: state 7 width 166 edges 82 / 84 (true 81 / 81) fixes 11 end y 5\nslide +3000 um/turn, box 150+150: state 7 width 305 edges 154 / 151 (true 150 / 150) fixes 9 end y 1\nslide -5000 um/turn, box 57+58: state 7 width 117 edges 60 / 57 (true 58 / 57) fixes 10 end y 1\nslide -5000 um/turn, box 30+85: state 7 width 112 edges 86 / 26 (true 85 / 30) fixes 10 end y 2\nslide -5000 um/turn, box 85+30: state 7 width 113 edges 29 / 84 (true 30 / 85) fixes 10 end y 2\nslide -5000 um/turn, box 81+81: state 7 width 162 edges 86 / 76 (true 81 / 81) fixes 12 end y 3\nslide -5000 um/turn, box 150+150: state 7 width 296 edges 146 / 150 (true 150 / 150) fixes 9 end y 4\nslide +5000 um/turn, box 57+58: state 7 width 118 edges 61 / 57 (true 58 / 57) fixes 12 end y 4\nslide +5000 um/turn, box 30+85: state 7 width 114 edges 88 / 26 (true 85 / 30) fixes 11 end y 6\nslide +5000 um/turn, box 85+30: state 7 width 112 edges 29 / 83 (true 30 / 85) fixes 11 end y 5\nslide +5000 um/turn, box 81+81: state 7 width 166 edges 82 / 84 (true 81 / 81) fixes 12 end y 3\nslide +5000 um/turn, box 150+150: state 7 width 304 edges 156 / 148 (true 150 / 150) fixes 9 end y -4\nwidth sweep  60 mm, offset  +0: state 7 reason 1 width   52  edges   26 /   26 (true 30 / 30)\nwidth sweep  60 mm, offset +40: state 7 reason 1 width   51  edges  -14 /   65 (true -10 / 70)\nwidth sweep  60 mm, offset -40: state 7 reason 1 width   57  edges   71 /  -14 (true 70 / -10)\nwidth sweep  80 mm, offset  +0: state 7 reason 1 width   72  edges   36 /   36 (true 40 / 40)\nwidth sweep  80 mm, offset +40: state 7 reason 1 width   76  edges   -2 /   78 (true 0 / 80)\nwidth sweep  80 mm, offset -40: state 7 reason 1 width   81  edges   85 /   -4 (true 80 / 0)\nwidth sweep 100 mm, offset  +0: state 7 reason 1 width   90  edges   45 /   45 (true 50 / 50)\nwidth sweep 100 mm, offset +40: state 7 reason 1 width   91  edges    6 /   85 (true 10 / 90)\nwidth sweep 100 mm, offset -40: state 7 reason 1 width   92  edges   85 /    7 (true 90 / 10)\nwidth sweep 120 mm, offset  +0: state 7 reason 1 width  117  edges   58 /   59 (true 60 / 60)\nwidth sweep 120 mm, offset +40: state 7 reason 1 width  113  edges   16 /   97 (true 20 / 100)\nwidth sweep 120 mm, offset -40: state 7 reason 1 width  113  edges   95 /   18 (true 100 / 20)\nwidth sweep 162 mm, offset  +0: state 7 reason 1 width  160  edges   85 /   75 (true 81 / 81)\nwidth sweep 162 mm, offset +40: state 7 reason 1 width  155  edges   36 /  119 (true 41 / 121)\nwidth sweep 162 mm, offset -40: state 7 reason 1 width  156  edges  118 /   38 (true 121 / 41)\nwidth sweep 200 mm, offset  +0: state 7 reason 1 width  191  edges   95 /   96 (true 100 / 100)\nwidth sweep 200 mm, offset +40: state 7 reason 1 width  196  edges   58 /  138 (true 60 / 140)\nwidth sweep 200 mm, offset -40: state 7 reason 1 width  193  edges  137 /   56 (true 140 / 60)\nwidth sweep 250 mm, offset  +0: state 7 reason 1 width  252  edges  126 /  126 (true 125 / 125)\nwidth sweep 250 mm, offset +40: state 7 reason 1 width  253  edges   85 /  168 (true 85 / 165)\nwidth sweep 250 mm, offset -40: state 7 reason 1 width  250  edges  165 /   85 (true 165 / 85)\nwidth sweep 300 mm, offset  +0: state 7 reason 1 width  289  edges  145 /  144 (true 150 / 150)\nwidth sweep 300 mm, offset +40: state 7 reason 1 width  297  edges  112 /  185 (true 110 / 190)\nwidth sweep 300 mm, offset -40: state 7 reason 1 width  291  edges  185 /  106 (true 190 / 110)\nwidth sweep 350 mm, offset  +0: state 7 reason 1 width  344  edges  171 /  173 (true 175 / 175)\nwidth sweep 350 mm, offset +40: state 7 reason 1 width  351  edges  137 /  214 (true 135 / 215)\nwidth sweep 350 mm, offset -40: state 7 reason 1 width  345  edges  213 /  132 (true 215 / 135)\nwidth sweep 400 mm, offset  +0: state 7 reason 1 width  398  edges  198 /  200 (true 200 / 200)\nwidth sweep 400 mm, offset +40: state 7 reason 1 width  398  edges  158 /  240 (true 160 / 240)\nwidth sweep 400 mm, offset -40: state 7 reason 1 width  399  edges  239 /  160 (true 240 / 160)\nwidth sweep 440 mm, offset  +0: state 7 reason 1 width  436  edges  218 /  218 (true 220 / 220)\nwidth sweep 440 mm, offset +40: state 7 reason 1 width  436  edges  177 /  259 (true 180 / 260)\nwidth sweep 440 mm, offset -40: state 7 reason 1 width  436  edges  258 /  178 (true 260 / 180)\nmission hook: nav 0 probe state 7 reason 1 width 12 cm L 6 R 6 status 3\nstationary start: probe state 7 width 17 cm L 9 R 9\ntest_width_probe: all passed\n",
       "passed": true
     },
     {
       "test": "test_debug_protocol.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.147,
+      "elapsed_seconds": 0.13,
       "output": "Diagnostic protocol: fifteen exact records, 2250 round trips, C golden, range/padding/source routing rejection passed.\nActual C snapshot cross-language decode: ten sensor/system record kinds including same-profile edge probes passed.\nAll C diagnostic descriptor widths/ranges match the desktop schema.\n",
       "passed": true
     },
     {
       "test": "test_full_protocol.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.272,
+      "elapsed_seconds": 0.268,
       "output": "Full protocol: 1075-bit C golden, v3/v2 archived frames, all65536 command words, 238 auto-scan settings, 1000 extended round trips and reserved ranges/padding passed.\n",
       "passed": true
     },
     {
       "test": "test_robot_protocol.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.025,
+      "elapsed_seconds": 0.024,
       "output": "PC vehicle decoder: C golden frame, commands, mappings and padding validation passed.\n",
       "passed": true
     },
     {
       "test": "test_dashboard.py",
-      "exit_code": 0,
-      "elapsed_seconds": 6.096,
-      "output": "shows_edge_retry_after_grid (test_sensor_workflows.SensorWorkflowTests.test_stopped_scan_shows_edge_retry_after_grid) ... ok\ntest_all_results_are_distinct_and_actionable (test_manual_outcomes.ManualOutcomeTests.test_all_results_are_distinct_and_actionable) ... ok\ntest_health_rejections_explain_current_independent_blockers (test_manual_outcomes.ManualOutcomeTests.test_health_rejections_explain_current_independent_blockers) ... ok\ntest_invalid_outcomes_never_look_accepted (test_manual_outcomes.ManualOutcomeTests.test_invalid_outcomes_never_look_accepted) ... ok\ntest_armed_indicator_distinguishes_ready_and_driving (test_drive_pad.DrivePadTests.test_armed_indicator_distinguishes_ready_and_driving) ... This plugin does not support propagateSizeHints()\nok\ntest_button_disabled_by_controller_cancels_held_request (test_drive_pad.DrivePadTests.test_button_disabled_by_controller_cancels_held_request) ... This plugin does not support propagateSizeHints()\nok\ntest_default_locked_stop_available_without_extra_checkbox (test_drive_pad.DrivePadTests.test_default_locked_stop_available_without_extra_checkbox) ... This plugin does not support propagateSizeHints()\nok\ntest_disarming_cancels_held_request_once (test_drive_pad.DrivePadTests.test_disarming_cancels_held_request_once) ... This plugin does not support propagateSizeHints()\nok\ntest_every_arrow_reports_hold_and_release_even_for_quick_click (test_drive_pad.DrivePadTests.test_every_arrow_reports_hold_and_release_even_for_quick_click) ... This plugin does not support propagateSizeHints()\nok\ntest_hiding_cancels_held_request (test_drive_pad.DrivePadTests.test_hiding_cancels_held_request) ... This plugin does not support propagateSizeHints()\nok\ntest_pointer_leaving_and_focus_loss_cancel_only_once (test_drive_pad.DrivePadTests.test_pointer_leaving_and_focus_loss_cancel_only_once) ... This plugin does not support propagateSizeHints()\nok\ntest_start_reports_intent_without_setting_opt_in_or_moving (test_drive_pad.DrivePadTests.test_start_reports_intent_without_setting_opt_in_or_moving) ... This plugin does not support propagateSizeHints()\nok\ntest_status_and_long_reason_do_not_expand_compact_layout (test_drive_pad.DrivePadTests.test_status_and_long_reason_do_not_expand_compact_layout) ... This plugin does not support propagateSizeHints()\nok\ntest_stop_releases_hold_before_disarm_intent (test_drive_pad.DrivePadTests.test_stop_releases_hold_before_disarm_intent) ... This plugin does not support propagateSizeHints()\nok\ntest_held_values_do_not_imply_live_link_or_calibrated_height (test_sensor_readouts.ImuReadoutTests.test_held_values_do_not_imply_live_link_or_calibrated_height) ... ok\ntest_invalid_packet_does_not_replace_or_refresh_last_valid_sample (test_sensor_readouts.ImuReadoutTests.test_invalid_packet_does_not_replace_or_refresh_last_valid_sample) ... ok\ntest_motion_and_hump_labels_hold_without_alternating_to_error_text (test_sensor_readouts.ImuReadoutTests.test_motion_and_hump_labels_hold_without_alternating_to_error_text) ... ok\ntest_new_boot_erases_history (test_sensor_readouts.ImuReadoutTests.test_new_boot_erases_history) ... ok\ntest_numbers_remain_while_age_crosses_control_deadline (test_sensor_readouts.ImuReadoutTests.test_numbers_remain_while_age_crosses_control_deadline) ... ok\ntest_source_age_and_nonfinite_samples_are_not_accepted (test_sensor_readouts.ImuReadoutTests.test_source_age_and_nonfinite_samples_are_not_accepted) ... ok\ntest_missing_suback_entry_is_a_failure_for_that_topic (test_dashboard_network.SubscriptionFeedbackTests.test_missing_suback_entry_is_a_failure_for_that_topic) ... ok\ntest_suback_rejection_explains_disabled_controls (test_dashboard_network.SubscriptionFeedbackTests.test_suback_rejection_explains_disabled_controls) ... ok\ntest_subscribe_enqueue_failure_does_not_claim_robot_connected (test_dashboard_network.SubscriptionFeedbackTests.test_subscribe_enqueue_failure_does_not_claim_robot_connected) ... ok\ntest_failed_or_restarted_range_trial_retains_previous_result (test_operator_feedback.PassiveModelTests.test_failed_or_restarted_range_trial_retains_previous_result) ... ok\ntest_held_cells_remain_numeric_during_13_second_gap (test_operator_feedback.PassiveModelTests.test_held_cells_remain_numeric_during_13_second_gap) ... ok\ntest_invalid_echo_keeps_history_without_claiming_validity (test_operator_feedback.PassiveModelTests.test_invalid_echo_keeps_history_without_claiming_validity) ... ok\ntest_ir_surface_results_check_each_sensor_and_boot_independently (test_operator_feedback.PassiveModelTests.test_ir_surface_results_check_each_sensor_and_boot_independently) ... ok\ntest_range_trial_counts_sensor_acquisitions_not_ui_ticks_or_republished_frames (test_operator_feedback.PassiveModelTests.test_range_trial_counts_sensor_acquisitions_not_ui_ticks_or_republished_frames) ... ok\ntest_request_waits_for_new_robot_data_and_reports_completed_profile (test_operator_feedback.ScanFeedbackTests.test_request_waits_for_new_robot_data_and_reports_completed_profile) ... ok\ntest_scan_rejection_timeout_and_reboot_are_visible_without_retry (test_operator_feedback.ScanFeedbackTests.test_scan_rejection_timeout_and_reboot_are_visible_without_retry) ... ok\ntest_settled_scan_can_complete_after_twenty_seconds_but_stays_bounded (test_operator_feedback.ScanFeedbackTests.test_settled_scan_can_complete_after_twenty_seconds_but_stays_bounded) ... ok\ntest_short_clearance_does_not_block_a_stopped_diagnostic_scan (test_operator_feedback.ScanFeedbackTests.test_short_clearance_does_not_block_a_stopped_diagnostic_scan) ... ok\ntest_dashboard_stages_medians_localisation_and_render (test_targeted_scan.TargetedScanTests.test_dashboard_stages_medians_localisation_and_render) ... ok\ntest_fine_wire_rejects_reserved_values_lengths_and_padding (test_targeted_scan.TargetedScanTests.test_fine_wire_rejects_reserved_values_lengths_and_padding) ... ok\ntest_real_c_frames_keep_coarse_and_fine_separate (test_targeted_scan.TargetedScanTests.test_real_c_frames_keep_coarse_and_fine_separate) ... ok\ntest_revision1_archive_is_explicitly_missing_fine_fields (test_targeted_scan.TargetedScanTests.test_revision1_archive_is_explicitly_missing_fine_fields) ... ok\ntest_actual_c_acquisition_profile_encode_and_pc_geometry_agree (test_obstacle_profiling.ObstacleProfilingTests.test_actual_c_acquisition_profile_encode_and_pc_geometry_agree) ... ok\ntest_actual_c_follow_up_uses_measured_brackets_and_preserves_invalid_holes (test_obstacle_profiling.ObstacleProfilingTests.test_actual_c_follow_up_uses_measured_brackets_and_preserves_invalid_holes) ... ok\ntest_actual_c_recenter_fault_rejects_the_completed_width (test_obstacle_profiling.ObstacleProfilingTests.test_actual_c_recenter_fault_rejects_the_completed_width) ... ok\ntest_coarse_edge_brackets_make_a_wider_sampling_interval (test_obstacle_profiling.ObstacleProfilingTests.test_coarse_edge_brackets_make_a_wider_sampling_interval) ... ok\ntest_dashboard_stage_three_summary_and_width_dimension (test_obstacle_profiling.ObstacleProfilingTests.test_dashboard_stage_three_summary_and_width_dimension) ... ok\ntest_invalid_fine_replaces_an_older_duplicate_coarse_reading (test_obstacle_profiling.ObstacleProfilingTests.test_invalid_fine_replaces_an_older_duplicate_coarse_reading) ... ok\ntest_missing_fine_echo_is_not_a_background_edge (test_obstacle_profiling.ObstacleProfilingTests.test_missing_fine_echo_is_not_a_background_edge) ... ok\ntest_narrow_target_reference_at_sixty_ranges (test_obstacle_profiling.ObstacleProfilingTests.test_narrow_target_reference_at_sixty_ranges) ... ok\ntest_staleness_scanning_and_signal_faults_suppress_current_estimates (test_obstacle_profiling.ObstacleProfilingTests.test_staleness_scanning_and_signal_faults_suppress_current_estimates) ... ok\ntest_uploaded_wide_box_log_does_not_invent_the_missing_edge (test_obstacle_profiling.ObstacleProfilingTests.test_uploaded_wide_box_log_does_not_invent_the_missing_edge) ... ok\ntest_actual_c_body_mode_telemetry (test_body_scan.BodyScanTests.test_actual_c_body_mode_telemetry) ... ok\ntest_body_image_is_identified_and_head_scans_blocked (test_body_scan.BodyScanTests.test_body_image_is_identified_and_head_scans_blocked) ... ok\ntest_c_python_exact_body_vectors (test_body_scan.BodyScanTests.test_c_python_exact_body_vectors) ... ok\ntest_complete_capture_still_has_no_calibrated_width (test_body_scan.BodyScanTests.test_complete_capture_still_has_no_calibrated_width) ... ok\ntest_dashboard_body_labels_do_not_offer_manual_or_head_motion (test_body_scan.BodyScanTests.test_dashboard_body_labels_do_not_offer_manual_or_head_motion) ... ok\ntest_missing_rays_abort_and_reboot_never_complete (test_body_scan.BodyScanTests.test_missing_rays_abort_and_reboot_never_complete) ... ok\ntest_replay_ignored_and_wrapping_sequences_work (test_body_scan.BodyScanTests.test_replay_ignored_and_wrapping_sequences_work) ... ok\ntest_typed_no_return_requires_five_clean_attempts (test_body_scan.BodyScanTests.test_typed_no_return_requires_five_clean_attempts) ... ok\ntest_additional_probes_resolve_width_only_when_both_edges_are_bracketed (test_edge_refinement.DetailedEdgeRefinementTests.test_additional_probes_resolve_width_only_when_both_edges_are_bracketed) ... ok\ntest_bounded_target_refines_one_boundary (test_edge_refinement.DetailedEdgeRefinementTests.test_bounded_target_refines_one_boundary) ... ok\ntest_conflicting_fine_evidence_blocks_grid_fallback (test_edge_refinement.DetailedEdgeRefinementTests.test_conflicting_fine_evidence_blocks_grid_fallback) ... ok\ntest_invalid_fine_sample_supersedes_older_coarse_hit (test_edge_refinement.DetailedEdgeRefinementTests.test_invalid_fine_sample_supersedes_older_coarse_hit) ... ok\ntest_inward_probes_do_not_close_an_edge_at_the_travel_limit (test_edge_refinement.DetailedEdgeRefinementTests.test_inward_probes_do_not_close_an_edge_at_the_travel_limit) ... ok\ntest_missed_fine_echo_keeps_independent_measured_grid_brackets (test_edge_refinement.DetailedEdgeRefinementTests.test_missed_fine_echo_keeps_independent_measured_grid_brackets) ... ok\ntest_outer_no_echo_is_a_search_interval_across_unknowns (test_edge_refinement.DetailedEdgeRefinementTests.test_outer_no_echo_is_a_search_interval_across_unknowns) ... ok\ntest_recorded_left_edge_uses_newer_fine_no_returns (test_edge_refinement.DetailedEdgeRefinementTests.test_recorded_left_edge_uses_newer_fine_no_returns) ... ok\ntest_recorded_right_edge_narrows_without_inventing_other_edge (test_edge_refinement.DetailedEdgeRefinementTests.test_recorded_right_edge_narrows_without_inventing_other_edge) ... ok\ntest_two_sided_probe_only_scan_keeps_supported_edges_across_repeats (test_edge_refinement.DetailedEdgeRefinementTests.test_two_sided_probe_only_scan_keeps_supported_edges_across_repeats) ... ok\ntest_uniform_frontal_scan_still_unresolved (test_edge_refinement.DetailedEdgeRefinementTests.test_uniform_frontal_scan_still_unresolved) ... ok\ntest_all_missing_samples_do_not_invent_an_object (test_no_background_width.NoBackgroundWidthTests.test_all_missing_samples_do_not_invent_an_object) ... ok\ntest_conflicting_or_malformed_masks_are_rejected (test_no_background_width.NoBackgroundWidthTests.test_conflicting_or_malformed_masks_are_rejected) ... ok\ntest_constant_range_cluster_with_two_clean_boundaries_retains_tentative_span (test_no_background_width.NoBackgroundWidthTests.test_constant_range_cluster_with_two_clean_boundaries_retains_tentative_span) ... ok\ntest_faulted_expired_and_unfinished_profiles_still_suppress_width (test_no_background_width.NoBackgroundWidthTests.test_faulted_expired_and_unfinished_profiles_still_suppress_width) ... ok\ntest_full_scan_without_background_has_tentative_edge_brackets (test_no_background_width.NoBackgroundWidthTests.test_full_scan_without_background_has_tentative_edge_brackets) ... ok\ntest_native_dashboard_labels_inferred_width_and_no_return_samples (test_no_background_width.NoBackgroundWidthTests.test_native_dashboard_labels_inferred_width_and_no_return_samples) ... ok\ntest_old_firmware_and_unknown_readings_cannot_supply_typed_evidence (test_no_background_width.NoBackgroundWidthTests.test_old_firmware_and_unknown_readings_cannot_supply_typed_evidence) ... ok\ntest_one_isolated_no_return_or_an_unknown_slot_cannot_close_an_edge (test_no_background_width.NoBackgroundWidthTests.test_one_isolated_no_return_or_an_unknown_slot_cannot_close_an_edge) ... ok\ntest_real_c_malformed_echo_does_not_become_a_no_return_edge (test_no_background_width.NoBackgroundWidthTests.test_real_c_malformed_echo_does_not_become_a_no_return_edge) ... ok\ntest_real_c_scan_retains_no_return_type_without_publishing_clearance (test_no_background_width.NoBackgroundWidthTests.test_real_c_scan_retains_no_return_type_without_publishing_clearance) ... ok\ntest_20cm_reference_can_use_later_edge_probes (test_scan_geometry.GeometryTests.test_20cm_reference_can_use_later_edge_probes) ... ok\ntest_bistatic_axis_and_pivot_offset (test_scan_geometry.GeometryTests.test_bistatic_axis_and_pivot_offset) ... ok\ntest_calibrated_plot_uses_model_points (test_scan_geometry.GeometryTests.test_calibrated_plot_uses_model_points) ... ok\ntest_dashboard_model_does_not_upgrade_robot_validity (test_scan_geometry.GeometryTests.test_dashboard_model_does_not_upgrade_robot_validity) ... ok\ntest_fit_does_not_count_as_independent_validation (test_scan_geometry.GeometryTests.test_fit_does_not_count_as_independent_validation) ... ok\ntest_geometry_edits_discard_fit_and_no_io_on_open_apply_load (test_scan_geometry.GeometryTests.test_geometry_edits_discard_fit_and_no_io_on_open_apply_load) ... This plugin does not support propagateSizeHints()\nok\ntest_no_beam_extrapolation (test_scan_geometry.GeometryTests.test_no_beam_extrapolation) ... ok\ntest_physical_mapping_and_reversed_head (test_scan_geometry.GeometryTests.test_physical_mapping_and_reversed_head) ... ok\ntest_profile_roundtrip_and_invalid_measurements (test_scan_geometry.GeometryTests.test_profile_roundtrip_and_invalid_measurements) ... ok\ntest_reference_range_mismatch_rejected (test_scan_geometry.GeometryTests.test_reference_range_mismatch_rejected) ... ok\ntest_repeatability_with_20cm_reference_and_second_width (test_scan_geometry.GeometryTests.test_repeatability_with_20cm_reference_and_second_width) ... ok\ntest_staleness_faults_and_busy_scan_suppress_fit (test_scan_geometry.GeometryTests.test_staleness_faults_and_busy_scan_suppress_fit) ... ok\ntest_targeted_scan_still_requires_fine_evidence (test_scan_geometry.GeometryTests.test_targeted_scan_still_requires_fine_evidence) ... ok\ntest_truncated_scene_and_unknowns_remain_unresolved (test_scan_geometry.GeometryTests.test_truncated_scene_and_unknowns_remain_unresolved) ... ok\ntest_usb_initial_selection_requires_one_identified_pico (test_scan_geometry.GeometryTests.test_usb_initial_selection_requires_one_identified_pico) ... ok\ntest_card_shows_reported_status (test_bypass_status.DashboardCardTests.test_card_shows_reported_status) ... ok\ntest_enumerations_match_the_firmware (test_bypass_status.FirmwareContractTests.test_enumerations_match_the_firmware) ... ok\ntest_firmware_vectors_decode (test_bypass_status.FirmwareContractTests.test_firmware_vectors_decode) ... ok\ntest_operations_avoid_existing_evidence_codes (test_bypass_status.FirmwareContractTests.test_operations_avoid_existing_evidence_codes) ... ok\ntest_measured_estimate_and_unavailable_are_worded_apart (test_bypass_status.WordingTests.test_measured_estimate_and_unavailable_are_worded_apart) ... ok\ntest_nothing_reported_is_unavailable (test_bypass_status.WordingTests.test_nothing_reported_is_unavailable) ... ok\ntest_other_diagnostics_and_bad_values_are_ignored (test_bypass_status.WordingTests.test_other_diagnostics_and_bad_values_are_ignored) ... ok\ntest_stale_while_active_and_session_change (test_bypass_status.WordingTests.test_stale_while_active_and_session_change) ... ok\ntest_stop_reason_and_handover (test_bypass_status.WordingTests.test_stop_reason_and_handover) ... ok\n\n----------------------------------------------------------------------\nRan 208 tests in 5.094s\n\nOK (skipped=2)\n",
-      "passed": true
+      "exit_code": 1,
+      "elapsed_seconds": 5.348,
+      "output": "block_a_stopped_diagnostic_scan) ... ok\nsetUpClass (test_targeted_scan.TargetedScanTests) ... ERROR\nsetUpClass (test_obstacle_profiling.ObstacleProfilingTests) ... ERROR\ntest_actual_c_body_mode_telemetry (test_body_scan.BodyScanTests.test_actual_c_body_mode_telemetry) ... ok\ntest_body_image_is_identified_and_head_scans_blocked (test_body_scan.BodyScanTests.test_body_image_is_identified_and_head_scans_blocked) ... ok\ntest_c_python_exact_body_vectors (test_body_scan.BodyScanTests.test_c_python_exact_body_vectors) ... ok\ntest_complete_capture_still_has_no_calibrated_width (test_body_scan.BodyScanTests.test_complete_capture_still_has_no_calibrated_width) ... ok\ntest_dashboard_body_labels_do_not_offer_manual_or_head_motion (test_body_scan.BodyScanTests.test_dashboard_body_labels_do_not_offer_manual_or_head_motion) ... ok\ntest_missing_rays_abort_and_reboot_never_complete (test_body_scan.BodyScanTests.test_missing_rays_abort_and_reboot_never_complete) ... ok\ntest_replay_ignored_and_wrapping_sequences_work (test_body_scan.BodyScanTests.test_replay_ignored_and_wrapping_sequences_work) ... ok\ntest_typed_no_return_requires_five_clean_attempts (test_body_scan.BodyScanTests.test_typed_no_return_requires_five_clean_attempts) ... ok\ntest_additional_probes_resolve_width_only_when_both_edges_are_bracketed (test_edge_refinement.DetailedEdgeRefinementTests.test_additional_probes_resolve_width_only_when_both_edges_are_bracketed) ... ok\ntest_bounded_target_refines_one_boundary (test_edge_refinement.DetailedEdgeRefinementTests.test_bounded_target_refines_one_boundary) ... ok\ntest_conflicting_fine_evidence_blocks_grid_fallback (test_edge_refinement.DetailedEdgeRefinementTests.test_conflicting_fine_evidence_blocks_grid_fallback) ... ok\ntest_invalid_fine_sample_supersedes_older_coarse_hit (test_edge_refinement.DetailedEdgeRefinementTests.test_invalid_fine_sample_supersedes_older_coarse_hit) ... ok\ntest_inward_probes_do_not_close_an_edge_at_the_travel_limit (test_edge_refinement.DetailedEdgeRefinementTests.test_inward_probes_do_not_close_an_edge_at_the_travel_limit) ... ok\ntest_missed_fine_echo_keeps_independent_measured_grid_brackets (test_edge_refinement.DetailedEdgeRefinementTests.test_missed_fine_echo_keeps_independent_measured_grid_brackets) ... ok\ntest_outer_no_echo_is_a_search_interval_across_unknowns (test_edge_refinement.DetailedEdgeRefinementTests.test_outer_no_echo_is_a_search_interval_across_unknowns) ... ok\ntest_recorded_left_edge_uses_newer_fine_no_returns (test_edge_refinement.DetailedEdgeRefinementTests.test_recorded_left_edge_uses_newer_fine_no_returns) ... ok\ntest_recorded_right_edge_narrows_without_inventing_other_edge (test_edge_refinement.DetailedEdgeRefinementTests.test_recorded_right_edge_narrows_without_inventing_other_edge) ... ok\ntest_two_sided_probe_only_scan_keeps_supported_edges_across_repeats (test_edge_refinement.DetailedEdgeRefinementTests.test_two_sided_probe_only_scan_keeps_supported_edges_across_repeats) ... ok\ntest_uniform_frontal_scan_still_unresolved (test_edge_refinement.DetailedEdgeRefinementTests.test_uniform_frontal_scan_still_unresolved) ... ok\nsetUpClass (test_no_background_width.NoBackgroundWidthTests) ... ERROR\ntest_20cm_reference_can_use_later_edge_probes (test_scan_geometry.GeometryTests.test_20cm_reference_can_use_later_edge_probes) ... ok\ntest_bistatic_axis_and_pivot_offset (test_scan_geometry.GeometryTests.test_bistatic_axis_and_pivot_offset) ... ok\ntest_calibrated_plot_uses_model_points (test_scan_geometry.GeometryTests.test_calibrated_plot_uses_model_points) ... ok\ntest_dashboard_model_does_not_upgrade_robot_validity (test_scan_geometry.GeometryTests.test_dashboard_model_does_not_upgrade_robot_validity) ... FAIL\ntest_fit_does_not_count_as_independent_validation (test_scan_geometry.GeometryTests.test_fit_does_not_count_as_independent_validation) ... ok\ntest_geometry_edits_discard_fit_and_no_io_on_open_apply_load (test_scan_geometry.GeometryTests.test_geometry_edits_discard_fit_and_no_io_on_open_apply_load) ... This plugin does not support propagateSizeHints()\nok\ntest_no_beam_extrapolation (test_scan_geometry.GeometryTests.test_no_beam_extrapolation) ... ok\ntest_physical_mapping_and_reversed_head (test_scan_geometry.GeometryTests.test_physical_mapping_and_reversed_head) ... ok\ntest_profile_roundtrip_and_invalid_measurements (test_scan_geometry.GeometryTests.test_profile_roundtrip_and_invalid_measurements) ... ok\ntest_reference_range_mismatch_rejected (test_scan_geometry.GeometryTests.test_reference_range_mismatch_rejected) ... ok\ntest_repeatability_with_20cm_reference_and_second_width (test_scan_geometry.GeometryTests.test_repeatability_with_20cm_reference_and_second_width) ... ok\ntest_staleness_faults_and_busy_scan_suppress_fit (test_scan_geometry.GeometryTests.test_staleness_faults_and_busy_scan_suppress_fit) ... ok\ntest_targeted_scan_still_requires_fine_evidence (test_scan_geometry.GeometryTests.test_targeted_scan_still_requires_fine_evidence) ... ok\ntest_truncated_scene_and_unknowns_remain_unresolved (test_scan_geometry.GeometryTests.test_truncated_scene_and_unknowns_remain_unresolved) ... ok\ntest_usb_initial_selection_requires_one_identified_pico (test_scan_geometry.GeometryTests.test_usb_initial_selection_requires_one_identified_pico) ... ok\ntest_card_shows_reported_status (test_bypass_status.DashboardCardTests.test_card_shows_reported_status) ... ok\ntest_enumerations_match_the_firmware (test_bypass_status.FirmwareContractTests.test_enumerations_match_the_firmware) ... ok\ntest_firmware_vectors_decode (test_bypass_status.FirmwareContractTests.test_firmware_vectors_decode) ... ok\ntest_operations_avoid_existing_evidence_codes (test_bypass_status.FirmwareContractTests.test_operations_avoid_existing_evidence_codes) ... ok\ntest_measured_estimate_and_unavailable_are_worded_apart (test_bypass_status.WordingTests.test_measured_estimate_and_unavailable_are_worded_apart) ... ok\ntest_nothing_reported_is_unavailable (test_bypass_status.WordingTests.test_nothing_reported_is_unavailable) ... ok\ntest_other_diagnostics_and_bad_values_are_ignored (test_bypass_status.WordingTests.test_other_diagnostics_and_bad_values_are_ignored) ... ok\ntest_stale_while_active_and_session_change (test_bypass_status.WordingTests.test_stale_while_active_and_session_change) ... ok\ntest_stop_reason_and_handover (test_bypass_status.WordingTests.test_stop_reason_and_handover) ... ok\n\n======================================================================\nERROR: setUpClass (test_targeted_scan.TargetedScanTests)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_targeted_scan.py\", line 23, in setUpClass\n    run = subprocess.run([str(ROOT/\"tests\"/(\"test_diagnostic_scan\"+suffix))],\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 546, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1022, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1899, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_diagnostic_scan'\n\n======================================================================\nERROR: setUpClass (test_obstacle_profiling.ObstacleProfilingTests)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_obstacle_profiling.py\", line 23, in setUpClass\n    run = subprocess.run([str(ROOT/\"tests\"/(\"test_diagnostic_scan\"+(\".exe\" if os.name==\"nt\" else \"\")))],\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 546, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1022, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1899, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_diagnostic_scan'\n\n======================================================================\nERROR: setUpClass (test_no_background_width.NoBackgroundWidthTests)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_no_background_width.py\", line 22, in setUpClass\n    run = subprocess.run([str(ROOT/\"tests/test_diagnostic_scan\")],capture_output=True,text=True,check=True)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 546, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1022, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1899, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_diagnostic_scan'\n\n======================================================================\nFAIL: test_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) (size=(800, 600), page=0)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 70, in test_pages_and_controls_fit_common_laptop_sizes_without_overlap\n    self.assertTrue(self.window.centralWidget().rect().contains(panel.geometry()))\nAssertionError: False is not true\n\n======================================================================\nFAIL: test_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) (size=(800, 600), page=1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 70, in test_pages_and_controls_fit_common_laptop_sizes_without_overlap\n    self.assertTrue(self.window.centralWidget().rect().contains(panel.geometry()))\nAssertionError: False is not true\n\n======================================================================\nFAIL: test_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) (size=(800, 600), page=2)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 70, in test_pages_and_controls_fit_common_laptop_sizes_without_overlap\n    self.assertTrue(self.window.centralWidget().rect().contains(panel.geometry()))\nAssertionError: False is not true\n\n======================================================================\nFAIL: test_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) (size=(800, 600), page=3)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 70, in test_pages_and_controls_fit_common_laptop_sizes_without_overlap\n    self.assertTrue(self.window.centralWidget().rect().contains(panel.geometry()))\nAssertionError: False is not true\n\n======================================================================\nFAIL: test_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) (size=(800, 600), page=4)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 70, in test_pages_and_controls_fit_common_laptop_sizes_without_overlap\n    self.assertTrue(self.window.centralWidget().rect().contains(panel.geometry()))\nAssertionError: False is not true\n\n======================================================================\nFAIL: test_unbounded_object_has_reason_and_keeps_observed_span_separate (test_dashboard_layout.DashboardLayoutTests.test_unbounded_object_has_reason_and_keeps_observed_span_separate)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 108, in test_unbounded_object_has_reason_and_keeps_observed_span_separate\n    self.assertIn(\"scan limit\", self.window.width_summary.text())\nAssertionError: 'scan limit' not found in 'Width probe STOPPED without a width \u00b7 reason 13 (code 13) \u00b7 steps in Debug logs \u2192 navigation'\n\n======================================================================\nFAIL: test_width_summary_separates_estimate_observation_and_physical_measurement (test_dashboard_layout.DashboardLayoutTests.test_width_summary_separates_estimate_observation_and_physical_measurement)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 102, in test_width_summary_separates_estimate_observation_and_physical_measurement\n    self.assertIn(\"Estimated object width\", self.window.width_summary.text())\nAssertionError: 'Estimated object width' not found in 'Width probe STOPPED without a width \u00b7 reason 13 (code 13) \u00b7 steps in Debug logs \u2192 navigation'\n\n======================================================================\nFAIL: test_dashboard_model_does_not_upgrade_robot_validity (test_scan_geometry.GeometryTests.test_dashboard_model_does_not_upgrade_robot_validity)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_scan_geometry.py\", line 247, in test_dashboard_model_does_not_upgrade_robot_validity\n    self.assertIn(\"measured model\",w.width_summary.text())\nAssertionError: 'measured model' not found in 'Width probe STOPPED without a width \u00b7 reason 13 (code 13) \u00b7 steps in Debug logs \u2192 navigation'\n\n----------------------------------------------------------------------\nRan 185 tests in 4.185s\n\nFAILED (failures=8, errors=3, skipped=2)\n",
+      "passed": false
     },
     {
       "test": "test_decode_imu.py",
@@ -448,37 +343,30 @@
     {
       "test": "../tools/check_minimum_bits.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.061,
+      "elapsed_seconds": 0.06,
       "output": "Minimum-bit guard: no floating-point types or literals in application firmware.\n",
       "passed": true
     },
     {
       "test": "test_release.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.123,
-      "output": "..........\n----------------------------------------------------------------------\nRan 10 tests in 0.034s\n\nOK\n",
+      "elapsed_seconds": 0.098,
+      "output": "..........\n----------------------------------------------------------------------\nRan 10 tests in 0.028s\n\nOK\n",
       "passed": true
     },
     {
       "test": "test_line_protocol.py",
-      "exit_code": 0,
-      "elapsed_seconds": 0.039,
-      "output": "Three real C line-test state frames decoded in Python; revision2 1075-bit/135-byte layout.\n",
-      "passed": true
+      "exit_code": 1,
+      "elapsed_seconds": 0.03,
+      "output": "Traceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_line_protocol.py\", line 8, in <module>\n    run = subprocess.run([str(binary), \"--telemetry\"], check=True, capture_output=True, text=True)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 546, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1022, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1899, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_line_follow_test'\n",
+      "passed": false
     },
     {
       "test": "test_coarse_protocol.py",
-      "exit_code": 0,
-      "elapsed_seconds": 0.062,
-      "output": "Acquisition/C/Python targeted profiles: coarse, fine and optional follow-up medians in 1075 bits / 135 bytes.\nPer-angle medians survive binary encoding/desktop decoding: outliers, invalid-echo retries and insufficient-sample rejection.\n",
-      "passed": true
-    },
-    {
-      "test": "../tools/test_capture_heading_sonar.py",
-      "exit_code": 0,
-      "elapsed_seconds": 0.101,
-      "output": "....\n----------------------------------------------------------------------\nRan 4 tests in 0.000s\n\nOK\n",
-      "passed": true
+      "exit_code": 1,
+      "elapsed_seconds": 0.044,
+      "output": "Traceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_coarse_protocol.py\", line 14, in <module>\n    run = subprocess.run([str(binary)], check=True, capture_output=True, text=True)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 546, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1022, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1899, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_diagnostic_scan'\n",
+      "passed": false
     }
   ],
   "scope": "Host models/concurrency/codecs and desktop unit tests; no physical robot"

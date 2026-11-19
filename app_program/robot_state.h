@@ -213,6 +213,12 @@ typedef struct
     uint16_t avoid_edge_lo_mm, avoid_edge_hi_mm; /* near edge lies in (lo, hi] from the line; hi 0 = unknown */
     uint16_t avoid_end_lo_mm, avoid_end_hi_mm;   /* far end lies in (lo, hi] past the stop; hi 0 = unknown */
     uint8_t avoid_event_seq;          /* increments when avoid_reason is set */
+    /* Buddy 5 width probe (width_probe.c). Navigation owns these; the
+     * heading input reuses sweep_imu_ok / sweep_imu_heading_cd above. */
+    unsigned int width_probe_active : 1; /* motion gate: probe moves only */
+    unsigned int width_probe_state : 4;  /* WidthProbeState */
+    unsigned int width_probe_reason : 4; /* WidthProbeReason */
+    uint8_t width_probe_result_seq;      /* increments when a result is published */
 } RobotState;
 
 BOOL robot_state_init(void);

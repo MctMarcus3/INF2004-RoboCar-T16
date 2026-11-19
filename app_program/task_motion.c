@@ -12,6 +12,9 @@
 #include "line_follow_test.h"
 #include "body_scan.h"
 #include "width_sweep.h"
+#if ROBOT_WIDTH_PROBE
+#include "width_probe.h"
+#endif
 #if ROBOT_ADAPTIVE_BYPASS
 #include "avoid_logic.h"
 #endif
@@ -82,6 +85,18 @@ void robocar_motion_task(INT code, void *arg)
         bool mission_gate = s.avoid_guard == AVG_NONE;
 #else
         bool avoid = false, mission_gate = true;
+#endif
+#if ROBOT_WIDTH_PROBE
+        /* Width probe (width_probe.c): on-the-spot turns and short forward
+         * side-steps only, at probe speed, while navigation is fresh. Turns
+         * do not need a forward range: the car may face the obstacle. */
+        if (s.width_probe_active)
+        {
+            mission_gate = false;
+            avoid = s.is_running && !s.safety_stop && !s.imu_calibrating && feedback.valid && !feedback.stalled &&
+                    robot_sample_age_ms(ms, s.navigation_timestamp_ms) <= 100U &&
+                    width_probe_motion_ok(&s, &request, ms);
+        }
 #endif
         bool permitted = (sweep && feedback.valid && !feedback.stalled &&
                           abs(request.left_dcms) <= SWEEP_MOVE_DCMS && abs(request.right_dcms) <= SWEEP_MOVE_DCMS &&

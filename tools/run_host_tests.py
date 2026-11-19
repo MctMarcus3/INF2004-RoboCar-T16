@@ -23,6 +23,7 @@ NATIVE += ["test_motor_output"]
 NATIVE += ["test_line_follow_test"]
 NATIVE += ["test_obstacle_profiling"]
 NATIVE += ["test_b4_overturn", "test_b4_overturn_isolation"]
+NATIVE += ["test_width_probe"]
 PYTHON = ["test_debug_protocol.py", "test_full_protocol.py", "test_robot_protocol.py", "test_dashboard.py",
           "test_decode_imu.py", "../tools/check_minimum_bits.py"]
 PYTHON += ["test_release.py"]

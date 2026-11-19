@@ -12,6 +12,10 @@
 #include "robot_scan.h"
 #include "line_follow_test.h"
 #include "offline_test.h"
+#if ROBOT_WIDTH_PROBE
+#include <tm/tmonitor.h>
+#include "robot_diagnostics.h"
+#endif
 #include <stdlib.h>
 
 static MotionRequest latest_request;
@@ -86,7 +90,7 @@ void robot_hardware_confirm(bool confirmed)
     s->profile_valid = 0;
     if (!confirmed)
     {
-        robot_manual_stop_locked(s);
+        robot_manual_stop_locked(s, (uint32_t)(buddy4_time_us() / 1000U));
         s->is_running = 0;
         s->safety_stop = 1;
     }
@@ -117,7 +121,7 @@ void robot_local_mission_stop(void)
     s->is_running = 0;
     s->auto_scan_enabled = 0;
     s->auto_scan_state = AUTO_SCAN_OFF;
-    robot_manual_stop_locked(s);
+    robot_manual_stop_locked(s, (uint32_t)(buddy4_time_us() / 1000U));
     s->manual_override = 0;
     s->safety_stop = 1;
     s->current_action = ACT_STOP;
@@ -406,6 +410,37 @@ bool robot_navigation_commit_locked(const RobotState *snapshot, const MotionRequ
     }
     shared->nav_state = snapshot->nav_state;
     shared->current_action = snapshot->current_action;
+    shared->width_probe_active = snapshot->width_probe_active;
+    shared->width_probe_state = snapshot->width_probe_state;
+    shared->width_probe_reason = snapshot->width_probe_reason;
+    if (snapshot->scan_status == SCAN_ACQUIRING && snapshot->width_probe_active &&
+        shared->scan_status != SCAN_ACQUIRING)
+    {
+        shared->scan_status = SCAN_ACQUIRING;
+        shared->apparent_width_available = shared->width_valid = 0;
+        shared->scan_started_ms = now;
+    }
+    if (snapshot->width_probe_result_seq != shared->width_probe_result_seq)
+    {
+        /* Width probe result (navigation_logic.c, NAV_SCAN). */
+        shared->width_probe_result_seq = snapshot->width_probe_result_seq;
+        shared->apparent_width_cm = snapshot->apparent_width_cm;
+        shared->apparent_width_available = snapshot->apparent_width_available;
+        shared->width_valid = snapshot->width_valid;
+        shared->profile_valid = snapshot->profile_valid;
+        shared->closest_distance_cm = snapshot->closest_distance_cm;
+        shared->closest_angle_deg = snapshot->closest_angle_deg;
+        shared->left_clearance_cm = snapshot->left_clearance_cm;
+        shared->right_clearance_cm = snapshot->right_clearance_cm;
+        shared->scan_status = snapshot->scan_status;
+        /* Failed probe: its reason (1..11) rides in the otherwise unused ray
+         * count, so the dashboard sees it even if the log items are lost. */
+        shared->scan_valid_rays = snapshot->width_valid ? 0U : snapshot->width_probe_reason;
+        shared->profile_ready = snapshot->width_valid; /* dashboard shows the result */
+        shared->profile_timestamp_ms = now;
+        uint32_t duration = now - shared->scan_started_ms;
+        shared->scan_duration_ms = duration > 65535U ? 65535U : duration;
+    }
     if (snapshot->scan_request_sequence != shared->scan_request_sequence)
     {
         shared->scan_request_sequence = snapshot->scan_request_sequence;
@@ -422,6 +457,9 @@ void navigation_task(INT code, void *arg)
     (void)arg;
     NavigationCore core;
     navigation_core_init(&core);
+#if ROBOT_WIDTH_PROBE
+    uint8_t probe_log_seq = 0;
+#endif
     for (;;)
     {
         uint32_t now = (uint32_t)(buddy4_time_us() / 1000U);
@@ -439,7 +477,67 @@ void navigation_task(INT code, void *arg)
         RobotAction mapped =
             robot_actions_get_for_code(robot_barcode_char((uint8_t)s.last_barcode));
         robot_state_unlock();
+#if ROBOT_WIDTH_PROBE
+        {
+            /* Compass heading for the width probe's turns. */
+            buddy4_snapshot_t imu;
+            uint8_t faults;
+            bool ok = robot_shared_read_imu(buddy4_time_us(), &imu, &faults) && (imu.flags & IMU_VALID) &&
+                      (imu.flags & IMU_CALIBRATED) && !(imu.state & (1U << 5)) && imu.heading_cd <= 35999U;
+            s.sweep_imu_ok = ok;
+            s.sweep_imu_heading_cd = ok ? (uint16_t)imu.heading_cd : 0U;
+        }
+#endif
         navigation_core_step(&core, &s, mapped, now);
+#if ROBOT_WIDTH_PROBE
+        WidthProbeLog probe_rec;
+        /* One record per 20 ms tick: ten queued items at once overflowed the
+         * diagnostics queue on the 19 Nov run and mixed two records. */
+        if (width_probe_next_log(&core.probe, &probe_log_seq, &probe_rec))
+        {
+            /* Human-readable probe log on the USB console (docs/WIDTH_PROBE.md). */
+            const WidthProbeLog *l = &probe_rec;
+            if (l->kind == 1U)
+                tm_printf((UB *)"[WIDTH] measure side=%d y_mm=%d range_mm=%d expect_mm=%d off_face=%d heading_ddeg=%d\n",
+                          (int)l->side, (int)l->y_mm, (int)l->range_mm, (int)l->expect_mm, (int)l->off_face,
+                          (int)l->extra_mm);
+            else if (l->kind == 4U)
+                tm_printf((UB *)"[WIDTH] odometry true_per_1000_encoder=%d sonar_travel_mm=%d encoder_travel_mm=%d used=%d\n",
+                          (int)l->y_mm, (int)l->range_mm, (int)l->expect_mm, (int)l->extra_mm);
+            else if (l->kind == 2U)
+                tm_printf((UB *)"[WIDTH] DONE width_mm=%d raw_span_mm=%d edge0_mm=%d edge1_mm=%d\n",
+                          (int)l->range_mm, (int)l->y_mm, (int)l->expect_mm, (int)l->extra_mm);
+            else if (l->kind == 6U)
+                tm_printf((UB *)"[WIDTH] edge side=%d raw_mm=%d face_range_mm=%d spill_mm=%d edge_mm=%d\n",
+                          (int)l->side, (int)l->y_mm, (int)l->range_mm, (int)l->expect_mm, (int)l->extra_mm);
+            else if (l->kind == 7U && l->off_face)
+                tm_printf((UB *)"[WIDTH] tape_reject reason=%d a_mm=%d b_mm=%d motion=%d sensor=%d\n",
+                          (int)l->y_mm, (int)l->range_mm, (int)l->expect_mm, (int)l->extra_mm / 10,
+                          (int)l->extra_mm % 10);
+            else if (l->kind == 7U)
+                tm_printf((UB *)"[WIDTH] tape_fix correction_mm=%d true_y_mm=%d tape_seen_mm=%d sides_mask=%d\n",
+                          (int)l->y_mm, (int)l->range_mm, (int)l->expect_mm, (int)l->extra_mm);
+            else if (l->kind == 5U)
+                tm_printf((UB *)"[WIDTH] approach range_mm=%d drive_mm=%d target_mm=%d\n", (int)l->range_mm,
+                          (int)l->y_mm, (int)l->expect_mm);
+            else
+                tm_printf((UB *)"[WIDTH] FAILED reason=%d state=%d moves=%d y_mm=%d\n", (int)l->y_mm,
+                          (int)l->range_mm, (int)l->expect_mm, (int)l->extra_mm);
+            /* Same record to the dashboard (Debug logs) as command_outcome
+             * items: opcode 3, outcome 3, operations base+1..base+4 then base,
+             * which completes the record (telemetry_gui/width_probe_status.py).
+             * base is 40 for even and 45 for odd records, so a dropped item
+             * can never glue two records together. */
+            unsigned base = 40U + 5U * (l->seq & 1U);
+            uint16_t words[5] = {
+                (uint16_t)((l->kind & 7U) | ((l->side & 1U) << 3) | ((l->off_face & 1U) << 4) |
+                           ((l->moves & 63U) << 5) | ((l->seq & 31U) << 11)),
+                (uint16_t)(l->y_mm + 20000), (uint16_t)(l->range_mm + 20000), (uint16_t)(l->expect_mm + 20000),
+                (uint16_t)(l->extra_mm + 20000)};
+            for (unsigned i = 1; i <= 5U; ++i)
+                robot_diagnostics_command(now, 3U, base + i % 5U, 3U, words[i % 5U]);
+        }
+#endif
         robot_state_lock();
         robot_navigation_commit_locked(&s, &core.request, now);
         robot_state_unlock();

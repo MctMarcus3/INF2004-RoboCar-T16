@@ -419,7 +419,7 @@ void perception_task(INT code, void *arg)
                 }
                 bool profiling = coarse_only && scan.stage == 2;
                 if (profiling)
-                    profile = obstacle_targeted_profile(rays, fine, fine_angle(fine_center, 0));
+                    profile = obstacle_targeted_profile(rays, fine, fine_angle(fine_center, 0), false);
                 robot_state_lock();
                 RobotState *out = robot_state_get();
                 bool current = robot_scan_owned(out, request_sequence) &&

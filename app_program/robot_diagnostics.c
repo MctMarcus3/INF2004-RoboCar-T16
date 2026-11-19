@@ -102,6 +102,7 @@ static atomic_int queue_mutex;
 /* Set by the telemetry snapshot while a bench width sweep runs, so the radio
  * carries every sonar ping instead of routine IMU/line records. */
 static atomic_uchar quiet_for_sweep;
+static atomic_uchar quiet_for_probe; /* width probe running: its records first */
 static atomic_uint boot_session;
 static atomic_ushort dropped[DIAG_OWNER_COUNT];
 static uint8_t packets[ROBOT_DIAGNOSTIC_QUEUE][ROBOT_DIAGNOSTIC_BYTES];
@@ -247,6 +248,13 @@ bool robot_diagnostics_log(unsigned owner, unsigned kind, unsigned severity, uin
     {
         return true; /* deliberately suppressed, not a queue drop */
     }
+    /* While the width probe runs, the queue overflowed (18 Nov: thousands of
+     * drops) and most probe records were lost: keep only commands (the probe
+     * records) and network status until it finishes. */
+    if (atomic_load(&quiet_for_probe) && kind != DIAG_COMMAND && kind != DIAG_NETWORK)
+    {
+        return true;
+    }
     uint32_t session = atomic_load(&boot_session);
     ID id = atomic_load(&queue_mutex);
     if (!session || id <= 0)
@@ -372,6 +380,9 @@ void robot_diagnostics_snapshot(uint32_t now, const RobotState *s, const buddy4_
     }
 #if ROBOT_WIDTH_SWEEP
     atomic_store(&quiet_for_sweep, (unsigned char)(s->sweep_active != 0U));
+#endif
+#if ROBOT_WIDTH_PROBE
+    atomic_store(&quiet_for_probe, (unsigned char)(s->width_probe_active != 0U));
 #endif
     bool due = (int32_t)(now - snapshot_due) >= 0;
     if (due)

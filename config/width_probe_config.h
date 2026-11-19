@@ -1,0 +1,282 @@
+#ifndef ROBOT_WIDTH_PROBE_CONFIG_H
+#define ROBOT_WIDTH_PROBE_CONFIG_H
+/* Obstacle width probe (app_program/width_probe.c, docs/WIDTH_PROBE.md).
+ *
+ * The car side-steps (turn 90, drive, turn back square) and pings straight
+ * ahead after every step. A flat face reflects like a mirror, so the echo
+ * stays at the face distance until the SONAR ITSELF has moved past the edge.
+ * Each edge is bracketed by halving the step until the bracket is small.
+ *
+ * Lengths are TRUE millimetres unless they say "encoder". */
+
+/* ---- Calibration (change these from bench results) --------------------- */
+/* True mm per 1000 encoder mm. 860 = 11 Nov hand-push measurement. CHECK:
+ * command a 500 mm MOTION_DISTANCE on the floor and measure it with a tape. */
+#ifndef WP_ODOM_PERMILLE
+#define WP_ODOM_PERMILLE 860
+#endif
+/* Planner turn command (0.1 deg units) that gives a physical 90 deg turn
+ * (existing bench value). Every turn is undone by an equal and opposite
+ * turn, so an error here only shortens the sideways step by 1 - sin(angle)
+ * (about 1.5 % at 80 or 100 deg); the car still ends up facing the box. */
+#ifndef WP_TURN_90_DDEG
+#define WP_TURN_90_DDEG 830
+#endif
+/* How far past the true edge the sonar is when its reading first counts as
+ * "off the face". Width = raw span - 2 * this. CALIBRATE with a box of known
+ * width W: offset = (raw span - W) / 2, using the median of 5 runs. The raw
+ * span is published in the diagnostic DONE event. Hand-slide test (11 Nov):
+ * the echo starts to rise 1-6 mm past the edge and jumps 20-26 mm past it. */
+/* Field calibration (18 Nov, 16.2 cm box at 19-21 cm): the sonar beam keeps
+ * catching the corner well past each edge. Clean runs gave raw spans 28.0,
+ * 26.8, 32.2, 32.2 cm (mean 29.8) -> offset (29.8 - 16.2) / 2 = 6.8 cm.
+ * Single runs vary about +-3 cm. The 10 mm from the hand-slide test is what
+ * made the car report 26-31 cm. */
+#ifndef WP_EDGE_OFFSET_MM
+#define WP_EDGE_OFFSET_MM 68
+#endif
+/* 19 Nov: the spill past an edge comes from the beam cone, so it grows with
+ * the distance to the face (spill = range x tan(half beam)). The probe now
+ * scales it with the face range measured at EACH edge:
+ *   spill = face range at that edge x WP_EDGE_SPILL_PERMILLE / 1000.
+ * 340 = 68 mm at 200 mm (the 18 Nov calibration), so a run at 20 cm gives the
+ * same width as before; a run at 17.5 or 22.5 cm (inside the approach window)
+ * or one that crept no longer shifts the width by up to 1.7 cm per edge.
+ * CALIBRATE: permille = (raw span - true width) x 1000 / (range0 + range1),
+ * median of 5 runs; both ranges are in the [WIDTH] edge lines. */
+/* 19 Nov field calibration, 16.2 cm box, two clean runs with the range-scaled
+ * probe: raw 291 at ranges 220/190 -> 315; raw 290 at 208/192 -> 320. Was 340
+ * (68 mm at 200 mm from the 18 Nov runs, which had since-fixed bugs); 340 read
+ * both runs about 1 cm narrow (15.1 / 15.4 cm).
+ * 19 Nov (later), after the motion_plan wheel-sync fix: 315-320 was fitted to
+ * spans inflated by sideways slip during the turns. Three clean runs on the
+ * 16.2 cm box (one with the box flipped) gave raw spans 193 / 206 / 202 at face
+ * ranges ~195 mm each side -> permille 79 / 110 / 101, median ~100. The two
+ * sides spill unevenly (side 1 about -37 mm, side 2 about +77 mm: the sonar
+ * axis is skewed toward side 2, same with the box flipped), but the width only
+ * uses their sum.
+ * 19 Nov (photo run, ruler on the floor): with the car's true position read
+ * from the photos, the echo held about 1-1.5 cm past each edge at ~20 cm, and
+ * the "uneven sides" above were turn slip, not the sonar. The rest of the
+ * ~4 cm the 100 absorbed was slip too. 60 = 1.2 cm at 20 cm.
+ * 19 Nov (slow-turn run): 60 read 17.8 cm (raw 20.1 at 21/19 cm). The photo
+ * estimate was wrong; the logged raw spans are what to fit. Five runs on the
+ * 16.2 cm box: raw 20.1 / 20.7 / 20.6 / 18.4 / 20.1 at ~40 cm of face range
+ * -> permille 98 / 113 / 110 / 55 / 98, median ~100. Back to 100.
+ * 19 Nov (beam-shift firmware): five more runs, raw 20.6 / 21.6 / 20.1 / 22.2 /
+ * 21.9 -> permille 105 / 136 / 97 / 155 / 127, widths all 0-2 cm high. Over
+ * all ten runs the median is ~108: 110. The run-to-run scatter (+-1 cm) is
+ * position drift during the side-steps, not this constant.
+ * 19 Nov drift check (11.5 cm face, IR stops marked on the floor): the car
+ * slid ~3.7 cm toward side 1 by the end of side 1 and ~5.1 cm by the end of
+ * side 2, unseen. All values above were fitted to those drifted spans. With
+ * the tape fix, the true lost-face points were ~8.2 / ~7.0 cm from the tape:
+ * (152 - 115) / (220 + 199) -> ~88. PROVISIONAL 90: refit from the [WIDTH]
+ * edge lines of tape-fixed runs (raw_mm there is already corrected). */
+#ifndef WP_EDGE_SPILL_PERMILLE
+#define WP_EDGE_SPILL_PERMILLE 90
+#endif
+/* 19 Nov (07:20 run and every earlier clean run): with the 16.2 cm box
+ * centred on the car, side 1 (first side searched, shown as L) loses the echo
+ * ~3.6 cm BEFORE its edge and side 2 keeps it ~8 cm PAST its edge
+ * (07:20: raw 4.5 / 16.1 cm; 05:29: 8.5 / 20.5 with a start ~2 cm off;
+ * earlier: -37 / +77 mm spill, same with the box flipped). The width is right
+ * because only the sum of the two edges counts, but the window the sonar hears
+ * is centred about 5.8 cm toward side 2 (beam aimed off the car's axis, or
+ * the sonar sitting off it). The probe moves both edges back by this much
+ * (+ = toward side 2): edge side 1 += shift, edge side 2 -= shift. The width
+ * does not change. A fixed length, not range-scaled: the probe always works
+ * at 17.5-22.5 cm, and one range cannot tell an angle from an offset.
+ * CALIBRATE with a box CENTRED on the car:
+ *   shift = (raw_mm side 2 - raw_mm side 1) / 2   (the [WIDTH] edge lines,
+ * dashboard "lost the face X cm out"), median of 5 runs.
+ * 07:20: (161 - 45) / 2 = 58. 0 = no correction.
+ * 19 Nov drift check: most of that 5.8 cm was the car sliding toward side 1
+ * during the scan, not the beam. Measured from the tape the two lost-face
+ * points were 2.9 cm past side 1's edge and still on 1 cm past side 2's:
+ * no clear beam offset. 0 until tape-fixed runs say otherwise. */
+#ifndef WP_BEAM_SHIFT_MM
+#define WP_BEAM_SHIFT_MM 0
+#endif
+
+/* ---- Tape re-reference -------------------------------------------------- */
+/* The car starts on the black line. Whenever a sideways drive carries the IR
+ * line sensors right across it, the probe resets its sideways position from
+ * where the tape was seen, and corrects the edges found since the last fix. */
+/* 19 Nov 11:22: the line-check wiggle never saw the tape although it runs
+ * under the box, so the IR sensors are probably NOT 12.2 cm ahead of the
+ * point the car spins about. Every tape fix uses that lever, so all fixes
+ * are off until WP_IR_FORWARD_MM is re-measured: encoders only. */
+#ifndef WP_USE_TAPE
+#define WP_USE_TAPE 0
+#endif
+/* Wheel-axle centre to the IR line sensors, along the car. A wrong value
+ * moves BOTH edges outward (or inward) by the error: the width changes by
+ * twice it, the L/R balance does not. Measured 19 Nov: 12.2 cm. */
+#ifndef WP_IR_FORWARD_MM
+#define WP_IR_FORWARD_MM 122
+#endif
+/* Half the distance between the two IR line sensors (side by side across
+ * the car, centred on it). Measured 19 Nov: 3 cm apart. The probe does not
+ * need it (it averages the two sensors' crossings, which cancels the
+ * spacing); the host-test car model uses it. */
+#ifndef WP_IR_HALF_SPREAD_MM
+#define WP_IR_HALF_SPREAD_MM 15
+#endif
+/* Which way the probe's first turn (side 1) goes, seen from behind the car:
+ * 1 right, 0 left, -1 = ask the compass. 19 Nov: turns right first, but the
+ * compass-learned sign labelled side 1 as L, so the dashboard had L and R
+ * swapped. */
+#ifndef WP_SIDE0_IS_RIGHT
+#define WP_SIDE0_IS_RIGHT 1
+#endif
+/* 19 Nov 10:59 run: the 90 deg turn sweeps read the 1.8 cm tape as 3-7 cm
+ * and their positions scattered +-3 cm, and on a small box no drive ever
+ * crosses the tape (the IR is 12.2 cm ahead of the axle). So: go back to the
+ * line before EVERY side-step, and there, facing the box, wiggle +-
+ * WP_LINE_CHECK_CD to sweep the IR pair across the tape. At small angles the
+ * geometry is simple, so the middle of each sensor's dark stretch gives the
+ * real sideways offset. Each measured point is then one move away from a
+ * checked position instead of a whole side's worth of slide. 0 = old way. */
+#ifndef WP_RECENTRE
+#define WP_RECENTRE 0
+#endif
+#define WP_RECENTRE_TOL_MM 15     /* closer than this to the line: check there, no return move */
+/* Only for steps out to here. Further out the drive back crosses the tape
+ * anyway (IR 12.2 cm ahead of the axle) and returning every step costs too
+ * much time on a wide box. */
+#define WP_RECENTRE_MAX_MM 120
+#define WP_LINE_CHECK_CD 2500     /* wiggle half-angle: IR sweeps +-5.2 cm (both sensors cross within ~3.6 cm) */
+#define WP_LINE_DARK_MIN_MM 5     /* one sensor's dark stretch in the wiggle, as lateral mm */
+#define WP_LINE_DARK_MAX_MM 80    /* the IR reads the 18 mm tape as up to ~7 cm in turns */
+/* Slide assumed per move before any tape fix (0.1 mm, + = toward side 1,
+ * the first side searched). 19 Nov drift check: the car slid ~0.5-0.7 cm
+ * per move toward side 1, unseen by the encoders; the 10:40 run (edges
+ * 2.5 / 13.6 cm raw on a centred box) fits the same. CALIBRATE with a
+ * centred box: if side 1 still reads short and side 2 long, raise it; the
+ * other way round, lower it. Each 10 (1 mm/move) moves the L/R balance by
+ * roughly the number of moves between the two edges (~6) mm. */
+#ifndef WP_SLIDE_START_DMM
+#define WP_SLIDE_START_DMM 60
+#endif
+/* Predict the slide on each move from what the tape fixes learned. */
+#ifndef WP_SLIDE_LEARN
+#define WP_SLIDE_LEARN 1
+#endif
+/* Largest learned slide per move (0.1 mm). 19 Nov field: ~5-7 mm. */
+#define WP_SLIDE_MAX_DMM 150
+/* Turns starting or ending this close to the line (estimate) are not used. */
+#define WP_TAPE_NEAR_MM 30
+/* Dark stretch accepted as the tape (true mm, both sensors together); the
+ * tape is ~18 mm wide. Anything else (barcode, shadow) is ignored. */
+#define WP_TAPE_MIN_SPAN_MM 12
+#define WP_TAPE_MAX_SPAN_MM 30   /* 19 Nov 10:27 run: a ruler and marker tapes near the
+                                    line read 38-65 mm dark and gave +-3 cm fake fixes */
+/* A fix may correct at most this plus WP_TAPE_FIX_PER_MOVE_MM per move since
+ * the last one (field slide ~5-7 mm per move). Bigger: not the line. */
+#define WP_TAPE_FIX_BASE_MM 20
+#define WP_TAPE_FIX_PER_MOVE_MM 15
+/* After the return to the middle, still more than this off the line (by the
+ * tape fix): go the rest of the way, at most WP_RETURN_EXTRA_MOVES times. */
+#define WP_RETURN_TOL_MM 15
+#define WP_RETURN_EXTRA_MOVES 2U
+/* A raw span under the two spills + this means the face was lost on both sides
+ * almost at once (car not facing the box): fail instead of reporting ~0 cm. */
+#define WP_MIN_SPAN_MARGIN_MM 30
+
+/* ---- Approach ---------------------------------------------------------- */
+/* The car first drives straight to this sonar-to-face distance. 20 cm: close
+ * enough that the echo drops off sharply past an edge (the corner echo grows
+ * faster with offset at short range), far enough that the 170 mm swing circle
+ * of an on-the-spot turn clears the face with about 10 cm to spare. */
+#define WP_TARGET_RANGE_MM 200
+#define WP_TARGET_TOL_MM 25       /* within this of the target: start probing */
+#define WP_START_MAX_MM 800       /* GP20 with something this near ahead: approach and probe */
+#define WP_APPROACH_STEPS 6U      /* approach drives (each at most 3/4 of the remaining gap) */
+#define WP_APPROACH_STOP_MM 160   /* live range below this while approaching: stop now */
+/* Self-calibrating odometry: if the approach covered at least this much
+ * (sonar range before minus after), the probe uses sonar travel / encoder
+ * travel as its odometry scale instead of WP_ODOM_PERMILLE. Start the car
+ * 50-80 cm from the box to get this. Accepted only inside the bounds. */
+/* 19 Nov 11:45 / 11:50 runs: the approach learned 777, and both widths came
+ * out ~10 % narrow (11.5 -> 10.3 cm, 16.2 -> 14.0 cm); 860 x the same raw
+ * spans gives 11.8 / 15.9 cm. The approach sonar travel under-reads, so the
+ * self-calibration is off and the bench 860 is used. 1 = learn it again. */
+#ifndef WP_ODOM_SELF
+#define WP_ODOM_SELF 0
+#endif
+#define WP_ODOM_SELF_MIN_MM 200
+#define WP_ODOM_SELF_MIN_PERMILLE 700
+#define WP_ODOM_SELF_MAX_PERMILLE 1050
+
+/* ---- Search ------------------------------------------------------------ */
+#define WP_COARSE_STEP_MM 40      /* step outwards until the face echo is lost */
+/* Sim 19 Nov: 20 lost ~1.5 cm of width for little L/R gain; keep 10. */
+#ifndef WP_RESOLUTION_MM
+#define WP_RESOLUTION_MM 10
+#endif
+/* stop halving when the edge bracket is this small */
+#define WP_MAX_LATERAL_MM 320     /* give up if no edge within this offset (box > 60 cm);
+                                   * the side WP_BEAM_SHIFT_MM points to gets 2 x shift more,
+                                   * so both sides reach the same true edge offset */
+#define WP_OFF_RISE_MM 25         /* reading this much beyond the expected face = off the face */
+#define WP_NEARER_MM 50           /* a reading this much nearer than the face is not the face */
+#define WP_REF_FOLLOW_MM 20       /* face reference follows changes up to this (turn drift, 1-2 cm per step), no more */
+#define WP_MIN_FACE_MM 110        /* face nearer than this: too close to turn safely */
+#define WP_PATH_MARGIN_MM 150     /* sideways drive needs this much room beyond the step */
+#define WP_PATH_CHECK_MIN_MM 30   /* steps shorter than this skip the sideways range check */
+#define WP_SAMPLES 5U             /* forward samples per measurement (median) */
+#define WP_PATH_SAMPLES 3U        /* samples for the sideways room check */
+#define WP_MAX_MOVES 48U          /* side-steps per probe (returns to the line count) */
+
+/* ---- Turns and motion -------------------------------------------------- */
+/* 19 Nov photo run: single side-steps landed 2-3 cm off where the encoders
+ * said, at random (one run ended 9 cm off, the next back home): wheel slip
+ * in the 6 cm/s turns on the wooden floor. 4 cm/s (the line-test speed;
+ * below the 5 cm/s stall-detect target) and a full stop before every turn. */
+#define WP_TURN_DCMS 40
+#define WP_PRE_TURN_MS 300U       /* stand still this long before a turn starts */
+#define WP_DRIVE_DCMS 60
+/* Turn self-calibration: once the coarse side-steps that stayed on the face
+ * add up to WP_TURN_CAL_MM, their total range change corrects the 90 deg turn
+ * command by half (the sonar's 1 cm rounding telescopes over the sum). */
+#define WP_TURN_CAL_MM 100
+/* Turn check at the start: out 4 cm and back to the middle, repeated (max
+ * WP_CAL_ROUNDS) until the range at the middle changes by no more than
+ * WP_CAL_OK_MM. 18 Nov: the car turned ~73 deg for "90", one round only got
+ * part of it and the car crept from 20 to 11 cm during the search. */
+/* 19 Nov: 1 round (was 3). The car stays square after the wheel-sync fix and
+ * every extra round is two more turns that can slip. */
+#define WP_CAL_ROUNDS 1U
+/* Creep guard: a face reading this much nearer than the start range makes
+ * the car back straight away to the start range (sideways position kept). */
+#define WP_BACKOFF_TRIGGER_MM 25
+#define WP_BACKOFF_MAX_MM 120
+/* A finite 'off' reading at most this far beyond the face, taken while the
+ * car has crept off the start range, may be creep, not an edge: restore the
+ * range once and measure the same spot again (real edges read 90+ cm). */
+#define WP_CREEP_RISE_MM 80
+#define WP_CAL_OK_MM 10
+#define WP_TURN_CAL_MIN_STEP_MM 35  /* shorter moves are too short to judge */
+#define WP_TURN_CAL_MAX_CD 1500     /* largest correction at once (15 deg) */
+#define WP_TURN_90_MIN_DDEG 550
+#define WP_TURN_90_MAX_DDEG 1150
+/* Compass use. The LSM303 sits next to the motors: on the 18 Nov field run
+ * its 90 deg readings made the car turn past 90 deg and come back crooked
+ * (width 1 cm). Now it is used ONLY to square back up to the box after each
+ * side-step (it reads the same value every time the car points the same
+ * way); the 90 deg turns themselves are encoder turns, equal out and back,
+ * calibrated by the sonar. 0 = never use the compass. */
+#ifndef WP_USE_COMPASS
+#define WP_USE_COMPASS 1
+#endif
+#define WP_TURN_TOLERANCE_CD 300  /* off home heading by more than this after the turn back: nudge */
+#define WP_COMPASS_DISTRUST_CD 3000 /* more than this off home after a turn back: ignore the compass */
+#define WP_TURN_FIXES 2U          /* correction turns per turn */
+#define WP_COMPASS_MIN_CD 1500    /* first 90 deg turn must move the compass this much (sign only) */
+
+/* ---- Timing ------------------------------------------------------------ */
+#define WP_SETTLE_MS 350U         /* after stopping: let the 3-ping rolling median refill */
+#define WP_RANGE_WAIT_MS 2500U    /* no fresh range for this long: abort */
+#define WP_TIME_LIMIT_MS 600000U  /* whole probe (18 Nov: ~3 min; returning to the line each step ~1.7x that) */
+#endif

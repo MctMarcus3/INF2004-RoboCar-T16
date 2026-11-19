@@ -52,6 +52,33 @@ static void begin_recovery(NavigationCore *n, uint32_t now)
     emit(n, MOTION_SPEED, 0, n->search_left ? -sweep : sweep, n->search_left ? sweep : -sweep);
 }
 
+__attribute__((unused)) static void recover_next(NavigationCore *n, uint32_t now)
+{
+    int angle = n->search_left ? 200 : -200;
+    ++n->stage;
+    switch (n->stage)
+    {
+    case 1:
+        emit(n, MOTION_TURN, angle, 0, 0);
+        break;
+    case 2:
+        emit(n, MOTION_DISTANCE, 100, 0, 0);
+        break;
+    case 3:
+        emit(n, MOTION_TURN, -2 * angle, 0, 0);
+        break;
+    case 4:
+        emit(n, MOTION_DISTANCE, 100, 0, 0);
+        break;
+    case 5:
+        emit(n, MOTION_TURN, angle, 0, 0);
+        break;
+    default:
+        emit(n, MOTION_STOP, 0, 0, 0);
+        enter(n, NAV_FAULT, now);
+        break;
+    }
+}
 static bool completed(NavigationCore *n, const RobotState *s)
 {
     return s->motion_sequence == n->request.sequence && !s->motion_busy;
@@ -124,6 +151,22 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
     static RobotAction armed_barcode_action = ACT_LINE_FOLLOW;
     static uint32_t right_lock_until_ms = 0;
 
+    if (!s->is_running || s->safety_stop || s->motion_failed)
+    {
+#if ROBOT_WIDTH_PROBE
+        if (s->width_probe_active)
+        {
+            /* Say why the probe ended (motion fault, GP21, safety stop). */
+            width_probe_abort(&n->probe, &n->request, s->motion_failed ? WPR_MOTION : WPR_STOPPED, now);
+            s->width_probe_state = n->probe.state;
+            s->width_probe_reason = n->probe.reason;
+            ++s->width_probe_result_seq;
+            s->apparent_width_available = s->width_valid = s->profile_valid = 0;
+            s->scan_status = SCAN_PARTIAL;
+        }
+#endif
+        s->width_probe_active = 0; /* no probe moves outside a running probe */
+    }
     if (!s->is_running)
     {
         last_known_dir = 0;
@@ -162,6 +205,29 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             has_armed_barcode = false;
             armed_barcode_action = ACT_LINE_FOLLOW;
             right_lock_until_ms = 0;
+#if ROBOT_WIDTH_PROBE
+            /* Stationary width test: GP20 with a box already within the
+             * probe's range ahead measures it where the car stands, without
+             * line following (docs/WIDTH_PROBE.md). Wait up to 0.5 s for a
+             * fresh range before deciding. */
+            if (n->state == NAV_DISARMED)
+            {
+                enter(n, NAV_READY, now);
+                emit(n, MOTION_STOP, 0, 0, 0);
+                break;
+            }
+            {
+                bool fresh = s->range_valid && robot_sample_age_ms(now, s->range_timestamp_ms) <= 300U &&
+                             s->front_distance_cm > 0U;
+                if (fresh && s->front_distance_cm * 10U <= WP_START_MAX_MM)
+                {
+                    enter(n, NAV_OBSTACLE_STOP, now);
+                    emit(n, MOTION_STOP, 0, 0, 0);
+                    break;
+                }
+                if (!fresh && (uint32_t)(now - n->since_ms) < 500U) break;
+            }
+#endif
             enter(n, NAV_FOLLOW, now);
             break;
 
@@ -333,6 +399,24 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             break;
 
         case NAV_OBSTACLE_STOP:
+#if ROBOT_WIDTH_PROBE
+            if (s->motor_stopped && completed(n, s))
+            {
+                width_probe_start(&n->probe, s, now);
+                s->width_probe_active = 1;
+                s->width_probe_state = n->probe.state;
+                s->width_probe_reason = WPR_NONE;
+                s->apparent_width_available = 0;
+                s->width_valid = 0;
+                s->scan_status = SCAN_ACQUIRING;
+                enter(n, NAV_SCAN, now);
+            }
+            else if ((uint32_t)(now - n->since_ms) > 1000U)
+            {
+                enter(n, NAV_FAULT, now);
+            }
+            break;
+#endif
             if (s->motor_stopped && completed(n, s))
             {
                 n->profile_sequence = s->profile_sequence;
@@ -352,6 +436,46 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             break;
 
         case NAV_SCAN:
+#if ROBOT_WIDTH_PROBE
+        {
+            WidthProbeState st = width_probe_step(&n->probe, s, &n->request, now);
+            s->width_probe_state = st;
+            if (st != WP_DONE && st != WP_FAILED) break;
+            /* Section 1 of the bypass work: publish the width and stop, so it
+             * can be read and checked on the dashboard. */
+            s->width_probe_active = 0;
+            s->width_probe_reason = n->probe.reason;
+            ++s->width_probe_result_seq;
+            if (st == WP_DONE)
+            {
+                bool side0_right = width_probe_side0_is_right(&n->probe);
+                /* True edge positions (beam spill taken off at each edge's range). */
+                unsigned e0 = n->probe.edge_mm[0] > 0 ? (unsigned)((n->probe.edge_mm[0] + 5) / 10) : 0U;
+                unsigned e1 = n->probe.edge_mm[1] > 0 ? (unsigned)((n->probe.edge_mm[1] + 5) / 10) : 0U;
+                s->apparent_width_cm = (unsigned)((n->probe.width_mm + 5) / 10);
+                s->apparent_width_available = 1;
+                s->width_valid = 1;
+                s->profile_valid = 1;
+                s->closest_distance_cm = (unsigned)(n->probe.start_range_mm / 10);
+                s->closest_angle_deg = 90;
+                s->right_clearance_cm = side0_right ? e0 : e1;
+                s->left_clearance_cm = side0_right ? e1 : e0;
+                s->scan_status = SCAN_COMPLETE;
+            }
+            else
+            {
+                s->apparent_width_available = 0;
+                s->width_valid = 0;
+                s->profile_valid = 0;
+                s->scan_status = SCAN_PARTIAL;
+            }
+            emit(n, MOTION_STOP, 0, 0, 0);
+            s->is_running = 0;
+            s->current_action = ACT_STOP;
+            enter(n, NAV_DISARMED, now);
+            break;
+        }
+#endif
             if (s->profile_ready && s->profile_sequence != n->profile_sequence)
             {
                 if (s->scan_targeted || s->scan_progress == 5U)

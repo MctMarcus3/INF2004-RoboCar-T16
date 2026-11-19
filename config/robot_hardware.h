@@ -91,6 +91,36 @@
 #endif
 #define ROBOT_SERVO_OFFSET_DEG (-10) /* Buddy 5 measured alignment */
 #define ROBOT_LINE_BLACK_HIGH 1
+/* Older Buddy 5 experiments. Their switches were dropped by the 18 Nov
+ * barcode merge but code still tests them: keep them defined and OFF. */
+#ifndef ROBOT_BODY_SCAN
+#define ROBOT_BODY_SCAN 0
+#endif
+#ifndef ROBOT_SERVO_WIDE_TRIAL
+#define ROBOT_SERVO_WIDE_TRIAL 0
+#endif
+#ifndef ROBOT_SERVO_RESTRICTED_TRIAL
+#define ROBOT_SERVO_RESTRICTED_TRIAL 0
+#endif
+#ifndef ROBOT_WIDTH_SWEEP
+#define ROBOT_WIDTH_SWEEP 0
+#endif
+#ifndef ROBOT_WIDTH_SWEEP_BENCH
+#define ROBOT_WIDTH_SWEEP_BENCH 0
+#endif
+#ifndef ROBOT_ADAPTIVE_BYPASS
+#define ROBOT_ADAPTIVE_BYPASS 0
+#endif
+/* Buddy 5 obstacle width probe (width_probe.c, docs/WIDTH_PROBE.md). Mission
+ * image only: at the obstacle stop the car side-steps to find both edges of
+ * the face, publishes the width, then stops (bypass is the next section). */
+#ifndef ROBOT_WIDTH_PROBE
+#if ROBOT_LINE_FOLLOW_TEST || (defined(ROBOT_MQTT_MANUAL_TEST) && ROBOT_MQTT_MANUAL_TEST)
+#define ROBOT_WIDTH_PROBE 0
+#else
+#define ROBOT_WIDTH_PROBE 1
+#endif
+#endif
 #ifndef ROBOT_BUDDY4_IMU_TEST
 #define ROBOT_BUDDY4_IMU_TEST 0
 #endif

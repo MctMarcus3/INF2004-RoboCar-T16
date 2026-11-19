@@ -6,6 +6,9 @@
 #if ROBOT_ADAPTIVE_BYPASS
 #include "avoid_logic.h"
 #endif
+#if ROBOT_WIDTH_PROBE
+#include "width_probe.h"
+#endif
 enum
 {
     NAV_DISARMED,
@@ -42,6 +45,9 @@ typedef struct
     uint16_t forward_mm;        /* sweep bypass: leg alongside the obstacle */
 #if ROBOT_ADAPTIVE_BYPASS
     AvoidCore avoid;            /* adaptive bypass and line recovery (avoid_logic.c) */
+#endif
+#if ROBOT_WIDTH_PROBE
+    WidthProbe probe;           /* obstacle width by side-stepping (width_probe.c) */
 #endif
 } NavigationCore;
 void navigation_core_init(NavigationCore *core);

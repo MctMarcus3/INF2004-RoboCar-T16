@@ -30,6 +30,7 @@ from drive_pad import DrivePad
 from sonar_profile import bench_edge_scan, coarse_scan, edge_follow_up, scan_position_total, sweep_result, sweep_running
 from operator_requests import StoppedScanRequest, scan_blocker
 from bypass_status import BypassStatus, CARD_FIELDS as BYPASS_FIELDS
+from width_probe_status import WidthProbeStatus, REASONS as WIDTH_PROBE_REASONS
 from sensor_readouts import ImuReadouts, IMU_READOUTS, SensorReadouts, SENSOR_READOUTS, SENSOR_RULES
 from sensor_workflows import (AutoScanPanel, CalibrationDialog, AUTO_SCAN_STATES,
     CALIBRATION_STATES, SERVO_PWM_STATES, label_enum)
@@ -100,6 +101,7 @@ class Dashboard(QMainWindow):
         self._wheel_snapshot = None
         self.scan_request = StoppedScanRequest()
         self.bypass = BypassStatus()
+        self.width_probe = WidthProbeStatus()
         self.imu_readouts = ImuReadouts()
         self.sensor_readouts = SensorReadouts()
         self._subscription_results = {}
@@ -951,6 +953,13 @@ class Dashboard(QMainWindow):
             self.manual_panel.state_badge.setText("BODY SCAN ACTIVE" if self.state.data.get("running") else "BODY SCAN · LOCAL START")
 
     def handle_command_diagnostic(self, diagnostic):
+        record = self.width_probe.ingest(diagnostic)
+        if record is not None:
+            self.debug_logs.add("navigation", "WARN" if record["kind"] == 3 else "INFO", "width_probe",
+                                {"summary": record["text"], **{key: record[key] for key in
+                                                               ("kind", "side", "off_face", "moves", "a", "b", "c", "d")}},
+                                source="pico")
+            return
         changed = self.bypass.ingest(diagnostic, time.monotonic())
         if "state" in changed or "reason" in changed or "event_seq" in changed:
             stopped = self.bypass.fields.get("state") == 19
@@ -1216,7 +1225,7 @@ class Dashboard(QMainWindow):
         if name == "distance" and (not data.get("range_valid") or data.get("range_age_ms", 65535) > 300):
             return "— invalid / stale"
         if name in ("closest_distance_cm", "left_clearance_cm", "right_clearance_cm", "apparent_width_cm"):
-            if not data.get("profile_ready") or data.get("profile_age_ms", 65535) > 15000:
+            if not data.get("profile_ready") or (data.get("profile_age_ms", 65535) > 15000 and not data.get("width_valid")):
                 return "— scan required / expired"
             if name == "apparent_width_cm" and not data.get("apparent_width_available", data.get("profile_valid")):
                 return "— edges unresolved"
@@ -1603,6 +1612,31 @@ class Dashboard(QMainWindow):
             self.width_summary.setText(f"Estimated object width {estimated}  |  {tail}; start range "
                                        f"{sweep['start_cm']} cm; raw edges R {right} / L {left}; "
                                        f"{sweep['duration_s']:.1f} s")
+        if fresh and data.get("nav_state") == 5 and data.get("scan_status") in (1, 2) and not data.get("manual_test_enabled"):
+            self.width_summary.setText("Width probe in progress · the car is side-stepping · GP21 stops it")
+        elif (fresh and self.width_probe.last and self.width_probe.last["kind"] == 3 and
+              self.width_probe.session == data.get("session_id")):
+            self.width_summary.setText("Width probe " + self.width_probe.last["text"] +
+                                       " · full step list in Debug logs → navigation")
+        elif (fresh and data.get("scan_status") == 4 and data.get("nav_state") == 0 and not data.get("width_valid")
+              and not data.get("manual_test_enabled")):
+            # Probe failed and its log records were lost on the link: the
+            # firmware also puts the reason code in scan_valid_rays.
+            code = data.get("scan_valid_rays", 0)
+            reason = WIDTH_PROBE_REASONS.get(code, f"reason {code}") if code else "reason not received"
+            self.width_summary.setText(f"Width probe STOPPED without a width · {reason} (code {code}) · "
+                                       "steps in Debug logs → navigation")
+        elif fresh and data.get("width_valid") and data.get("apparent_width_available") and data.get("profile_ready"):
+            # Mission width probe (firmware width_probe.c): side-step edge search.
+            left, right = data.get("left_clearance_cm", 0), data.get("right_clearance_cm", 0)
+            probe = f"≈ {data.get('apparent_width_cm', 0)} cm · side-step probe"
+            for label in self.value_mirrors.get("estimated_object_width", ()):
+                label.setText(probe)
+                label.setToolTip("Edges found by side-stepping the car and pinging straight at the face.")
+            self.width_summary.setText(f"Estimated object width {probe}  |  edges L {left} cm / R {right} cm "
+                                       f"from the stop point (raw span {left + right} cm); face "
+                                       f"{data.get('closest_distance_cm', 0)} cm; "
+                                       f"{data.get('scan_duration_ms', 0) / 1000:.0f} s")
         if data.get("nav_state") == 15:
             snapshot = self._body_scan_snapshot
             current = (fresh and snapshot and snapshot[0] == data.get("session_id") and now-snapshot[1] <= 3)
