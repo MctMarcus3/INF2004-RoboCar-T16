@@ -878,7 +878,10 @@ static WidthProbeState next_move(WidthProbe *p, const RobotState *s, MotionReque
         p->edge_u[side] = (p->face_u[side] + p->off_u[side]) / 2;
         {
             int32_t range = p->face_r[side] ? p->face_r[side] : p->face_ref_mm;
-            int32_t spill = spill_mm(range);
+            /* Lost into silence (nothing behind the box): the edge echo drops
+             * out sooner, less spill (WP_EDGE_SPILL_SILENT_PERMILLE). */
+            int32_t spill = (p->blind_off & (1U << side))
+                                ? (range * WP_EDGE_SPILL_SILENT_PERMILLE + 500) / 1000 : spill_mm(range);
             /* Beam aimed toward side 2: side 1's edge reads short, side 2's
              * long, by the same amount (config: WP_BEAM_SHIFT_MM). */
             p->edge_mm[side] = p->edge_u[side] - spill + (side ? -WP_BEAM_SHIFT_MM : WP_BEAM_SHIFT_MM);

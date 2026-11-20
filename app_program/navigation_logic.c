@@ -166,6 +166,15 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
         }
 #endif
         s->width_probe_active = 0; /* no probe moves outside a running probe */
+#if ROBOT_OBSTACLE_BYPASS
+        if (s->bypass_active)
+        {
+            obstacle_bypass_abort(&n->bypass, &n->request, BPR_STOPPED, now);
+            s->bypass_state = n->bypass.state;
+            s->bypass_reason = n->bypass.reason;
+        }
+#endif
+        s->bypass_active = 0;
     }
     if (!s->is_running)
     {
@@ -416,6 +425,23 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
                 enter(n, NAV_FAULT, now);
             }
             break;
+#elif ROBOT_OBSTACLE_BYPASS
+            /* No width probe: bypass on the assumed edges straight away. */
+            if (s->motor_stopped && completed(n, s))
+            {
+                ObstacleBypassInput in;
+                obstacle_bypass_default_input(&in);
+                obstacle_bypass_start(&n->bypass, &in, now);
+                s->bypass_active = 1;
+                s->bypass_state = n->bypass.state;
+                s->bypass_reason = BPR_NONE;
+                enter(n, NAV_BYPASS, now);
+            }
+            else if ((uint32_t)(now - n->since_ms) > 1000U)
+            {
+                enter(n, NAV_FAULT, now);
+            }
+            break;
 #endif
             if (s->motor_stopped && completed(n, s))
             {
@@ -461,6 +487,26 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
                 s->right_clearance_cm = side0_right ? e0 : e1;
                 s->left_clearance_cm = side0_right ? e1 : e0;
                 s->scan_status = SCAN_COMPLETE;
+#if ROBOT_OBSTACLE_BYPASS
+                /* Section 2: drive round the box on the shorter side and
+                 * rejoin the line (obstacle_bypass.c). */
+                ObstacleBypassInput in;
+                obstacle_bypass_default_input(&in);
+                in.edges_known = true;
+                in.edge_mm[0] = n->probe.edge_mm[0];
+                in.edge_mm[1] = n->probe.edge_mm[1];
+                in.width_mm = n->probe.width_mm;
+                in.y_mm = n->probe.y_mm;
+                in.turn90_ddeg = n->probe.turn90_ddeg;
+                in.odom_permille = n->probe.odom_permille;
+                obstacle_bypass_start(&n->bypass, &in, now);
+                s->bypass_active = 1;
+                s->bypass_state = n->bypass.state;
+                s->bypass_reason = BPR_NONE;
+                emit(n, MOTION_STOP, 0, 0, 0);
+                enter(n, NAV_BYPASS, now);
+                break;
+#endif
             }
             else
             {
@@ -509,6 +555,34 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             break;
 
         case NAV_BYPASS:
+#if ROBOT_OBSTACLE_BYPASS
+        {
+            ObstacleBypassState st = obstacle_bypass_step(&n->bypass, s, &n->request, now);
+            s->bypass_state = st;
+            if (st != BP_DONE && st != BP_FAILED) break;
+            s->bypass_active = 0;
+            s->bypass_reason = n->bypass.reason;
+            if (st == BP_DONE)
+            {
+                /* Back on the line (or the box went away): line following
+                 * picks up from here, as after a recovery sighting. */
+                last_known_dir = s->line_left && !s->line_right ? 1U : 2U;
+                n->search_left = last_known_dir == 1U;
+                right_lock_until_ms = 0;
+                has_armed_barcode = false;
+                armed_barcode_action = ACT_LINE_FOLLOW;
+                n->barcode_sequence = s->barcode_sequence;
+                prev_line_state = LINE_UNKNOWN;
+                enter(n, NAV_FOLLOW, now);
+                break;
+            }
+            emit(n, MOTION_STOP, 0, 0, 0);
+            s->is_running = 0;
+            s->current_action = ACT_STOP;
+            enter(n, NAV_DISARMED, now);
+            break;
+        }
+#endif
             if (completed(n, s))
             {
                 ++n->stage;

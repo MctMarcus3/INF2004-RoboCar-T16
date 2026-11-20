@@ -382,7 +382,7 @@ void robot_diagnostics_snapshot(uint32_t now, const RobotState *s, const buddy4_
     atomic_store(&quiet_for_sweep, (unsigned char)(s->sweep_active != 0U));
 #endif
 #if ROBOT_WIDTH_PROBE
-    atomic_store(&quiet_for_probe, (unsigned char)(s->width_probe_active != 0U));
+    atomic_store(&quiet_for_probe, (unsigned char)(s->width_probe_active != 0U || s->bypass_active != 0U));
 #endif
     bool due = (int32_t)(now - snapshot_due) >= 0;
     if (due)

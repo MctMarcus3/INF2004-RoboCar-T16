@@ -103,8 +103,24 @@
  * Mean +1.9 cm (+-1.5 cm scatter), no clear trend with box size: ~0.95 cm more
  * spill per edge at ~20 cm -> 95. ROOM-SPECIFIC: the home floor fitted 50.
  * Use 50 again for the home floor. */
+/* 21 Nov (tape fix off, nothing behind the box): one value for every edge.
+ * Raw span minus true width, all logged runs: 16.2 cm box ~1.9-2.3 cm,
+ * 10.5 cm box ~4.4 cm, 20 cm box ~4-6 cm. No single value fits every box;
+ * 80 (~1.6-1.7 cm per edge at ~21 cm) splits 16.2 and 10.5: about -1.2 / +1.2. */
 #ifndef WP_EDGE_SPILL_PERMILLE
-#define WP_EDGE_SPILL_PERMILLE 95
+#define WP_EDGE_SPILL_PERMILLE 80
+#endif
+/* Spill for an edge whose first off-face reading was "no echo at all"
+ * (nothing behind the box within 4 m). The 95 above was fitted with a wall
+ * ~67 cm behind the box; with no background the weak edge echo drops out
+ * sooner, so less spill to take off. 21 Nov, 16.2 cm box, nothing behind,
+ * re-search off: 95 read 12.9 / 14.9 / 14.2, 37 read 18.0 / 18.0, 66 read
+ * 14.6 / 14.0. Fitted to all seven (raw span mean ~18.0 cm): 45.
+ * 21 Nov 20:45: the same 16.2 cm box got 45 on one edge and 95 on the other
+ * because a faint ~82 cm echo came and went, which is luck worth up to ~2 cm. Now the
+ * same as WP_EDGE_SPILL_PERMILLE, so the switch does nothing. */
+#ifndef WP_EDGE_SPILL_SILENT_PERMILLE
+#define WP_EDGE_SPILL_SILENT_PERMILLE WP_EDGE_SPILL_PERMILLE
 #endif
 /* 19 Nov (07:20 run and every earlier clean run): with the 16.2 cm box
  * centred on the car, side 1 (first side searched, shown as L) loses the echo
@@ -155,7 +171,9 @@
  * where the IR left the tape minus half the dark width seen (far edge).
  * Ignored with WP_USE_TAPE (absolute fixes). 0 = off. */
 #ifndef WP_TAPE_RELATIVE
-#define WP_TAPE_RELATIVE 1
+#define WP_TAPE_RELATIVE 0   /* 21 Nov: off at the user's request. With the IR lowered the tape reads ~56 mm dark,
+                              * tape_half_mm never learns past 10 mm (crossings > WP_TAPE_MAX_SPAN_MM are rejected),
+                              * so far-edge crossings came out ~18 mm off: false +2.0 / +1.6 cm fixes on the 10.5 box. */
 #endif
 #define WP_TAPE_HALF_MM 10       /* half the dark width a drive reads (18 mm tape + sensor spot); learned from full crossings */
 #define WP_TAPE_REL_MIN_MM 5     /* drift under this: no correction */
@@ -378,7 +396,7 @@
  * nothing within 4 m behind the box every edge costs one search (~12 s).
  * CHECK on the car: the search should only appear when the heading is off. */
 #ifndef WP_REACQ
-#define WP_REACQ 1
+#define WP_REACQ 0   /* 21 Nov: off at the user's request (the no-echo re-search hurt the width) */
 #endif
 #define WP_REACQ_STEP_CD 400      /* 4 deg per step */
 /* 20 Nov field: the face echoed from -16..-20 to +16 deg. Up to 32 deg each

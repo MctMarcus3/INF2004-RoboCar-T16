@@ -9,6 +9,9 @@
 #if ROBOT_WIDTH_PROBE
 #include "width_probe.h"
 #endif
+#if ROBOT_OBSTACLE_BYPASS
+#include "obstacle_bypass.h"
+#endif
 enum
 {
     NAV_DISARMED,
@@ -48,6 +51,9 @@ typedef struct
 #endif
 #if ROBOT_WIDTH_PROBE
     WidthProbe probe;           /* obstacle width by side-stepping (width_probe.c) */
+#endif
+#if ROBOT_OBSTACLE_BYPASS
+    ObstacleBypass bypass;      /* round the box and back onto the line (obstacle_bypass.c) */
 #endif
 } NavigationCore;
 void navigation_core_init(NavigationCore *core);

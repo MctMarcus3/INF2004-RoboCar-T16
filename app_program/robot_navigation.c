@@ -411,6 +411,9 @@ bool robot_navigation_commit_locked(const RobotState *snapshot, const MotionRequ
     shared->nav_state = snapshot->nav_state;
     shared->current_action = snapshot->current_action;
     shared->width_probe_active = snapshot->width_probe_active;
+    shared->bypass_active = snapshot->bypass_active;
+    shared->bypass_state = snapshot->bypass_state;
+    shared->bypass_reason = snapshot->bypass_reason;
     shared->width_probe_state = snapshot->width_probe_state;
     shared->width_probe_reason = snapshot->width_probe_reason;
     if (snapshot->scan_status == SCAN_ACQUIRING && snapshot->width_probe_active &&
@@ -459,6 +462,9 @@ void navigation_task(INT code, void *arg)
     navigation_core_init(&core);
 #if ROBOT_WIDTH_PROBE
     uint8_t probe_log_seq = 0;
+#endif
+#if ROBOT_OBSTACLE_BYPASS
+    uint8_t bypass_log_seq = 0;
 #endif
     for (;;)
     {
@@ -536,6 +542,34 @@ void navigation_task(INT code, void *arg)
                 (uint16_t)(l->extra_mm + 20000)};
             for (unsigned i = 1; i <= 5U; ++i)
                 robot_diagnostics_command(now, 3U, base + i % 5U, 3U, words[i % 5U]);
+        }
+#endif
+#if ROBOT_OBSTACLE_BYPASS
+        ObstacleBypassLog bypass_rec;
+        /* Bypass records (obstacle_bypass.h), same five-item layout as the
+         * probe's: head + a, b, c, d. The operation field is 6 bits (0..63),
+         * so even records use 50..54 and odd ones 55, 56, 60, 61, 62 (9..32
+         * stop reasons, 33..39 / 57..59 old adaptive bypass, 40..49 probe);
+         * telemetry_gui/obstacle_bypass_status.py. Only once the probe's
+         * records are out. */
+        if (
+#if ROBOT_WIDTH_PROBE
+            probe_log_seq == core.probe.log.seq &&
+#endif
+            obstacle_bypass_next_log(&core.bypass, &bypass_log_seq, &bypass_rec))
+        {
+            const ObstacleBypassLog *l = &bypass_rec;
+            tm_printf((UB *)"[BYPASS] kind=%d side=%d flag=%d turns=%d a=%d b=%d c=%d d=%d\n", (int)l->kind,
+                      (int)l->side, (int)l->flag, (int)l->turns, (int)l->a, (int)l->b, (int)l->c, (int)l->d);
+            static const uint8_t bypass_ops[2][5] = {{50, 51, 52, 53, 54}, {55, 56, 60, 61, 62}};
+            const uint8_t *ops = bypass_ops[l->seq & 1U];
+            uint16_t words[5] = {
+                (uint16_t)((l->kind & 7U) | ((l->side & 1U) << 3) | ((l->flag & 1U) << 4) |
+                           ((l->turns & 63U) << 5) | ((l->seq & 31U) << 11)),
+                (uint16_t)(l->a + 20000), (uint16_t)(l->b + 20000), (uint16_t)(l->c + 20000),
+                (uint16_t)(l->d + 20000)};
+            for (unsigned i = 1; i <= 5U; ++i)
+                robot_diagnostics_command(now, 3U, ops[i % 5U], 3U, words[i % 5U]); /* head last */
         }
 #endif
         robot_state_lock();

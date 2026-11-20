@@ -31,6 +31,7 @@ from sonar_profile import bench_edge_scan, coarse_scan, edge_follow_up, scan_pos
 from operator_requests import StoppedScanRequest, scan_blocker
 from bypass_status import BypassStatus, CARD_FIELDS as BYPASS_FIELDS
 from width_probe_status import WidthProbeStatus, REASONS as WIDTH_PROBE_REASONS
+from obstacle_bypass_status import ObstacleBypassStatus
 from sensor_readouts import ImuReadouts, IMU_READOUTS, SensorReadouts, SENSOR_READOUTS, SENSOR_RULES
 from sensor_workflows import (AutoScanPanel, CalibrationDialog, AUTO_SCAN_STATES,
     CALIBRATION_STATES, SERVO_PWM_STATES, label_enum)
@@ -102,6 +103,7 @@ class Dashboard(QMainWindow):
         self.scan_request = StoppedScanRequest()
         self.bypass = BypassStatus()
         self.width_probe = WidthProbeStatus()
+        self.obstacle_bypass = ObstacleBypassStatus()
         self.imu_readouts = ImuReadouts()
         self.sensor_readouts = SensorReadouts()
         self._subscription_results = {}
@@ -960,6 +962,13 @@ class Dashboard(QMainWindow):
                                                                ("kind", "side", "off_face", "moves", "a", "b", "c", "d")}},
                                 source="pico")
             return
+        record = self.obstacle_bypass.ingest(diagnostic)
+        if record is not None:
+            self.debug_logs.add("navigation", "WARN" if record["kind"] in (2, 6) else "INFO", "obstacle_bypass",
+                                {"summary": record["text"], **{key: record[key] for key in
+                                                               ("kind", "side", "flag", "turns", "a", "b", "c", "d")}},
+                                source="pico")
+            return
         changed = self.bypass.ingest(diagnostic, time.monotonic())
         if "state" in changed or "reason" in changed or "event_seq" in changed:
             stopped = self.bypass.fields.get("state") == 19
@@ -1628,13 +1637,21 @@ class Dashboard(QMainWindow):
                                        "steps in Debug logs → navigation")
         elif fresh and data.get("width_valid") and data.get("apparent_width_available") and data.get("profile_ready"):
             # Mission width probe (firmware width_probe.c): side-step edge search.
-            left, right = data.get("left_clearance_cm", 0), data.get("right_clearance_cm", 0)
-            probe = f"≈ {data.get('apparent_width_cm', 0)} cm · side-step probe"
+            width = data.get("apparent_width_cm", 0)
+            # Telemetry carries whole cm; the probe's DONE log record (kind 2) has mm.
+            # Use it when it belongs to this result (same session, same rounded width).
+            done = self.width_probe.last
+            if (done and done["kind"] == 2 and self.width_probe.session == data.get("session_id")
+                    and (done["b"] + 5) // 10 == width):
+                width_text = f"{done['b'] / 10:.1f}"
+            else:
+                width_text = str(width)
+            probe = f"≈ {width_text} cm · side-step probe"
             for label in self.value_mirrors.get("estimated_object_width", ()):
                 label.setText(probe)
                 label.setToolTip("Edges found by side-stepping the car and pinging straight at the face.")
-            self.width_summary.setText(f"Estimated object width {probe}  |  edges L {left} cm / R {right} cm "
-                                       f"from the stop point (raw span {left + right} cm); face "
+            # Edge distances stay in the [WIDTH] log lines; the summary shows the width only.
+            self.width_summary.setText(f"Estimated object width {probe}  |  face "
                                        f"{data.get('closest_distance_cm', 0)} cm; "
                                        f"{data.get('scan_duration_ms', 0) / 1000:.0f} s")
         if data.get("nav_state") == 15:

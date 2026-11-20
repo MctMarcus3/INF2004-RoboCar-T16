@@ -107,7 +107,9 @@ static unsigned sonar_cm(Sim *w)
     if (h > -w->accept_cd && h < w->accept_cd)
     {
         int64_t d;
-        int64_t spill = (w->face_x - sx) * EDGE_SPILL_PERMILLE / 1000;
+        /* With nothing behind the box (no wall) the edge echo drops out
+         * sooner (21 Nov): the smaller "silent" spill, as the probe assumes. */
+        int64_t spill = (w->face_x - sx) * (w->wall_x ? EDGE_SPILL_PERMILLE : WP_EDGE_SPILL_SILENT_PERMILLE) / 1000;
         /* Beam aimed toward the probe's side 2 (planner-negative turns:
          * +y when chassis_sign is -1), as measured on the car. */
         int64_t shift = -w->chassis_sign * WP_BEAM_SHIFT_MM;
@@ -118,7 +120,7 @@ static unsigned sonar_cm(Sim *w)
             int64_t cy = sy > w->left_mm + shift ? w->left_mm + shift : -w->right_mm + shift;
             int32_t dx = (int32_t)(w->face_x - sx), dy = (int32_t)(cy - sy);
             int32_t to_corner = fx_atan2_cd(dy, dx);
-            int32_t half = fx_atan2_cd(EDGE_SPILL_PERMILLE, 1000);
+            int32_t half = fx_atan2_cd(w->wall_x ? EDGE_SPILL_PERMILLE : WP_EDGE_SPILL_SILENT_PERMILLE, 1000);
             if (dx > 0 && labs((long)wrap(to_corner - h)) <= half)
                 return (unsigned)((fx_isqrt((uint64_t)((int64_t)dx * dx + (int64_t)dy * dy)) + 5) / 10);
         }

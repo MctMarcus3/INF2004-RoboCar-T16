@@ -219,6 +219,10 @@ typedef struct
     unsigned int width_probe_state : 4;  /* WidthProbeState */
     unsigned int width_probe_reason : 4; /* WidthProbeReason */
     uint8_t width_probe_result_seq;      /* increments when a result is published */
+    /* Obstacle bypass (obstacle_bypass.c). Navigation owns these. */
+    unsigned int bypass_active : 1;      /* motion gate: bypass moves only */
+    unsigned int bypass_state : 5;       /* ObstacleBypassState */
+    unsigned int bypass_reason : 4;      /* ObstacleBypassReason */
 } RobotState;
 
 BOOL robot_state_init(void);

@@ -121,6 +121,13 @@
 #define ROBOT_WIDTH_PROBE 1
 #endif
 #endif
+/* Obstacle bypass (obstacle_bypass.c, docs/OBSTACLE_BYPASS.md): after the
+ * width probe, drive round the box and rejoin the line. With the probe off it
+ * runs straight from the obstacle stop, on assumed edges. 0 = the probe
+ * publishes the width and stops, as before. */
+#ifndef ROBOT_OBSTACLE_BYPASS
+#define ROBOT_OBSTACLE_BYPASS ROBOT_WIDTH_PROBE
+#endif
 #ifndef ROBOT_BUDDY4_IMU_TEST
 #define ROBOT_BUDDY4_IMU_TEST 0
 #endif
