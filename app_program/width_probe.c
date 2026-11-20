@@ -414,6 +414,7 @@ static WidthProbeState turn_to(WidthProbe *p, const RobotState *s, MotionRequest
     p->turn_goal_cd = goal_cd;
     p->then_measure = then_measure;
     p->fixes = 0;
+    if (then_measure) p->nudge_cd = 0;
     (void)s;
     (void)r;
     /* The turn is commanded from WP_TURN once the car has stood still for
@@ -428,6 +429,7 @@ static WidthProbeState begin_move(WidthProbe *p, const RobotState *s, MotionRequ
     if (++p->moves > WP_MAX_MOVES) return fail(p, r, WPR_MOVES, now);
     p->target_y_mm = target_y;
     p->creep_tried = 0;
+    p->rq_spot = 0; /* a new spot: it may be searched once */
     return turn_to(p, s, r, target_y > p->y_mm ? 9000 : -9000, false, now);
 }
 static WidthProbeState start_drive(WidthProbe *p, const RobotState *s, MotionRequest *r, uint32_t now)
@@ -617,6 +619,12 @@ static WidthProbeState finish(WidthProbe *p, MotionRequest *r, uint32_t now)
     /* Never on the face off the start, either side: the car was not facing
      * the box (tape fixes can stretch the raw span of a crooked run). */
     if (!p->face_seen) return fail(p, r, WPR_TURN, now);
+    /* A side that never heard the face beyond the start and lost it into
+     * silence (no echo, not the background): the heading had drifted too far
+     * for the re-find to judge, not an edge next to the start (sim: uneven
+     * turns, no compass, reported 6.5 cm for 16.2 cm). */
+    for (unsigned side = 0; side < 2U; ++side)
+        if (!(p->face_seen & (1U << side)) && (p->blind_off & (1U << side))) return fail(p, r, WPR_TURN, now);
     p->width_mm = p->edge_mm[0] + p->edge_mm[1];
     if (p->width_mm < 0) p->width_mm = 0;
     write_log(p, 2, raw, p->width_mm, p->edge_mm[0], p->edge_mm[1], false);
@@ -659,6 +667,8 @@ static WidthProbeState next_move(WidthProbe *p, const RobotState *s, MotionReque
         {
             p->off_u[side] = u;
             p->off_mv[side] = p->moves;
+            if (mm >= 4000) p->blind_off |= 1U << side; /* no echo at all */
+            else p->blind_off &= ~(1U << side);
         }
         if (p->face_u[side] >= p->off_u[side])
         {
@@ -706,16 +716,249 @@ static WidthProbeState next_move(WidthProbe *p, const RobotState *s, MotionReque
             p->edge_done |= 1U << side;
             write_log(p, 6, p->edge_u[side], range, spill, p->edge_mm[side], false);
         }
-        if (side == 0)
+        /* The other side next, unless it is done (it may have been reset
+         * when the compass was dropped). */
+        if (!(p->edge_done & (1U << (side ^ 1U))))
         {
-            p->side = 1;
-            next = p->face_u[1] + WP_COARSE_STEP_MM;
-            return go_to(p, s, r, -next, now);
+            p->side = side ^ 1U;
+            next = p->face_u[p->side] + WP_COARSE_STEP_MM;
+            return go_to(p, s, r, p->side ? -next : next, now);
         }
         p->returning = 1;
         return begin_move(p, s, r, 0, now);
     }
     return go_to(p, s, r, side ? -next : next, now);
+}
+
+/* ---- Re-find the face -------------------------------------------------- */
+/* The sonar showed the compass had squared the car to the wrong heading:
+ * stop steering by it. Once it has nudged the car, every spot since may have
+ * been measured crooked (the turns out and back are equal, so a wrong nudge
+ * stays in the heading), and crooked works both ways: pointed away the face
+ * is lost, pointed at the box the sonar swings in over the face and hears
+ * the corner from past the edge. So both edges are searched again (sim: kept
+ * on-face spots moved an edge 1 cm out). */
+static void drop_compass(WidthProbe *p)
+{
+    p->compass_off = 1;
+    if (!p->ever_nudged) return;
+    p->ever_nudged = 0;
+    for (unsigned side = 0; side < 2U; ++side)
+    {
+        p->face_u[side] = 0;
+        p->face_r[side] = 0;
+        p->off_u[side] = -1;
+    }
+    p->edge_done = 0;
+    p->blind_off = 0;
+    p->face_seen = 0;
+    write_log(p, 0, 0, 0, 0, 4, false);
+}
+static void rq_begin(WidthProbe *p, unsigned mode, int dir, uint32_t now)
+{
+    p->rq_mode = mode;
+    p->rq_dir = dir;
+    p->rq_k = 1;
+    p->rq_hits = 0;
+    p->rq_ok = 0;
+    p->rq_turned = 0;
+    p->rq_ddeg = 0;
+    p->rq_rot_cd = 0;
+    p->est_cd = 0; /* angles are taken from the heading the car has now */
+    enter(p, WP_REFIND, now);
+    p->rq_phase = 0;
+}
+/* Start a search after an off-face reading at this spot (WP_REACQ in the
+ * config). false = not started: carry on as before. */
+static bool reacq_start(WidthProbe *p, unsigned cm, int32_t mm, bool known, uint32_t now)
+{
+    if (!WP_REACQ || p->rq_spot || p->rq_count >= WP_REACQ_MAX) return false;
+    if (cm < 400U && !WP_REACQ_ALL_OFF && !known) return false; /* heard something: the background */
+    if (!known && !p->rq_arc_cd) return false; /* start arc unknown: a hit could not be judged */
+    p->rq_spot = 1;
+    ++p->rq_count;
+    p->rq_mm = mm;
+    rq_begin(p, known ? 2U : 1U, p->side ? -1 : 1, now);
+    return true;
+}
+/* Searched this direction to the end, or past the face's arc. */
+static void reacq_direction_done(WidthProbe *p)
+{
+    int32_t reach = (int32_t)WP_REACQ_STEPS * WP_REACQ_STEP_CD;
+    /* Closed: a miss came after the last hit (the search starts on a miss,
+     * or at the start on the baseline hit). */
+    bool closed = p->rq_hits && iabs(p->rq_last_cd) < reach;
+    if (p->rq_mode == 0U)
+    {
+        int32_t end = p->rq_hits ? p->rq_last_cd : 0;
+        if (p->rq_dir > 0) p->rq_hi_cd = closed || !p->rq_hits ? end : reach + WP_REACQ_STEP_CD;
+        else p->rq_lo_cd = closed || !p->rq_hits ? end : -reach - WP_REACQ_STEP_CD;
+    }
+    else if (p->rq_hits)
+    {
+        /* A crooked car in front of the face hears it over the same arc as
+         * at the start. Past the edge the arc is a narrow corner echo or is
+         * cut short where the sonar swings off the face (19 Nov sim: that
+         * moved edges out by ~1 cm). Grid: the same arc can measure one
+         * step narrower. A cut-short arc runs at most from square to where
+         * a square car stops hearing the face, half the start arc, so more
+         * than half (plus a step) also rules it out. 20 Nov field: the face
+         * echoed over 32-36 deg, and needing the whole arc made a re-find
+         * impossible within the search. */
+        int32_t width = iabs(p->rq_last_cd - p->rq_first_cd);
+        int32_t need = p->rq_arc_cd - WP_REACQ_STEP_CD, half = p->rq_arc_cd / 2 + WP_REACQ_STEP_CD;
+        if (need > half) need = half;
+        if (need < WP_REACQ_SPAN_CD) need = WP_REACQ_SPAN_CD;
+        if (p->rq_mode == 2U || (closed && width >= need))
+        {
+            p->rq_ok = 1;
+            p->rq_goal_cd = (p->rq_first_cd + p->rq_last_cd) / 2;
+            p->rq_phase = 3;
+            return;
+        }
+    }
+    if (!p->rq_turned)
+    {
+        p->rq_turned = 1;
+        p->rq_dir = -p->rq_dir;
+        p->rq_k = 1;
+        p->rq_hits = 0;
+        p->rq_phase = 0;
+        return;
+    }
+    if (p->rq_mode == 0U)
+    {
+        /* The arc a square car hears. Both ends found and centred on the
+         * start heading: that width. Lopsided (a nearby edge cuts one side
+         * short as the sonar swings 78 mm x sin(angle) sideways, or the car
+         * stopped a little crooked): twice the longer side, which can only
+         * make later searches stricter. An end not found: unknown (0), and
+         * searches away from the start are off. */
+        int32_t lo = p->rq_lo_cd, hi = p->rq_hi_cd, longer = hi > -lo ? hi : -lo;
+        if (hi > reach || lo < -reach) p->rq_arc_cd = 0;
+        else if (iabs(hi + lo) <= WP_REACQ_STEP_CD) p->rq_arc_cd = hi - lo;
+        else p->rq_arc_cd = 2 * longer;
+        p->rq_goal_cd = 0; /* stay: the middle of a cut-short arc is not square */
+        p->rq_ok = 1;
+        p->rq_phase = 3;
+        return;
+    }
+    p->rq_ok = 0;
+    p->rq_goal_cd = 0;
+    p->rq_phase = 3;
+}
+static WidthProbeState reacq_end(WidthProbe *p, const RobotState *s, MotionRequest *r, uint32_t now)
+{
+    int32_t goal = p->rq_goal_cd;
+    p->est_cd = 0; /* found: the middle of the echo arc is square; not found: back where it was */
+    /* The car slides in every turn (WP_SLIDE_START_DMM is per move, two
+     * 90 deg turns): add the same slide for the turning done here. */
+    if (WP_SLIDE_LEARN)
+    {
+        int64_t dmm = (int64_t)p->slide_dmm * p->rq_rot_cd / 18000;
+        p->y_mm += (int32_t)((dmm + (dmm >= 0 ? 5 : -5)) / 10);
+    }
+    if (p->rq_mode == 0U)
+    {
+        write_log(p, 0, p->rq_lo_cd / 10, p->rq_arc_cd / 10, p->rq_hi_cd / 10, 3, false);
+        (void)goal;
+        return go_to(p, s, r, WP_COARSE_STEP_MM, now);
+    }
+    write_log(p, 0, goal / 10, p->rq_mm, p->face_ref_mm, p->rq_ok ? 1 : 2, !p->rq_ok);
+    if (p->rq_ok)
+    {
+        /* The compass said square and the sonar disagreed: stop steering by
+         * it (it is still logged). */
+        drop_compass(p);
+        enter(p, WP_MEASURE, now); /* measure here again, now square (cal_back kept) */
+        return WP_MEASURE;
+    }
+    if (p->cal_back)
+    {
+        p->cal_back = 0;
+        return fail(p, r, WPR_TURN, now);
+    }
+    return next_move(p, s, r, true, p->rq_mm, now);
+}
+static WidthProbeState reacq_step(WidthProbe *p, const RobotState *s, MotionRequest *r, uint32_t now)
+{
+    switch (p->rq_phase)
+    {
+    case 0:
+    case 3:
+    {
+        if (!s->motor_stopped || (uint32_t)(now - p->since_ms) < WP_PRE_TURN_MS)
+        {
+            if ((uint32_t)(now - p->since_ms) > 5000U) return fail(p, r, WPR_MOTION, now);
+            break;
+        }
+        int32_t goal = p->rq_phase == 3U ? p->rq_goal_cd : p->rq_dir * (int32_t)p->rq_k * WP_REACQ_STEP_CD;
+        int32_t err = wrap_cd(goal - p->est_cd);
+        if (!err)
+        {
+            if (p->rq_phase == 3U) return reacq_end(p, s, r, now);
+            enter(p, WP_REFIND, now);
+            p->rq_phase = 2;
+            break;
+        }
+        /* Command the change in the TOTAL turn from where the search began:
+         * rounding each 4 deg step on its own left the car ~0.3 deg off
+         * after every search. */
+        int32_t total = (goal * p->turn90_ddeg + (goal >= 0 ? 4500 : -4500)) / 9000;
+        int32_t ddeg = total - p->rq_ddeg;
+        if (!ddeg) ddeg = err < 0 ? -1 : 1;
+        p->rq_ddeg += ddeg;
+        p->rq_rot_cd += iabs(err);
+        p->turn_cmd_ddeg = ddeg;
+        p->est_cd = goal;
+        emit(r, MOTION_TURN, ddeg, WP_TURN_DCMS);
+        p->rq_phase = p->rq_phase == 3U ? 4U : 1U;
+        p->since_ms = now;
+        break;
+    }
+    case 1:
+    case 4:
+    {
+        if (!motion_done(s, r))
+        {
+            if ((uint32_t)(now - p->since_ms) > 8000U) return fail(p, r, WPR_MOTION, now);
+            break;
+        }
+        if (p->rq_phase == 4U) return reacq_end(p, s, r, now);
+        enter(p, WP_REFIND, now); /* fresh settle and samples */
+        p->rq_phase = 2;
+        break;
+    }
+    default:
+    {
+        int got = collect(p, s, now, WP_PATH_SAMPLES);
+        if (got < 0) return fail(p, r, WPR_RANGE, now);
+        if (!got) break;
+        unsigned cm = median_cm(p);
+        int32_t mm = (int32_t)cm * 10;
+        bool hit = cm < 400U && mm <= p->face_ref_mm + WP_OFF_RISE_MM && mm >= p->face_ref_mm - WP_NEARER_MM;
+        write_log(p, 0, p->est_cd / 10, mm, p->face_ref_mm, 0, !hit);
+        if (hit)
+        {
+            if (!p->rq_hits) p->rq_first_cd = p->est_cd;
+            p->rq_last_cd = p->est_cd;
+            ++p->rq_hits;
+        }
+        p->since_ms = now;
+        /* Go on while not found yet (the start already has its hit at 0)
+         * or still inside the face's arc. */
+        bool more = hit || (!p->rq_hits && p->rq_mode != 0U);
+        if (more && p->rq_k < WP_REACQ_STEPS)
+        {
+            ++p->rq_k;
+            p->rq_phase = 0;
+            break;
+        }
+        reacq_direction_done(p);
+        break;
+    }
+    }
+    return (WidthProbeState)p->state;
 }
 
 /* ---- Public ------------------------------------------------------------- */
@@ -799,6 +1042,14 @@ WidthProbeState width_probe_step(WidthProbe *p, const RobotState *s, MotionReque
         p->face_ref_mm = mm;
         p->cal_ref_mm = mm;
         write_log(p, 1, 0, mm, mm, p->turn90_ddeg, false); /* start: extra = turn command */
+        if (WP_REACQ)
+        {
+            /* Facing the face: measure the arc it echoes over and square up
+             * to its middle (the line may end crooked). */
+            p->rq_lo_cd = p->rq_hi_cd = 0;
+            rq_begin(p, 0U, 1, now);
+            return WP_REFIND;
+        }
         return go_to(p, s, r, WP_COARSE_STEP_MM, now);
     }
     case WP_APPROACH:
@@ -866,6 +1117,8 @@ WidthProbeState width_probe_step(WidthProbe *p, const RobotState *s, MotionReque
             else if (iabs(err) > WP_TURN_TOLERANCE_CD && p->fixes < WP_TURN_FIXES)
             {
                 ++p->fixes;
+                p->nudge_cd += err;
+                p->ever_nudged = 1;
                 int32_t ddeg = err * p->turn90_ddeg / 9000;
                 if (!ddeg) ddeg = err < 0 ? -1 : 1;
                 p->turn_cmd_ddeg = ddeg;
@@ -975,6 +1228,8 @@ WidthProbeState width_probe_step(WidthProbe *p, const RobotState *s, MotionReque
         }
         return lc_finish(p, s, r, now);
     }
+    case WP_REFIND:
+        return reacq_step(p, s, r, now);
     case WP_BACKOFF:
     {
         if (!motion_done(s, r))
@@ -1022,12 +1277,16 @@ WidthProbeState width_probe_step(WidthProbe *p, const RobotState *s, MotionReque
          * toward or away from the box (turn errors) cannot fake an edge. */
         if (p->cal_back)
         {
-            p->cal_back = 0;
-            write_log(p, 1, p->y_mm, mm, p->cal_ref_mm, heading_log(p, s), false);
             /* Lost the face? Judge against the last real face reading:
              * cal_ref_mm includes creep-guard drives (it is for the drift
              * sum), and a guard drive before the check made it 5 cm off. */
-            if (cm >= 400U || mm > p->face_ref_mm + 2 * WP_OFF_RISE_MM) return fail(p, r, WPR_TURN, now);
+            bool lost = cm >= 400U || mm > p->face_ref_mm + 2 * WP_OFF_RISE_MM;
+            write_log(p, 1, p->y_mm, mm, p->cal_ref_mm, heading_log(p, s), lost);
+            /* Back at the start, where the face was: any heading that hears
+             * it is fine. */
+            if (lost && reacq_start(p, cm, mm, true, now)) return WP_REFIND;
+            p->cal_back = 0;
+            if (lost) return fail(p, r, WPR_TURN, now);
             int32_t drift = p->cal_ref_mm - mm;
             ++p->cal_rounds;
             if (iabs(drift) <= WP_CAL_OK_MM) p->cal_ok = 1;
@@ -1119,6 +1378,16 @@ WidthProbeState width_probe_step(WidthProbe *p, const RobotState *s, MotionReque
             break;
         }
         p->confirming = 0;
+        if (off && !p->returning)
+        {
+            /* No echo at all: maybe not square to the box (20 Nov). Search
+             * by turning on the spot before calling it past the edge. A spot
+             * where the face was already heard (the start) needs only one
+             * hit; bracket spots are at least half a bracket step (5 mm)
+             * further out and need the full arc. */
+            int32_t u = p->side ? -p->y_mm : p->y_mm;
+            if (reacq_start(p, cm, mm, u <= p->face_u[p->side] + WP_RESOLUTION_MM / 4, now)) return WP_REFIND;
+        }
         if (p->returning)
         {
             /* A tape fix on the way back can show the car is still well off

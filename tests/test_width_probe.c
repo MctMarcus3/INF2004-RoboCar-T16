@@ -10,7 +10,14 @@
  * Car: a planner turn of A (0.1 deg) rotates the body by A/10 * slip deg,
  * in the direction chassis_sign says (-1: planner-positive turns go right, as
  * found on this car). Wheel odometry over-reads: true = encoder * 0.86. The
- * compass grows clockwise, with a fixed offset and +/-0.5 deg noise. */
+ * compass grows clockwise, with a fixed offset and +/-0.5 deg noise.
+ *
+ * 20 Nov room model (optional): the face and the wall echo only while the
+ * car is within accept_cd of square (a tilted flat face sends the ping away),
+ * a box corner just past an edge echoes when it lies within the spill angle
+ * of the beam axis (so turning toward it stretches the spill), and the
+ * compass reads compass_grad_cd extra per cm the car is sideways of the start
+ * (a room with iron near the floor). */
 #include "width_probe.h"
 #include "navigation_logic.h"
 #include "robot_scan.h"
@@ -42,6 +49,9 @@ typedef struct
     bool compass;
     int32_t compass_base_cd;
     int32_t compass_scale; /* reported turn per 1000 true (1000 good, 0 stuck, <0 reversed) */
+    int32_t compass_grad_cd; /* compass error per cm sideways of the start (0 none) */
+    int32_t accept_cd;     /* face / wall echo only within this of square (default 2000) */
+    bool corner;           /* model the corner echo past an edge */
     /* motion */
     uint16_t seq_done;
     uint32_t busy_until;
@@ -87,15 +97,25 @@ static unsigned sonar_cm(Sim *w)
     int64_t sx = w->x_um / 1000 + (int64_t)SENSOR_FWD * cosine / 32768;
     int64_t sy = w->y_um / 1000 + (int64_t)SENSOR_FWD * sine / 32768;
     int32_t h = wrap(w->theta_cd);
-    if (h > -2000 && h < 2000)
+    if (h > -w->accept_cd && h < w->accept_cd)
     {
         int64_t d;
         int64_t spill = (w->face_x - sx) * EDGE_SPILL_PERMILLE / 1000;
         /* Beam aimed toward the probe's side 2 (planner-negative turns:
          * +y when chassis_sign is -1), as measured on the car. */
         int64_t shift = -w->chassis_sign * WP_BEAM_SHIFT_MM;
-        if (sy <= w->left_mm + spill + shift && sy >= -w->right_mm - spill + shift) d = w->face_x - sx;
-        else if (w->wall_x) d = w->wall_x - sx;
+        if (sy <= w->left_mm + spill + shift && sy >= -w->right_mm - spill + shift) return (unsigned)((w->face_x - sx + 5) / 10);
+        if (w->corner)
+        {
+            /* Nearer corner within the spill angle of the beam axis. */
+            int64_t cy = sy > w->left_mm + shift ? w->left_mm + shift : -w->right_mm + shift;
+            int32_t dx = (int32_t)(w->face_x - sx), dy = (int32_t)(cy - sy);
+            int32_t to_corner = fx_atan2_cd(dy, dx);
+            int32_t half = fx_atan2_cd(EDGE_SPILL_PERMILLE, 1000);
+            if (dx > 0 && labs((long)wrap(to_corner - h)) <= half)
+                return (unsigned)((fx_isqrt((uint64_t)((int64_t)dx * dx + (int64_t)dy * dy)) + 5) / 10);
+        }
+        if (w->wall_x) d = w->wall_x - sx;
         else return 400U;
         return (unsigned)((d + 5) / 10);
     }
@@ -208,7 +228,8 @@ static void sense(Sim *w, uint32_t now)
     }
     int32_t noise = (int32_t)(rnd(w) % 101U) - 50;
     w->s.sweep_imu_ok = w->compass;
-    w->s.sweep_imu_heading_cd = (uint16_t)((w->compass_base_cd - w->theta_cd * w->compass_scale / 1000 + noise + 72000) % 36000);
+    int32_t dev = (int32_t)(w->y_um / 10000) * w->compass_grad_cd; /* per cm sideways */
+    w->s.sweep_imu_heading_cd = (uint16_t)((w->compass_base_cd - w->theta_cd * w->compass_scale / 1000 + noise + dev + 72000) % 36000);
 }
 static WidthProbeState run(Sim *w, int32_t *width_out)
 {
@@ -231,8 +252,8 @@ static WidthProbeState run(Sim *w, int32_t *width_out)
         if (w->p.log.seq != seq && w->p.log.kind == 1U && w->p.log.moves)
         {
             /* Measure records carry the compass heading vs the start (0.1 deg). */
-            if (!w->compass) assert(w->p.log.extra_mm == WP_NO_HEADING);
-            else if (w->compass_scale == 1000)
+            if (!w->compass || !WP_USE_COMPASS) assert(w->p.log.extra_mm == WP_NO_HEADING);
+            else if (w->compass_scale == 1000 && !w->compass_grad_cd)
                 assert(labs((long)(w->p.log.extra_mm - wrap(-w->theta_cd) / 10)) <= 10);
         }
         if (st == WP_DONE || st == WP_FAILED) break;
@@ -254,6 +275,7 @@ static void init(Sim *w, int32_t start_range, int32_t left, int32_t right)
     w->compass = true;
     w->compass_base_cd = 12345;
     w->compass_scale = 1000;
+    w->accept_cd = 2000;
     w->rng = 7;
     w->min_face_mm = 100000;
     w->odom_true_permille = 860;
@@ -283,6 +305,23 @@ static void expect_width(const char *name, Sim *w, int32_t true_width, int32_t t
     /* The car ends back on its start line (sideways), never near the box. */
     assert(llabs(ey) <= end_y_mm);
     assert(w->min_face_mm >= face_floor_mm && ex >= -back_limit_mm);
+}
+
+/* Turns that are uneven (one way further than the other) leave a heading
+ * error that adds up step by step. The compass squares it away; without it
+ * (WP_USE_COMPASS 0, the default since the 20 Nov field runs) the face is
+ * eventually lost, and the probe must stop (reason 7), not report a width. */
+static void expect_width_or_turn_stop(const char *name, Sim *w, int32_t true_width, int32_t tolerance)
+{
+    if (WP_USE_COMPASS)
+    {
+        expect_width(name, w, true_width, tolerance);
+        return;
+    }
+    int32_t width;
+    WidthProbeState st = run(w, &width);
+    printf("%-34s state %d reason %u (compass off: drift, must stop)\n", name, st, (unsigned)w->p.reason);
+    assert(st == WP_FAILED && w->p.reason == WPR_TURN);
 }
 
 /* Mission hook: line following meets the box, probes it, publishes, stops. */
@@ -367,6 +406,7 @@ static void stationary_start(void)
 
 int main(void)
 {
+    setvbuf(stdout, NULL, _IONBF, 0); /* keep the output up to a failed assert */
     Sim w;
     /* Nominal: 11.8 cm box centred, 20 cm away. */
     init(&w, 200, 59, 59);
@@ -457,7 +497,7 @@ int main(void)
     init(&w, 200, 81, 81);
     w.slip_neg_permille = 1130; /* about 4 deg further on the way back */
     w.noise = 1;
-    expect_width("162 mm, uneven turns 4 deg/step, noisy", &w, 162, 20);
+    expect_width_or_turn_stop("162 mm, uneven turns 4 deg/step, noisy", &w, 162, 20);
     /* The real car on 18 Nov: "90" was about 73 deg (IMU 79 -> 152 deg),
      * first run after power-up, noisy sonar. It must not creep in. */
     for (uint32_t seed = 1; seed <= 3U; ++seed)
@@ -478,7 +518,7 @@ int main(void)
     w.compass_scale = 600;
     w.noise = 1;
     face_floor_mm = 115; /* hard stop is 110 */
-    expect_width("162 mm, short + uneven turns, weak compass", &w, 162, 20);
+    expect_width_or_turn_stop("162 mm, short + uneven turns, weak compass", &w, 162, 20);
     face_floor_mm = 150;
     /* Badly crooked after turning back (field run 18 Nov: width 1 cm).
      * Must stop with a reason, not report a tiny width. */
@@ -506,6 +546,101 @@ int main(void)
     init(&w, 200, 59, 59);
     w.wall_x = 0;
     expect_width("118 mm, open background", &w, 118, 12);
+
+    /* 20 Nov room: the compass error changes as the car moves sideways
+     * (+-1.5 deg per cm), the face echoes only within 8 deg of square, a
+     * corner echoes past the edge, wall 67 cm from the sonar. 16.2 cm box,
+     * car stopped 4 cm toward side 1. Without the re-find search the compass
+     * squares the car to the wrong heading and the spots read 400 cm. */
+    static const int32_t grads[] = {150, -150, 250};
+    for (unsigned i = 0; i < 3U; ++i)
+    {
+        char name[56];
+        init(&w, 200, 121, 41);
+        w.wall_x = w.face_x + 470;
+        w.accept_cd = 800;
+        w.corner = true;
+        w.compass_grad_cd = grads[i];
+        snprintf(name, sizeof(name), "162 mm, room compass %+ld cd/cm", (long)grads[i]);
+        expect_width(name, &w, 162, 20);
+        printf("    edges %ld / %ld mm (true 41 / 121), searches %u, compass %s\n", (long)w.p.edge_mm[0],
+               (long)w.p.edge_mm[1], (unsigned)w.p.rq_count, w.p.compass_off ? "dropped" : "kept");
+    }
+    /* Same, nothing behind the box: every edge reads 400 and is searched;
+     * the corner echo must not stretch the width. */
+    for (unsigned i = 0; i < 2U; ++i)
+    {
+        char name[56];
+        init(&w, 200, 121, 41);
+        w.wall_x = 0;
+        w.accept_cd = 800;
+        w.corner = true;
+        w.compass_grad_cd = grads[i];
+        w.noise = 1;
+        w.rng = 11U + i;
+        snprintf(name, sizeof(name), "162 mm, room compass %+ld, open, noisy", (long)grads[i]);
+        expect_width(name, &w, 162, 20);
+        printf("    edges %ld / %ld mm (true 41 / 121), searches %u\n", (long)w.p.edge_mm[0], (long)w.p.edge_mm[1],
+               (unsigned)w.p.rq_count);
+    }
+    /* 20 Nov field runs: the face echoed over about -18..+18 deg. A compass
+     * error inside that arc never silences the face, so nothing can catch
+     * it, but the sonar (78 mm ahead of the axle) sits 78 x sin(error) to
+     * the side: 14.5 deg moved an edge 2 cm (sim). Known limit, printed
+     * only. Without the compass the same rooms measure the same every time
+     * (the field runs read 18.9 and 13.6 cm for the 16.2 cm box). */
+    static const int32_t wide_grads[] = {500, -500, 150, -150};
+    for (unsigned i = 0; i < 4U; ++i)
+    {
+        for (unsigned use = 0; use < 2U; ++use)
+        {
+            int32_t width;
+            init(&w, 200, 121, 41);
+            w.wall_x = w.face_x + 470;
+            w.accept_cd = 1800;
+            w.corner = true;
+            w.compass_grad_cd = wide_grads[i];
+            w.compass = use != 0U;
+            WidthProbeState st = run(&w, &width);
+            printf("162 mm, wide echo, room compass %+ld cd/cm, compass %s: state %u width %ld edges %ld / %ld "
+                   "(true 41 / 121)\n",
+                   (long)wide_grads[i], use ? "used" : "off ", (unsigned)st, (long)width, (long)w.p.edge_mm[0],
+                   (long)w.p.edge_mm[1]);
+            if (!use) assert(st == WP_DONE && labs((long)(width - 162)) <= 12);
+        }
+    }
+    /* Wide echo, good compass, nothing behind the box: every edge spot is
+     * searched and must not be pulled outward. */
+    init(&w, 200, 81, 81);
+    w.wall_x = 0;
+    w.accept_cd = 1800;
+    w.corner = true;
+    expect_width("162 mm, wide echo, good compass, open", &w, 162, 15);
+    for (unsigned side = 0; side < 2U; ++side) assert(labs((long)(w.p.edge_mm[side] - 81)) <= 12);
+    /* Good compass, narrow echo arc, corner echo, open background: the
+     * searches at every edge must not move the edges outward. */
+    init(&w, 200, 81, 81);
+    w.wall_x = 0;
+    w.accept_cd = 800;
+    w.corner = true;
+    expect_width("162 mm, narrow echo, good compass, open", &w, 162, 15);
+    for (unsigned side = 0; side < 2U; ++side) assert(labs((long)(w.p.edge_mm[side] - 81)) <= 12);
+    /* No compass, uneven turns: the heading drifts ~4 deg per step and is
+     * 50 deg off by the second side. Nothing can square it (the searches at
+     * real edges only hear the corner), so it must stop, not report a width
+     * (before the "blind side" check it reported 65 mm). */
+    {
+        int32_t lost;
+        init(&w, 200, 81, 81);
+        w.compass = false;
+        w.accept_cd = 800;
+        w.corner = true;
+        w.slip_neg_permille = 1130;
+        WidthProbeState st = run(&w, &lost);
+        printf("narrow echo, uneven turns, no compass: state %u reason %u width %ld searches %u\n", (unsigned)st,
+               (unsigned)w.p.reason, (long)lost, (unsigned)w.p.rq_count);
+        assert(st == WP_FAILED && w.p.reason == WPR_TURN);
+    }
 
     /* Realistic sonar: jitter, spikes and dropped echoes, several seeds. */
     for (uint32_t seed = 1; seed <= 6U; ++seed)

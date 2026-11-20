@@ -26,7 +26,8 @@ REASONS = {
 MOTIONS = ("turn out", "drive", "turn back", "line-check wiggle")
 SENSORS = ("left IR", "right IR", "both IR")
 STATES = ("idle", "first reading", "approaching", "turning", "checking room beside", "side-stepping",
-          "measuring", "done", "failed", "restoring the distance to the box", "checking the line (wiggle)")
+          "measuring", "done", "failed", "restoring the distance to the box", "checking the line (wiggle)",
+          "turning on the spot to find the face again")
 
 
 def is_item(diagnostic):
@@ -39,11 +40,32 @@ def describe(record):
     """One readable line for a completed record."""
     kind, side = record["kind"], record["side"] + 1
     a, b, c, d = record["a"], record["b"], record["c"], record["d"]
+    if kind == 0:
+        # Re-find the face (20 Nov): small turns on the spot after a turn back heard no echo.
+        if d == 0:
+            heard = "FACE" if not record["off_face"] else ("no echo" if b >= 4000 else "not the face")
+            return f"re-find · turned {a / 10:+.1f}° · reads {b / 10:.1f} cm (face {c / 10:.1f} cm) · {heard}"
+        if d == 1:
+            return (f"re-find · FACE FOUND AGAIN · car squared up {a / 10:+.1f}° from where it was "
+                    f"(it read {b / 10:.1f} cm there) · compass no longer used")
+        if d == 2:
+            return (f"re-find · the face did not echo over a full arc at any angle · back to the heading it had "
+                    f"· this spot is past the edge (read {b / 10:.1f} cm)")
+        if d == 3:
+            if b == 0:
+                return (f"start · face echoes beyond the ±search (from {a / 10:+.1f}° to {c / 10:+.1f}°) · "
+                        f"re-find only at the turn check")
+            return (f"start · face echoes from {a / 10:+.1f}° to {c / 10:+.1f}° · a re-find needs a "
+                    f"{b / 10:.0f}° arc")
+        if d == 4:
+            return "compass dropped after it had steered the car crooked · searching both edges again"
+        return f"re-find record {d}"
     if kind == 1:
         if record["moves"] == 0:
             return f"face {b / 10:.1f} cm straight ahead · start · 90° turn = {d / 10:.1f}° command"
         where = "PAST THE EDGE" if record["off_face"] else "on the face"
-        heading = "compass —" if d == -32000 else f"heading {d / 10:+.1f}° vs start"
+        # -32000 = no compass; the link can deliver it wrapped to 16 bits (33536).
+        heading = "compass —" if d in (-32000, 33536) else f"heading {d / 10:+.1f}° vs start"
         return (f"side {side} · sonar {a / 10:+.1f} cm sideways · reads {b / 10:.1f} cm "
                 f"(expected {c / 10:.1f} cm) · {where} · {heading}")
     if kind == 2:

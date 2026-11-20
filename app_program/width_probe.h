@@ -28,7 +28,8 @@ typedef enum
     WP_DONE,
     WP_FAILED,
     WP_BACKOFF, /* driving straight back to the start range after the side-steps crept */
-    WP_LINECHK  /* facing the box on the line: small wiggle to find the tape under the IR sensors */
+    WP_LINECHK, /* facing the box on the line: small wiggle to find the tape under the IR sensors */
+    WP_REFIND   /* no echo after a turn back: small turns on the spot to find the face again */
 } WidthProbeState;
 
 typedef enum
@@ -65,7 +66,16 @@ enum
 typedef struct
 {
     uint8_t seq;      /* increments with every new record */
-    uint8_t kind;     /* 1 measure, 2 done, 3 failed, 4 odometry (y = permille, range = sonar travel, expect = encoder travel),
+    uint8_t kind;     /* 0 re-find (y = heading vs where the search began, 0.1 deg planner frame,
+                           range = median range, expect = face range, extra = 0 reading
+                           (off_face = no face echo), 1 face found again: car squared to y and
+                           compass no longer used, 2 not found: back to the start heading,
+                           3 start: face echo arc measured, y = one end, expect = other end
+                           (0.1 deg, planner frame), range = full arc width used to judge later
+                           searches (0.1 deg, 0 = an end not found: only the turn check searches),
+                           4 compass dropped after it had nudged the car: both edges are
+                           searched again),
+                         1 measure, 2 done, 3 failed, 4 odometry (y = permille, range = sonar travel, expect = encoder travel),
                          5 approach (y = drive, range = range, expect = target, extra = drive number),
                          6 edge (y = raw edge offset, range = face range at that edge,
                                  expect = spill taken off, extra = corrected edge offset),
@@ -196,6 +206,33 @@ typedef struct
     uint8_t face_mv[2], off_mv[2]; /* move count when face_u / off_u were taken */
     uint8_t fix_mv;                /* move count at the last tape fix */
     int32_t slide_dmm;             /* learned slide per move, 0.1 mm (+ = toward +y), added to y_mm each move */
+    /* Re-find the face (WP_REFIND, 20 Nov): a compass distorted by the room
+     * squared the car to the wrong heading after the side-steps and the sonar
+     * heard no echo at all. Small turns on the spot look for the face again.
+     * Turning toward the box swings the sonar (78 mm ahead of the axle) in
+     * over the face and points it at the corner, so from a spot really past
+     * the edge it can hear the face again, but only over a narrow arc (corner)
+     * or one cut short (sonar swinging off the face). A search counts only if
+     * it hears the face over the whole arc a square car hears at the start. */
+    unsigned int rq_phase : 3;     /* 0 wait to turn, 1 turning, 2 reading, 3 wait to turn to rq_goal_cd, 4 turning there */
+    unsigned int rq_mode : 2;      /* 0 start: measure the echo arc, 1 no echo at a new spot, 2 spot known on the face */
+    unsigned int rq_spot : 1;      /* this spot was already searched (cleared each move) */
+    unsigned int rq_ok : 1;        /* the search found the face: rq_goal_cd is square */
+    unsigned int rq_turned : 1;    /* the second direction is being searched */
+    signed int rq_dir : 2;         /* +1 / -1 (planner frame): direction being searched */
+    unsigned int ever_nudged : 1;  /* the compass has nudged the car on a turn back */
+    unsigned int blind_off : 2;    /* per side: off_u was a reading with no echo at all (400) */
+    uint8_t rq_k;                  /* step number in this direction (1..WP_REACQ_STEPS) */
+    uint8_t rq_hits;               /* hits in this direction */
+    uint8_t rq_count;              /* searches this probe (the start one not counted) */
+    int32_t rq_first_cd, rq_last_cd; /* first / last heading with a hit in this direction */
+    int32_t rq_lo_cd, rq_hi_cd;    /* start: echo arc ends found so far */
+    int32_t rq_goal_cd;            /* heading to turn to when the search ends */
+    int32_t rq_ddeg;               /* turn commanded since the search began (planner units) */
+    int32_t rq_rot_cd;             /* all turning in this search, either way (slide estimate) */
+    int32_t rq_mm;                 /* the off reading that started the search */
+    int32_t rq_arc_cd;             /* full arc a square car hears the face over (start); 0 unknown */
+    int32_t nudge_cd;              /* compass correction turned on the last turn back */
     WidthProbeLog log;      /* latest record */
     WidthProbeLog hist[4];  /* last 4 records by seq & 3: a step may write two */
 } WidthProbe;

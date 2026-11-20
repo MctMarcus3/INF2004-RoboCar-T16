@@ -273,12 +273,53 @@
  * side-step (it reads the same value every time the car points the same
  * way); the 90 deg turns themselves are encoder turns, equal out and back,
  * calibrated by the sonar. 0 = never use the compass. */
+/* 20 Nov (new room): OFF. The compass is bent by the room, so its squaring
+ * left the car 5-15 deg crooked at the ping. The face still echoed (it does
+ * out to ~±18 deg), but the sonar, 78 mm ahead of the axle, sat 1-2 cm to the
+ * side: 18.9 and 13.6 cm for the 16.2 cm box with it, 16.4 and 16.8 without.
+ * Cost (sim): turns uneven by ~4 deg per step drift until the face is lost,
+ * and the probe stops with reason 7 instead of measuring. 1 = squaring back. */
 #ifndef WP_USE_COMPASS
-#define WP_USE_COMPASS 1
+#define WP_USE_COMPASS 0
 #endif
 #define WP_TURN_TOLERANCE_CD 300  /* off home heading by more than this after the turn back: nudge */
 #define WP_COMPASS_DISTRUST_CD 3000 /* more than this off home after a turn back: ignore the compass */
 #define WP_TURN_FIXES 2U          /* correction turns per turn */
+/* Re-find the face (20 Nov, new room): the compass squared the car to the
+ * wrong heading after the side-steps. Its log said within +-4 deg, yet the
+ * sonar heard no echo at all (400 cm), even 1 mm from where it had just read
+ * the face at 20 cm, and past one edge it missed the wall that the other
+ * side saw at 65-70 cm. A flat face tilted more than a few degrees sends the
+ * ping away, so the spot looked "past the edge" and the width came out 6 cm
+ * for a 16.2 cm box.
+ * Now a turn back that hears NO echo (400) turns on the spot in
+ * WP_REACQ_STEP_CD steps, first one way then the other, up to
+ * WP_REACQ_STEPS steps each way, and reads the sonar at each angle. The face
+ * counts as found only if it echoes at two angles at least WP_REACQ_SPAN_CD
+ * apart: a box corner just past the edge echoes over a narrow arc only (~6 deg
+ * at 20 cm), a flat face over a wide one. Found: the car turns to the middle
+ * of that arc, takes it as square, measures again and stops using the
+ * compass. Not found: back to the heading it had, and the spot is off the
+ * face as before. On a spot known to be on the face (turn check at the start)
+ * one angle is enough.
+ * Only "no echo" readings start a search: square and past an edge the sonar
+ * hears the background (home: wall at 240-255 cm, 20 Nov room: 65-70 cm). With
+ * nothing within 4 m behind the box every edge costs one search (~12 s).
+ * CHECK on the car: the search should only appear when the heading is off. */
+#ifndef WP_REACQ
+#define WP_REACQ 1
+#endif
+#define WP_REACQ_STEP_CD 400      /* 4 deg per step */
+/* 20 Nov field: the face echoed from -16..-20 to +16 deg. Up to 32 deg each
+ * way leaves room for the ~22 deg a re-find then needs, plus a closing miss. */
+#define WP_REACQ_STEPS 8U         /* up to 32 deg each way */
+#define WP_REACQ_SPAN_CD 800      /* never accept an arc narrower than this (a corner echoes over ~6 deg) */
+#define WP_REACQ_MAX 10U          /* searches per probe (time) */
+/* 1 = search after every off-face reading, also ones that hear something
+ * (slower: every edge costs a search). */
+#ifndef WP_REACQ_ALL_OFF
+#define WP_REACQ_ALL_OFF 0
+#endif
 #define WP_COMPASS_MIN_CD 1500    /* first 90 deg turn must move the compass this much (sign only) */
 
 /* ---- Timing ------------------------------------------------------------ */

@@ -621,3 +621,161 @@ Applied to the same four runs, these settings give widths of about 11.9,
 - **Next:** measure the stop offset with a ruler (sonar against box
   centre) before a few runs. Only then can a residual beam-shift error be
   separated from the stop offset.
+
+## 20 Nov, new room: the compass squared the car to the wrong heading
+
+Two runs in a different room failed where the home runs had been accurate:
+
+- **Run 1:** "lost the box on the first side-step" after 7 side-steps. Before
+  the probe the sonar read the face at 20.0 cm. After the first turn out and
+  back, every reading was 400 cm (no echo), at +4.2, +2.0, +0.8, -4.0, -1.9,
+  -0.8 and -0.1 cm, including the spot 1 mm from where it had just read 20 cm.
+  The logged compass heading stayed within ±4° of the start throughout.
+- **Run 2 (16.2 cm box, wall 67 cm behind the face):** width **6 cm**
+  (edges 1 / 5 cm). Past side 1's edge the sonar heard the wall (64-70 cm),
+  as a square car should. At -3.6 cm on side 2 it heard **nothing** (400 cm),
+  not the wall, with the compass saying -3.3° / -4.0°. A square car past an
+  edge hears whatever is behind the box. Silence means the ping went off
+  sideways, so the car was crooked there. One spot also stayed at +6.5° after
+  both compass nudges, so the nudges were not moving the compass as expected.
+
+The heading in the log is the compass's own reading, so it cannot show a
+compass error. The probe squares the car to that reading after every
+side-step, so if the reading is wrong the car ends up crooked. A flat face
+tilted more than a few degrees sends the ping away. In the sim, a compass
+whose error changes by 1.5-2.5° per cm the car moves sideways (iron in or
+under the floor) reproduces the failure: 5.5-9.9 cm for the 16.2 cm box,
+with the old firmware.
+
+### Check by hand (no new firmware needed)
+
+With the car switched on and the dashboard showing the compass heading:
+
+1. **Slide test.** Put a ruler on the floor along the car's side. Slide the
+   car sideways 10 cm along the ruler without rotating it, the way the probe
+   does. A good compass stays within about 1°. If it moves by several
+   degrees, the room is bending the field and the compass can't be trusted
+   here.
+2. **Return test.** Turn the car by hand 90° and back to the same ruler
+   line. The reading should come back to within 1°.
+3. **Away from metal.** Repeat both tests about 1 m away (from table legs,
+   radiators, floor sockets or a laptop) and on a different floor patch. If the
+   drift goes away there, it was the location.
+4. **Sonar check.** Hold the car square on the line 20 cm from the box and turn
+   it by hand a few degrees each way. Note at what angle the 20 cm reading
+   turns into 400. That is the echo arc the new search measures at the start.
+
+### What the probe does now (`WP_REACQ`, `width_probe.c` "Re-find the face")
+
+- **At the start** (facing the face, before the first side-step) it turns
+  in 4° steps each way until the echo stops. That gives the arc over which a
+  square car hears this face (sim: ±8°). It does not re-square to the middle,
+  because an edge near the stop point cuts one side of the arc short. If the
+  arc is lopsided, it uses twice the longer side (stricter).
+- **After a turn back that hears no echo (400)**, before calling the spot
+  past the edge, it turns in 4° steps up to 24° each way. The face counts as
+  found only if it echoes over a closed arc about as wide as the start arc
+  (and never less than 8°). Past an edge, turning toward the box swings the
+  sonar (7.8 cm ahead of the axle) in over the face and aims it at the corner,
+  so it can hear the face again from a spot that is really off it. That echo
+  is either narrow (corner, ~6° at 20 cm) or cut short where the sonar swings
+  off the face, so it fails the width test. An earlier version that accepted
+  any hit moved edges out by about 1 cm in the sim.
+- **Found:** it turns to the middle of the arc, takes that as square, stops
+  using the compass, and measures again. If the compass had nudged the car at
+  any point before this, everything since may have been measured crooked,
+  both ways: pointed at the box, the sonar heard the corner from past the
+  edge. So both edges are searched again on encoders only. This happens at
+  most once per run.
+- **Not found:** it turns back and the spot is past the edge, as before.
+- **Readings that hear something** (a wall or the background) never start a
+  search, because a square car past an edge hears the background. At home
+  that was 240-255 cm, here 65-70 cm. `WP_REACQ_ALL_OFF 1` searches after
+  every off reading instead (slower).
+- **Turn check at the start position:** if it hears nothing there, the face
+  must be there, so any echo is enough. Before this change, the probe
+  stopped with reason 7.
+- **New stop:** a side that never heard the face beyond the start position,
+  and whose off readings were silent, stops with reason 7 instead of
+  reporting a width. The heading drifted too far to judge. In the sim, uneven
+  turns with no compass reported 6.5 cm before this check.
+- The search turns are commanded as a running total from where the search
+  began, so 4° steps don't round off; the first version left the car ~0.3°
+  crooked per search. The usual slide is added for the turning it does.
+
+| Sim, 16.2 cm box, car 4 cm toward side 1, echo arc ±8°, corner echo | old | new |
+|---|---|---|
+| compass error +1.5° per cm sideways, wall 67 cm | 8.7 | 16.2 |
+| compass error -1.5° per cm, wall 67 cm | 9.9 | 16.8 |
+| compass error +2.5° per cm, wall 67 cm | 5.5 | 16.4 |
+| ±1.5° per cm, no wall (every edge searched), noisy | 6.8 / 7.8 | 16.5 / 16.6 |
+| good compass, no wall (every edge searched) | 15.9 | 15.6 |
+| uneven turns 4°/step, no compass | stops (7) | stops (7) |
+
+Of the other 94 sim cases, 25 changed, most by 1-6 mm (turn slip 0.8x got
+better, 12.7 to 11.8 cm). The deliberately mis-set slide demos (not
+asserted) moved by up to 2 cm. Both corner-start cases went from 16.2 to
+17.0. That is the 1 cm bracket landing on the sim's sharp edge: the
+old run had a -5 mm and a +5 mm edge error that cancelled. The new run has
++3 mm and +5 mm.
+
+**Cost:** about 1.5 s per angle. The start arc takes ~10 s. A search that
+finds nothing takes up to ~18 s, and only happens on silent off readings.
+With nothing within 4 m behind the box, that is every edge spot.
+`WP_REACQ_MAX` (10) caps searches per run. `WP_REACQ 0` turns it all off.
+
+**On the car, look for:** the `start · face echoes from …` line (the measured
+arc), `re-find` lines after silent readings, `FACE FOUND AGAIN`, and `compass
+dropped … searching both edges again`. If the start arc comes out much
+narrower than ±8° or wider than ±24°, say so: the sim assumed ±8°.
+
+### 20 Nov 19:11 / 19:16 field runs (re-find firmware), 16.2 cm box, wall 67 cm behind
+
+| Run | Start echo arc | Edges R / L | Width |
+|---|---|---|---|
+| 19:11 | -16 to +16 deg | 5.5 / 13.4 | 18.9 |
+| 19:16 | -20 to +16 deg | 4.5 / 9.1 | 13.6 |
+
+- The face echoes over about ±18 deg, not the ±8 deg the sim had assumed. So
+  in the earlier failed runs the car must have been more than ~18 deg crooked
+  while the compass said within ±4.
+- 19:16: one silent reading at -12.2 cm. The re-find heard the wall from -16
+  to +4 deg and never the face, so it correctly ruled the spot past the edge.
+  The wall arc was centred ~6 deg off: the car was pinging crooked, as seen by
+  eye.
+- The mean of the two runs is 16.25 cm, so the odometry and spill constants
+  are fine. The ±2.7 cm scatter, mostly on side 2, is the heading. A compass
+  error smaller than the echo arc never silences the face, so the re-find
+  can't see it. But the sonar sits 78 mm ahead of the axle, so it is
+  78 x sin(error) to the side: 14.5 deg is 2 cm. In the sim, a compass error
+  of 1.5 deg per cm sideways with a ±18 deg arc gives 13.0 and 18.5 cm (field:
+  13.6 and 18.9). With the compass off it gives 15.8 cm every time.
+- With a wide arc, the re-find needed the whole start arc (28+ deg) within a
+  24 deg search, which is impossible. It now needs a little over half the
+  start arc (a cut-short arc from past an edge can't be wider), and searches
+  up to 32 deg each way.
+
+### 20 Nov 19:32 / 19:41 field runs: compass off, now the default
+
+| Run | Compass | Edges R / L | Width (16.2 cm box) |
+|---|---|---|---|
+| 19:11 | on | 5.5 / 13.4 | 18.9 |
+| 19:16 | on | 4.5 / 9.1 | 13.6 |
+| 19:32 | off | 6.9 / 9.5 | 16.4 |
+| 19:41 | off | 6.3 / 10.5 | 16.8 |
+
+- With the compass off the car pinged visibly squarer, and both widths were
+  within 0.6 cm. No re-find searches were needed.
+- `WP_USE_COMPASS` is now 0 by default. The published
+  `firmware/robocar_full_system.uf2` is byte-identical to the image used for
+  the two runs.
+- Cost (sim): turns uneven by ~4 deg per step now drift until the face is
+  lost, and the probe stops with reason 7 instead of measuring. It doesn't
+  report a wrong width. If that shows up on a floor, try `WP_USE_COMPASS 1`
+  there.
+- The car ends a few cm off the line (19:32 photo: ~3-4 cm toward R). That is
+  sideways slide the encoders don't see, and the slide allowance
+  (`WP_SLIDE_START_DMM 60`) came from the home floor. To recalibrate, measure
+  the end offset and its direction over 2-3 runs.
+- Dashboard: with no compass, the heading shows as "compass —" (it was
+  showing "+3353.6°").
