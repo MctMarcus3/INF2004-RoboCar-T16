@@ -779,3 +779,309 @@ narrower than ±8° or wider than ±24°, say so: the sim assumed ±8°.
   the end offset and its direction over 2-3 runs.
 - Dashboard: with no compass, the heading shows as "compass —" (it was
   showing "+3353.6°").
+
+### 20 Nov, later: every run wide, spill 50 → 95 for this room
+
+Field runs with compass off and spill 50 (true width → measured):
+
+| Box | Runs | Error |
+|---|---|---|
+| 16.2 cm | 16.4, 16.8, 18.1 | +0.2, +0.6, +1.9 |
+| 10.5 cm | 12.8, ~11.9, ~14.2 | +2.3, +1.4, +3.7 |
+| 20 cm | 24.4, 20.7 | +4.4, +0.5 |
+
+- Every run read wide: mean +1.9 cm, scatter ±1.5 cm, and no clear trend
+  with box size. A fixed offset in the width is what an extra spill per edge
+  gives: ~0.95 cm more per edge at ~20 cm face range.
+- `WP_EDGE_SPILL_PERMILLE` 50 → 95 (1.9 cm per edge at 20 cm instead of
+  1.0). This value is for this room only: the home floor fitted 50, so set it
+  back for that floor.
+- Ignore the L/R split. It is measured from where the sonar stops, and the
+  middle IR sensor rides the tape edge.
+- The sim draws its beam from the same constant (half-angle atan(0.095) ≈
+  5.4° instead of 2.9°). With the wider beam, the "narrow echo, uneven turns,
+  no compass" case now keeps hearing the face. The re-find squares the car
+  and the run measures 16.0 cm instead of stopping with reason 7. That test
+  now accepts either outcome; it still fails on a wrong width. All sim tests
+  pass with `WP_USE_COMPASS` 0 and 1.
+- Published `firmware/robocar_full_system.uf2` (and `_v2`) sha `c9b088d0…`.
+  The line-follow test image is unchanged (`96a92f42…`).
+- Still open: the ±1.5 cm scatter. Next test: video a 20 cm-box run from
+  above with a ruler on the floor and compare the logged "sonar +X cm
+  sideways" with the real position. That may lead to refitting
+  `WP_ODOM_PERMILLE` (860) or `WP_SLIDE_START_DMM` (60) for this floor.
+
+### 20 Nov field check of spill 95 (16.2 cm box, firmware `c9b088d0…`)
+
+| Run | Width | Error | Raw span | Side 1 edge (raw) | Side 2 edge (raw) | Side 2 face ranges |
+|---|---|---|---|---|---|---|
+| 08:44 | 17.5 | +1.3 | 21.2 | 5.3 | 15.9 | 19 → 18 → 17 (crooked) |
+| 08:49 | 14.4 | −1.8 | 18.2 | 6.2 | 12.0 | 19 / 20 |
+| 08:54 | 16.8 | +0.6 | 20.5 | 6.5 | 14.0 | 19 / 18 / 19 |
+
+- Mean 16.23 cm (+0.03): the bias is gone, so 95 stays.
+- The scatter (14.4–17.5) is almost all side 2. Side 1's raw edge agreed
+  within ±0.6 cm, side 2's within ±2 cm. Side 2 is searched after the car
+  has travelled all of side 1 and back across the start, so it carries that
+  odometry and heading drift. In run 08:44 the face range fell 2 cm across
+  side 2, so the car was turning.
+- On side 2 the tape re-reference was never applied ("tape NOT used ·
+  already dark when the motion started"), so nothing corrected the drift
+  from side 1. Start the scatter work there.
+
+### 20 Nov field check of spill 95 (10.5 cm box)
+
+| Run | Width | Error | Side 1 edge (raw) | Side 2 edge (raw) | Start echo arc (centre) |
+|---|---|---|---|---|---|
+| 08:59 | 9.7 | −0.8 | (line dropped) | 9.5 | −20..+16° (−2°) |
+| 09:05 | 10.7 | +0.2 | 4.4 | 10.1 | −24..+12° (−6°) |
+| 09:10 | ~13.8 | +3.3 | 10.0 | 7.7 | −12..+28° (+8°) |
+
+- The 09:10 `DONE` line was dropped on the link. Its width is the sum of the
+  two corrected edges (9.4 + 4.4).
+- 09:10 is an outlier, and its start arc shows why. In every other run
+  (both box sizes) the face echoed over an arc centred at −2..−6°. Here it
+  was centred at +8°, so the line follow left the car ~12° crooked. The
+  start search measures that arc but deliberately does not turn to its
+  middle, so the whole run pinged crooked. Side 1 lost the face 10.0 cm out
+  for a 5.25 cm half-width.
+- Without the outlier the 10.5 cm mean is 10.2 (−0.3). Over all six spill-95
+  runs the median error is +0.4 cm, so 95 stays.
+
+### 20 Nov static edge test (car slid by hand, square to the face, ~20 cm range)
+
+The car stood still, square to the face. The IR board (1.3 cm wide, centred
+on the sonar) was slid sideways in 0.5 cm steps until the dashboard's forward
+distance jumped from ~20 to 50+ cm. Positions are of the IR centre, from the
+box centre.
+
+| Box | Right edge → face lost | Left edge → face lost | Total static spill |
+|---|---|---|---|
+| 20.1 cm | +10.05 → +12.1 (2.05) | −10.05 → −12.4 (2.35) | **4.4 cm** |
+| 16.2 cm | +8.1 → ~+10.75 (~2.65) | −8.1 → ~−10.15 (~2.05) | **4.7 cm** |
+
+(16.2 cm per-side values assume the box was centred on the tape; the total
+does not depend on that.) Each side is ±0.25 cm.
+
+- The static spill is the same for both boxes, ~4.5 cm total (~2.3 cm per
+  edge at 20 cm, i.e. ~114 permille). The echo does not hold out further on
+  a bigger face.
+- The beam is near symmetric: left and right agree within ~0.5 cm, with no
+  consistent lean between boxes, far less than the 13 mm toward side 2 that
+  `WP_BEAM_SHIFT_MM` assumes. That
+  only affects the L/R split, not the width.
+- Against the static spill, the moving runs' raw spans are off by: 10.5 cm
+  −0.85, 16.2 cm −0.9, 20 cm +1.6. So the motion under-counts on the small
+  boxes and over-counts on the 20 cm one, a ~2.5 cm difference, which comes
+  from the side-steps, not the sonar. Spill 95 (3.8 cm) happens to cancel the
+  small-box part. Switching to the static 114 would make 10.5/16.2 read
+  ~0.9 cm narrow.
+- Next: on a 20 cm run, measure the car's start offset from the box centre
+  (during the start wiggle) and capture the log. With the static loss points
+  known, each side's logged loss position then gives that side's odometry
+  error directly.
+
+### 20 Nov 10:19 per-side check (20.1 cm box, start photographed)
+
+The start was photographed before and after the wiggle. The sonar was within
+~0.3 cm of the tape centre (toward side 2), and the wiggle did not move it
+sideways. The box was assumed centred on the tape, as in the static test.
+The true face-loss points from the start are then side 1 12.4 + 0.3 = 12.7 cm
+and side 2 12.1 − 0.3 = 11.8 cm.
+
+| | Logged face lost | True | Error |
+|---|---|---|---|
+| Side 1 (see mapping below) | 11.3 | 12.7 | −1.4 |
+| Side 2 | 15.9 | 11.8 | **+4.1** |
+| Span | 27.2 | 24.5 | +2.7 (width 23.5) |
+
+- The position error builds during the run and is mostly in the second
+  half. When side 2 is measured, the car is ~4 cm further toward side 1
+  than the encoders think.
+- Independent check: on the crossing move (side 1 → side 2) the IR saw the
+  tape centred at logged −3.5 / −3.6 cm instead of ~0. The position was
+  already ~3.5 cm off before side 2 began. The tape fix was rejected because
+  the dark stretch read 5.7–5.9 cm (allowed 1.2–3.0), so nothing corrected it.
+- Next: re-anchor on the tape between the sides (back to the start, line
+  check wiggle, then side 2), or make the crossing's tape fix usable.
+- Side mapping (confirmed: seen from behind, the car turns right first): side 1 (moves 1–7,
+  shown as "L" on the dashboard) is physically the right side, and side 2 is
+  the left. With that mapping: side 1 true 12.1 − 0.3 = 11.8 (logged 11.3,
+  −0.5), side 2 true 12.4 + 0.3 = 12.7 (logged 15.9, **+3.2**). The
+  conclusion stands, and is cleaner: side 1 is about right, and the error is
+  all in side 2, after the crossing. The dashboard's L/R labels are the
+  wrong way round for this car.
+
+### 20 Nov: left/right turn trim (`WP_TURN_TRIM_PERMILLE`, default 4)
+
+- Every turn the probe commands (side-steps, turn-check fixes, re-find
+  steps) goes through `trim_turn()` in `emit()`. Planner-positive turns
+  (physically RIGHT on this chassis) are made 4 permille shorter and left
+  turns 4 permille longer. The bookkeeping (`est_cd`, `turn90_ddeg`) is
+  unchanged.
+- Why: every run ended ~11° clockwise, so right turns came out ~0.9 % bigger
+  than left ones. That heading drift reached side 2 (the car's left,
+  measured second) and made it read ~3 cm long on the 20 cm box.
+- Sim: the simulated car now has the same bias (`bias_permille`, default =
+  the trim), so every test runs against a car like the field one. New test:
+  with the bias matched it ends at −1.1°; with the trim 10 permille off it
+  ends at −31° and reads 17.4 cm for 20 cm. Passes with trim on, compass
+  on, and trim off. The slide-matrix test now accepts a `WPR_NEARER` safety
+  stop (one noisy seed hits it with the trim; seeds 1–12 do not).
+- Firmware `robocar_full_system.uf2` sha `9eea8e98…`. The line-follow image
+  is unchanged (`96a92f42…`).
+- CALIBRATE on the car: after each run, measure the IR's left edge against
+  the tape's left edge (before: 2.4 cm right, i.e. clockwise). About 1
+  permille per 0.5 cm: still clockwise → raise, anticlockwise → lower. Then
+  re-run the 20 cm box: side 2 should come in near side 1.
+
+### 20 Nov 10:48: trim +4 went the wrong way → −3
+
+| Trim | End: IR left edge vs tape left edge | Side 2 face lost (raw) | Width (20.1 cm box) |
+|---|---|---|---|
+| 0 (10:19) | 2.4 cm right | 15.9 | 23.5 |
+| +4 (10:48) | 6.1 cm right | 18.0 | 23.4 |
+
+- More clockwise drift made side 2 longer, as expected. The sign assumption
+  from `SWEEP_CHASSIS_TURN_SIGN` does not hold here. The slope is ~0.9 cm of
+  end offset per permille, so zero is near −3. Firmware with −3:
+  `robocar_full_system.uf2` sha `f1cf1042…`.
+- Two runs on the +4 image stopped at the start search (turn back from +20°
+  to −4° never finished in 8 s, motion fault). The trim changes that turn by
+  1 unit (−221 → −222), so a physical stall (cable, battery) is more likely.
+  Watch for it on −3.
+- Sim: passes with compass off (the default), trim 0, and trim +4. With
+  `WP_USE_COMPASS=1` and trim −3, "162 mm, room compass +150, open, noisy"
+  reads 18.7 cm. That compass-on case swings with tiny changes (trim 0 16.2,
+  −2 16.0, −4 19.6); compass-on mode is off for this room.
+
+### 20 Nov 11:00: trim −3 gave the same result as +4 → trim back to 0
+
+| Trim | End: IR left edge vs tape left edge | Side 2 face lost (raw) | Width (20.1 cm box) |
+|---|---|---|---|
+| 0 (10:19) | 2.4 cm right | 15.9 | 23.5 |
+| +4 (10:48) | 6.1 cm right | 18.0 | 23.4 |
+| −3 (11:00) | 6.1 cm right | 17.8 | 23.2 |
+
+- Opposite trims gave the same end position and width, so the end offset
+  does not follow the turn trim. The 11° "turn bias" estimate assumed the
+  axle ended on the start point; the car more likely ends shifted sideways.
+  On the return drive of the −3 run the IR never saw the tape (estimate
+  −4.5 → +12.4 cm), again a sideways position error.
+- `WP_TURN_TRIM_PERMILLE` default 0 (code kept, inactive). Firmware
+  `robocar_full_system.uf2` with trim 0 is sha `c9b088d0…`, byte-identical
+  to the spill-95 image tested earlier (a 0 trim compiles away).
+- Next: measure the end pose with two points (IR and the rear of the car
+  against the tape) to separate rotation from sideways shift, and consider
+  the re-anchor on the tape between the sides, which corrects a sideways
+  shift whatever its cause.
+
+### 20 Nov: re-anchor before side 2 (`WP_REANCHOR`, `WP_REANCHOR_SQUARE`)
+
+After side 1's edge, instead of crossing straight to side 2:
+
+1. Drive back to the start spot (y = 0).
+2. **Square up** (`WP_REANCHOR_SQUARE`): search the face's echo arc again
+   (same 4° steps as the start search) and turn so its middle sits where the
+   start search found it. Needs both ends at both searches; otherwise no
+   turn. Logged as kind 0, extra 5.
+3. **Tape wiggle** facing the box at ±40° (`WP_REANCHOR_CHECK_CD`; the
+   normal line check uses ±25°). Both IR sensors must cross the tape; the
+   middle of the crossings gives the true sideways position. Logged as kind
+   7, extra 4.
+4. Reset the position only. Side 1 keeps its edge (it was within 0.5 cm in
+   the field); no slide is learnt. Then side 2.
+
+If the wiggle sees no tape, or the correction exceeds the usual tape-fix
+limit, that is logged and side 2 runs as before. It adds ~1 move, one arc
+search and one wiggle: about +40 s per run.
+
+Why each part:
+
+- Wider wiggle: at ±25° the IR (122 mm ahead) swings ±5.2 cm. In the sim,
+  with the car 3.3 cm off the line, only one sensor fully crossed and the
+  check was rejected. At ±40° (±7.8 cm) both cross for drifts up to ~5 cm.
+- Squaring: the wiggle turns the tape crossings into a position assuming
+  the heading is right, and 1° wrong is ~2 mm. In the sim's drifting-turns
+  case the car was 11° crooked there and the wiggle was 1 cm off (18.2 cm
+  for 16.2). With squaring it reads 17.0. Re-anchor without squaring is
+  not a supported setting.
+
+Sim (new test: the car slides 3 cm unseen as it switches to side 2, like
+the field): without the re-anchor 22.7 / 16.8 cm for 20.0 (the field read
+22–23.5); with it 19.8 / 19.9 cm, side 1 unchanged, one fix. All tests pass
+with the defaults, with `WP_REANCHOR=0`, and with `WP_USE_COMPASS=1`. The
+end-position check was widened from 15 to 20 mm (one noisy case ended
+16 mm out; the extra moves add slide).
+
+Firmware `robocar_full_system.uf2` sha `b277ad84…` (spill 95, trim 0,
+re-anchor on). The line-follow image is unchanged.
+
+CHECK on the car: the `width_probe` log should show "re-anchor · squared
+up …" and "re-anchor · tape wiggle on the line · car really … cm". If it
+shows "the wiggle on the line did not see the tape", the IR / tape setup
+is the next thing to look at (19 Nov 11:22 saw the same).
+
+### 20 Nov field results: re-anchor switched OFF
+
+| Box | Width | Wiggle |
+|---|---|---|
+| 20 cm | 23.0 | no tape, no fix |
+| 20 cm | 21.1 / 19.7 | log record dropped |
+| 20 cm | 19.6 | fix: car really +4.3 cm |
+| 16.2 cm | 11.6 (−4.6) | fix "+5.0 cm": wrong |
+| 10.5 cm | 15.1 (+4.6) | one sensor only, no fix |
+| 16.2 cm | 15.9 (−0.3) | no tape, no fix |
+
+The squaring turns and the wiggle moved the car several cm on their own
+(the 10.5 cm run had no fix applied and was +4.6; that box read within
+0.3 cm before), the wiggle's angle-to-position answer was wrong once, and
+it often saw no tape. `WP_REANCHOR` is now 0 (code kept). Firmware
+`robocar_full_system.uf2` sha `d8f13f86…`, line-follow `08b6b983…`.
+
+Next: correct y from a tape crossing seen on a straight sideways drive
+(IR 12.2 cm ahead in the travel direction, heading error barely matters),
+accepting a far-edge-only crossing using the 1.8 cm tape width. The
+16.2 cm run above already showed one: at +12.2 cm both IR were "already
+dark (at +0.6 cm)".
+
+### 20 Nov: relative tape drift fix (`WP_TAPE_RELATIVE`)
+
+The straight sideways-drive crossings show the car does **not** start on the
+tape centre, so "reset y so the tape is at 0" (`WP_USE_TAPE`) would add the
+start offset. The crossings are compared with each other instead:
+
+| Run | Width | Tape seen (first → later) | Drift | Width with the fix |
+|---|---|---|---|---|
+| 13:58 | 20.1 | −3.3 → −3.7 cm | −0.4 | ~19.7 |
+| 14:32 | 22.3 | −0.5 → −3.5 cm | −3.0 | ~19.3 |
+| 14:38 | 21.3 | −1.5 → −2.7 cm | −1.2 | ~20.1 |
+
+How it works (drives only: car facing sideways, IR 12.2 cm ahead in the
+travel direction, so the heading barely matters):
+
+1. Each drive that sees the tape gives its position: a whole crossing → its
+   middle; dark at the start then light → where it left minus half the dark
+   width (`WP_TAPE_HALF_MM`, learned from whole crossings); dark for the whole
+   short drive → the middle of the drive. Both sensors seen: they must agree
+   within `WP_TAPE_REL_AGREE_MM`.
+2. The first one is the **reference**. A later one elsewhere is drift: under
+   `WP_TAPE_REL_MIN_MM` nothing is changed; over `WP_TAPE_REL_MAX_MM` it is
+   ignored; otherwise y and every bracket point measured since the reference
+   move by the drift. A side finished before (side 1) stays exactly as
+   measured.
+3. No extra moves or turns. Small boxes usually see no second crossing and
+   run exactly as before (sim: identical results).
+
+Log (kind 7, extra bit 8): "tape reference", "TAPE DRIFT FIX … corrected
+side 2", "tape check … too small", "ignored … too big / sensors disagree".
+
+Sim: the 3 cm unseen slide before side 2 now reads 19.7 / 19.9 cm (was
+22.7 / 16.8), side 1 unchanged; starting 3.3 cm off the tape changes nothing;
+a 6 cm jump is ignored. All tests pass with the defaults,
+`WP_TAPE_RELATIVE=0`, `WP_REANCHOR=1` and `WP_USE_COMPASS=1`
+(`WP_USE_TAPE=1` already failed at 34f8795).
+
+CHECK on the car (20 cm box): the log should show a "tape reference" and,
+on runs that read 21–23, a "TAPE DRIFT FIX" with a width near 20. Small
+boxes should read as before.

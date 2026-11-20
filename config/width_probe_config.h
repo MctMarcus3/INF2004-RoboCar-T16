@@ -22,6 +22,27 @@
 #ifndef WP_TURN_90_DDEG
 #define WP_TURN_90_DDEG 830
 #endif
+/* Uneven turns, 20 Nov (new room): every run ended with the car ~11 deg
+ * clockwise (seen from behind; the IR 2.4 cm right of the tape, 122 mm ahead
+ * of the axle). A run has ~14 moves, each one right and one left turn, so the
+ * right turns came out ~0.8 deg (~0.9 %) bigger than the left ones. The heading
+ * built up through the run, so side 2 (the car's LEFT, measured second) was
+ * pinged turned toward the box and read ~3 cm long on the 20 cm box (side 1
+ * was within 0.5 cm).
+ * Trim: planner-positive turns are commanded this many permille shorter and
+ * negative turns this many permille longer (a negative value does the
+ * opposite). Every probe turn is trimmed: side-steps, turn-check fixes and
+ * re-find steps.
+ * Field result, 20 Nov: +4 and -3 gave the SAME end (IR 6.1 cm right of the
+ * tape) and the same width (23.4 / 23.2 cm for 20.1); the earlier trim-0 run
+ * ended at 2.4 cm. The end offset does not follow the trim, so it is mostly
+ * a sideways shift, not turn bias, and one IR reading cannot separate the
+ * two. OFF (0) until rotation is measured separately (IR and the rear of
+ * the car against the tape).
+ * Effect: positive turns this many permille shorter, negative ones longer. */
+#ifndef WP_TURN_TRIM_PERMILLE
+#define WP_TURN_TRIM_PERMILLE 0
+#endif
 /* How far past the true edge the sonar is when its reading first counts as
  * "off the face". Width = raw span - 2 * this. CALIBRATE with a box of known
  * width W: offset = (raw span - W) / 2, using the median of 5 runs. The raw
@@ -77,8 +98,13 @@
  * raw spans fell short of (box + 2 x 90-permille spill) by 1.2, 2.1, 1.2,
  * 2.1 cm, the same for both boxes and both odometry scales: a fixed ~0.8 cm
  * per edge. 50 removes it (~1.0 cm spill at 21 cm instead of 1.9). */
+/* 20 Nov (new room, compass off): with 50, every run read wide: 16.2 cm box
+ * -> 16.4 / 16.8 / 18.1, 10.5 cm -> 12.8 / ~11.9 / ~14.2, 20 cm -> 24.4 / 20.7.
+ * Mean +1.9 cm (+-1.5 cm scatter), no clear trend with box size: ~0.95 cm more
+ * spill per edge at ~20 cm -> 95. ROOM-SPECIFIC: the home floor fitted 50.
+ * Use 50 again for the home floor. */
 #ifndef WP_EDGE_SPILL_PERMILLE
-#define WP_EDGE_SPILL_PERMILLE 50
+#define WP_EDGE_SPILL_PERMILLE 95
 #endif
 /* 19 Nov (07:20 run and every earlier clean run): with the 16.2 cm box
  * centred on the car, side 1 (first side searched, shown as L) loses the echo
@@ -116,6 +142,25 @@
 #ifndef WP_USE_TAPE
 #define WP_USE_TAPE 0
 #endif
+/* Relative tape fix (20 Nov). The car does NOT start centred on the tape:
+ * the straight-drive crossings put the tape at -3.3 / -3.7 cm on one run and
+ * the box centre at -3.05 (car started 3 cm off, box centred on the tape),
+ * so resetting y to "tape = 0" (WP_USE_TAPE) would add that offset. Instead
+ * the first straight sideways-drive crossing is a REFERENCE, and a later one
+ * that sees the tape somewhere else measures the drift since then:
+ *   13:58  -3.3 then -3.7  (drift -0.4)  width 20.1
+ *   14:32  -0.5 then -3.5  (drift -3.0)  width 22.3, side 2 +2.5 long
+ * Drives only (car facing sideways, IR 12.2 cm ahead in the travel
+ * direction: the heading barely matters). A crossing that started dark uses
+ * where the IR left the tape minus half the dark width seen (far edge).
+ * Ignored with WP_USE_TAPE (absolute fixes). 0 = off. */
+#ifndef WP_TAPE_RELATIVE
+#define WP_TAPE_RELATIVE 1
+#endif
+#define WP_TAPE_HALF_MM 10       /* half the dark width a drive reads (18 mm tape + sensor spot); learned from full crossings */
+#define WP_TAPE_REL_MIN_MM 5     /* drift under this: no correction */
+#define WP_TAPE_REL_MAX_MM 45    /* drift over this: not the same tape / bad crossing, ignored */
+#define WP_TAPE_REL_AGREE_MM 15  /* both sensors crossed: they must agree this well */
 /* Wheel-axle centre to the IR line sensors, along the car. A wrong value
  * moves BOTH edges outward (or inward) by the error: the width changes by
  * twice it, the L/R balance does not. Measured 19 Nov: 12.2 cm. */
@@ -148,6 +193,32 @@
 #define WP_RECENTRE 0
 #endif
 #define WP_RECENTRE_TOL_MM 15     /* closer than this to the line: check there, no return move */
+/* Re-anchor once between the sides (20 Nov, 20.1 cm box with the start
+ * photographed): side 1 (measured first) was within 0.5 cm, side 2 read
+ * +3.2 cm. The sideways position had drifted by then; on the crossing the IR
+ * saw the tape at logged -3.5 cm instead of 0. So after side 1's edge the
+ * car goes back to the line, does the line-check wiggle facing the box, and
+ * resets its sideways position before side 2. Side 1 is kept exactly as
+ * measured (no share of the correction). Wiggle sees no tape or the
+ * correction is too big: logged, and side 2 runs as before. +15-20 s.
+ * Independent of WP_RECENTRE (every step) and WP_USE_TAPE (drive
+ * crossings). 0 = off.
+ * 20 Nov field runs: OFF. The squaring turns + wiggle moved the car several
+ * cm on their own (10.5 cm box +4.6 with no fix applied), the wiggle's fix
+ * was wrong once (16.2 cm box read 11.6) and it often saw no tape. */
+#ifndef WP_REANCHOR
+#define WP_REANCHOR 0
+#endif
+/* Re-anchor wiggle half-angle: IR (122 mm ahead) swings +-7.8 cm, so both
+ * sensors (3 cm apart) cross the 1.8 cm tape for drifts up to ~5 cm. */
+#define WP_REANCHOR_CHECK_CD 4000
+/* Before the wiggle, square up: search the face's echo arc again on the
+ * start spot (WP_REACQ steps) and turn so its middle sits where the start
+ * search found it. The wiggle needs the heading: 1 deg off moves its answer
+ * ~2 mm. Either search missing an end: no turn. +~20 s. 0 = off. */
+#ifndef WP_REANCHOR_SQUARE
+#define WP_REANCHOR_SQUARE 1
+#endif
 /* Only for steps out to here. Further out the drive back crosses the tape
  * anyway (IR 12.2 cm ahead of the axle) and returning every step costs too
  * much time on a wide box. */

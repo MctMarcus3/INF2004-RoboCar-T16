@@ -59,6 +59,13 @@ def describe(record):
                     f"{b / 10:.0f}° arc")
         if d == 4:
             return "compass dropped after it had steered the car crooked · searching both edges again"
+        if d == 5:
+            # Re-anchor (20 Nov): back on the start spot before side 2, square up on the echo arc.
+            if record["off_face"]:
+                return (f"re-anchor · face echo arc not closed here (middle {b / 10:+.1f}°, start {c / 10:+.1f}°) "
+                        f"· no squaring turn · tape wiggle next")
+            return (f"re-anchor · squared up {a / 10:+.1f}° (arc middle here {b / 10:+.1f}°, at the start "
+                    f"{c / 10:+.1f}°) · tape wiggle next")
         return f"re-find record {d}"
     if kind == 1:
         if record["moves"] == 0:
@@ -106,6 +113,26 @@ def describe(record):
         else:
             why = f"reason {a}"
         return f"tape NOT used · {motion} · {sensor} · {why}"
+    if kind == 7 and d & 8:
+        # Relative tape fix (20 Nov): the first straight-drive crossing is the reference;
+        # a later one elsewhere is drift since then.
+        if d & 16:
+            return f"tape reference · straight drive saw the line at {b / 10:+.1f} cm (later crossings are compared to this)"
+        if d & 128:
+            return (f"tape crossing ignored · left IR {b / 10:+.1f} cm and right IR {c / 10:+.1f} cm disagree "
+                    f"by {a / 10:.1f} cm")
+        if d & 32:
+            return (f"tape crossing ignored · line at {b / 10:+.1f} cm vs reference {c / 10:+.1f} cm: "
+                    f"{a / 10:+.1f} cm is too big to be drift")
+        if d & 64:
+            return (f"tape check · line at {b / 10:+.1f} cm vs reference {c / 10:+.1f} cm · drift "
+                    f"{a / 10:+.1f} cm, too small to correct")
+        sides = " and ".join(f"side {i + 1}" for i in range(2) if d & (1 << i)) or "no edges"
+        return (f"TAPE DRIFT FIX · line at {b / 10:+.1f} cm vs reference {c / 10:+.1f} cm · car had drifted "
+                f"{a / 10:+.1f} cm · corrected {sides}")
+    if kind == 7 and d & 4:
+        return (f"re-anchor · tape wiggle on the line · car really {b / 10:+.1f} cm sideways "
+                f"(estimate was {a / 10:+.1f} cm off) · side 1 kept as measured · tape {c / 10:.1f} cm wide")
     if kind == 7:
         sides = " and ".join(f"side {i + 1}" for i in range(2) if d & (1 << i)) or "no edges yet"
         return (f"tape fix · IR crossed the line · car really {b / 10:+.1f} cm sideways "

@@ -81,6 +81,11 @@ typedef struct
                                  expect = spill taken off, extra = corrected edge offset),
                          7 tape fix (y = correction applied, range = true offset after the drive,
                                  expect = tape width seen, extra = sides corrected: bit 0 side 1, bit 1 side 2);
+                           extra bit 3 (8): relative tape fix (WP_TAPE_RELATIVE): y = drift (tape seen
+                                 minus reference), range = tape seen, expect = reference; extra bits
+                                 0-1 sides corrected, 16 = this crossing became the reference,
+                                 32 = drift too big (ignored), 64 = drift too small (no change),
+                                 128 = the two sensors disagreed (ignored);
                            with off_face = 1: tape crossing NOT used (y = WP_TAPE_REJ_* reason,
                                  range / expect: see the reasons, extra = 10 x motion + sensor:
                                  motion 0 turn out, 1 drive, 2 turn back, 3 line-check wiggle;
@@ -105,6 +110,7 @@ typedef struct
     uint8_t rise_ok;   /* rise_ir holds the converted edge */
     uint8_t rise_kind; /* motion it was seen in: 0 turn out, 1 drive, 2 turn back */
     uint8_t mid_ok;    /* a full crossing: mid_ir waits for the other sensor */
+    uint8_t fall3;     /* this motion: went light after being dark at its start (fall_c = far edge) */
     int32_t rise_c, fall_c;
     int32_t rise_ir;   /* estimated pair-centre sideways position where this sensor's dark began */
     int32_t mid_ir;    /* ... and the middle of its dark stretch */
@@ -181,6 +187,7 @@ typedef struct
     /* Return to the line before every side-step (WP_RECENTRE) and measure the
      * real sideways offset there with a small wiggle (WP_LINECHK). */
     unsigned int recentring : 1;   /* this move goes back to the line; pend_target_mm comes next */
+    unsigned int reanchor : 1;     /* WP_REANCHOR: this return to the line re-anchors before side 2 */
     unsigned int lc_backoff : 1;
     unsigned int lc_dead : 1;      /* a wiggle saw no dark at all: tape not under the IR here, stop returning */   /* creep-guard drive after a line check: finish the check after it */
     uint8_t lc_phase;              /* wiggle sweep 0..2, 3 done; bit 7 = sweep running */
@@ -205,6 +212,10 @@ typedef struct
     int32_t drive_y0;              /* drive being watched: y_mm at its start */
     uint8_t face_mv[2], off_mv[2]; /* move count when face_u / off_u were taken */
     uint8_t fix_mv;                /* move count at the last tape fix */
+    unsigned int tref_ok : 1;      /* WP_TAPE_RELATIVE: tref_mm holds the reference crossing */
+    uint8_t tref_mv;               /* moves at the reference (or the last relative fix) */
+    int32_t tref_mm;               /* where the reference crossing saw the tape (estimate frame) */
+    int32_t tape_half_mm;          /* half the dark width a drive reads (learned from full crossings) */
     int32_t slide_dmm;             /* learned slide per move, 0.1 mm (+ = toward +y), added to y_mm each move */
     /* Re-find the face (WP_REFIND, 20 Nov): a compass distorted by the room
      * squared the car to the wrong heading after the side-steps and the sonar
@@ -215,7 +226,9 @@ typedef struct
      * or one cut short (sonar swinging off the face). A search counts only if
      * it hears the face over the whole arc a square car hears at the start. */
     unsigned int rq_phase : 3;     /* 0 wait to turn, 1 turning, 2 reading, 3 wait to turn to rq_goal_cd, 4 turning there */
-    unsigned int rq_mode : 2;      /* 0 start: measure the echo arc, 1 no echo at a new spot, 2 spot known on the face */
+    unsigned int rq_mode : 2;      /* 0 start: measure the echo arc, 1 no echo at a new spot, 2 spot known on the face,
+                                      3 re-anchor: arc again on the start spot, square to the start's middle */
+    unsigned int start_ctr_ok : 1; /* the start arc had both ends: start_ctr_cd is valid */
     unsigned int rq_spot : 1;      /* this spot was already searched (cleared each move) */
     unsigned int rq_ok : 1;        /* the search found the face: rq_goal_cd is square */
     unsigned int rq_turned : 1;    /* the second direction is being searched */
@@ -232,6 +245,7 @@ typedef struct
     int32_t rq_rot_cd;             /* all turning in this search, either way (slide estimate) */
     int32_t rq_mm;                 /* the off reading that started the search */
     int32_t rq_arc_cd;             /* full arc a square car hears the face over (start); 0 unknown */
+    int32_t start_ctr_cd;          /* middle of the start arc (search frame), for the re-anchor */
     int32_t nudge_cd;              /* compass correction turned on the last turn back */
     WidthProbeLog log;      /* latest record */
     WidthProbeLog hist[4];  /* last 4 records by seq & 3: a step may write two */

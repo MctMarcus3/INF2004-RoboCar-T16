@@ -50,13 +50,22 @@ static int32_t encoder_mean_mm(const RobotState *s)
 {
     return (int32_t)(((int64_t)s->left_distance_mm + s->right_distance_mm) / 2);
 }
+/* Left/right turn trim (config WP_TURN_TRIM_PERMILLE): planner-positive
+ * turns shorter, negative ones longer, by the same fraction. */
+static int32_t trim_turn(int32_t ddeg)
+{
+    if (!WP_TURN_TRIM_PERMILLE || !ddeg) return ddeg;
+    int64_t v = (int64_t)ddeg * (ddeg > 0 ? 1000 - WP_TURN_TRIM_PERMILLE : 1000 + WP_TURN_TRIM_PERMILLE);
+    int32_t out = (int32_t)((v + (v >= 0 ? 500 : -500)) / 1000);
+    return out ? out : (ddeg > 0 ? 1 : -1);
+}
 static void emit(MotionRequest *r, unsigned mode, int32_t value, unsigned speed)
 {
     ++r->sequence;
     r->mode = mode;
     r->left_dcms = r->right_dcms = 0;
     r->distance_mm = mode == MOTION_DISTANCE ? value : 0;
-    r->angle_ddeg = mode == MOTION_TURN ? value : 0;
+    r->angle_ddeg = mode == MOTION_TURN ? trim_turn(value) : 0;
     r->speed_dcms = speed;
 }
 static bool motion_done(const RobotState *s, const MotionRequest *r)
@@ -139,7 +148,7 @@ static void tape_arm(WidthProbe *p, const RobotState *s, bool turn)
     {
         WidthProbeEye *e = &p->eye[k];
         bool dark = eye_dark(s, k);
-        e->rise_raw = e->fall_raw = 0;
+        e->rise_raw = e->fall_raw = e->fall3 = 0;
         /* Something changed while not watched (compass nudge): start over. */
         if (dark != (e->phase != 0U))
         {
@@ -188,6 +197,7 @@ static void tape_watch(WidthProbe *p, const RobotState *s)
         {
             e->fall_c = tape_coord(p, s);
             e->fall_raw = e->phase == 1U; /* from phase 3 the start is unknown */
+            e->fall3 = e->phase == 3U;    /* ... but the far edge is known (relative fix) */
             if (e->phase == 3U) e->rise_ok = 0;
             e->phase = 0;
         }
@@ -227,7 +237,9 @@ static int32_t ir_at(const WidthProbe *p, int32_t c, int32_t c_end)
 /* Correct y_mm by delta (true minus estimate) after an absolute fix (tape
  * crossing or line check). Bracket data taken since the last fix were measured
  * in the same drifted frame: shift them by their share of the correction. */
-static void apply_fix(WidthProbe *p, int32_t delta, int32_t span)
+/* learn = 0 (relative tape fix): shift only; no slide learning, no record
+ * (the caller writes its own). */
+static void apply_fix(WidthProbe *p, int32_t delta, int32_t span, bool learn)
 {
     /* The slide builds up move by move (19 Nov: steady ~0.5 cm per move), so
      * a point taken k of the n moves since the last fix carries k/n of it. */
@@ -255,15 +267,98 @@ static void apply_fix(WidthProbe *p, int32_t delta, int32_t span)
         }
     }
     p->dirty = 0;
-    /* Learn the slide: what is left per move after the prediction (half
-     * gain: one fix is ~0.5 cm uncertain). */
-    if (p->moves != p->fix_mv) p->slide_dmm += delta * 10 / n / 2; /* not the start offset */
-    if (p->slide_dmm > WP_SLIDE_MAX_DMM) p->slide_dmm = WP_SLIDE_MAX_DMM;
-    if (p->slide_dmm < -WP_SLIDE_MAX_DMM) p->slide_dmm = -WP_SLIDE_MAX_DMM;
+    bool moved = p->moves != p->fix_mv; /* not the start offset */
     p->fix_mv = p->moves;
     p->y_mm += delta;
     ++p->tape_fixes;
+    if (!learn) return;
+    p->tref_ok = 0; /* an absolute fix: a relative reference from before no longer fits */
+    /* Learn the slide: what is left per move after the prediction (half
+     * gain: one fix is ~0.5 cm uncertain). */
+    if (moved) p->slide_dmm += delta * 10 / n / 2;
+    if (p->slide_dmm > WP_SLIDE_MAX_DMM) p->slide_dmm = WP_SLIDE_MAX_DMM;
+    if (p->slide_dmm < -WP_SLIDE_MAX_DMM) p->slide_dmm = -WP_SLIDE_MAX_DMM;
     write_log(p, 7, delta, p->y_mm, span, (int32_t)mask, false);
+}
+/* Relative fix: move y_mm and every bracket point measured since the
+ * reference by delta. The field drift comes at the switch to side 2 (side 1
+ * right, side 2 ~3 cm out), so points after the reference get all of it,
+ * not a per-move share, and a side already finished before (side 1) stays
+ * exactly as measured. Returns the sides changed (bit per side). */
+static unsigned rel_shift(WidthProbe *p, int32_t delta)
+{
+    unsigned mask = 0;
+    for (unsigned side = 0; side < 2U; ++side)
+    {
+        if ((p->edge_done & (1U << side)) && side != p->side) continue;
+        int32_t du = side ? -delta : delta; /* offsets are measured toward each side */
+        bool moved = false;
+        if (p->face_u[side] > 0 && p->face_mv[side] >= p->tref_mv)
+        {
+            p->face_u[side] += du;
+            if (p->face_u[side] < 0) p->face_u[side] = 0;
+            moved = true;
+        }
+        if (p->off_u[side] >= 0 && p->off_mv[side] >= p->tref_mv)
+        {
+            p->off_u[side] += du;
+            if (p->off_u[side] < 0) p->off_u[side] = 0;
+            moved = true;
+        }
+        if (!moved) continue;
+        mask |= 1U << side;
+        if (p->edge_done & (1U << side))
+        {
+            int32_t corr = p->edge_mm[side] - p->edge_u[side]; /* spill and beam shift */
+            p->edge_u[side] = (p->face_u[side] + p->off_u[side]) / 2;
+            p->edge_mm[side] = p->edge_u[side] + corr;
+        }
+    }
+    p->y_mm += delta;
+    p->tref_mv = p->moves;
+    ++p->tape_fixes;
+    return mask;
+}
+/* WP_TAPE_RELATIVE: a straight sideways drive saw the tape at `seen`
+ * (estimate frame). The first such crossing is the reference; a later one
+ * elsewhere is drift since then (the tape does not move). */
+static void tape_relative(WidthProbe *p, unsigned ok, const int32_t mm[2])
+{
+    int32_t seen;
+    if (ok == 3U)
+    {
+        if (iabs(mm[0] - mm[1]) > WP_TAPE_REL_AGREE_MM)
+        {
+            write_log(p, 7, mm[0] - mm[1], mm[0], mm[1], 8 + 128, false);
+            return;
+        }
+        seen = (mm[0] + mm[1]) / 2;
+    }
+    else
+    {
+        seen = mm[ok == 2U ? 1 : 0];
+    }
+    if (!p->tref_ok)
+    {
+        p->tref_ok = 1;
+        p->tref_mm = seen;
+        p->tref_mv = p->moves; /* points measured before stay exactly as measured */
+        write_log(p, 7, 0, seen, seen, 8 + 16, false);
+        return;
+    }
+    int32_t drift = seen - p->tref_mm;
+    if (iabs(drift) > WP_TAPE_REL_MAX_MM)
+    {
+        write_log(p, 7, drift, seen, p->tref_mm, 8 + 32, false);
+        return;
+    }
+    if (iabs(drift) < WP_TAPE_REL_MIN_MM)
+    {
+        write_log(p, 7, drift, seen, p->tref_mm, 8 + 64, false);
+        return;
+    }
+    unsigned mask = rel_shift(p, -drift); /* the estimate ran `drift` ahead of the car */
+    write_log(p, 7, drift, seen, p->tref_mm, 8 + (int32_t)mask, false);
 }
 static void tape_fix(WidthProbe *p, const RobotState *s)
 {
@@ -271,14 +366,43 @@ static void tape_fix(WidthProbe *p, const RobotState *s)
     p->tape_armed = 0;
     int32_t c_end = tape_coord(p, s);
     int32_t span = 0;
+    bool rel_drive = WP_TAPE_RELATIVE && !WP_USE_TAPE && !p->tape_turn;
+    unsigned rel_ok = 0;
+    int32_t rel_mm[2] = {0, 0};
     for (unsigned k = 0; k < 2U; ++k)
     {
         WidthProbeEye *e = &p->eye[k];
+        bool rise_here = e->rise_raw != 0U; /* dark began in this drive */
         if (e->rise_raw)
         {
             e->rise_ir = ir_at(p, e->rise_c, c_end);
             e->rise_ok = 1;
             e->rise_raw = 0;
+        }
+        if (e->fall3)
+        {
+            /* Dark when the drive started, light again during it: the IR left
+             * the tape over its far edge. Dark for longer than any tape
+             * reading: not the tape. */
+            e->fall3 = 0;
+            int32_t f = ir_at(p, e->fall_c, c_end), s0 = ir_at(p, p->tape_c0, c_end);
+            if (rel_drive && iabs(f - s0) <= WP_TAPE_MAX_SPAN_MM)
+            {
+                rel_mm[k] = f - p->drive_dir * p->tape_half_mm;
+                rel_ok |= 1U << k;
+            }
+        }
+        else if (rel_drive && e->phase == 3U && eye_dark(s, k))
+        {
+            /* Dark for the whole of a short drive (field bisection steps are
+             * 1-2 cm): the tape covers both ends, so its middle is within
+             * half a dark width minus half the travel of their midpoint. */
+            int32_t s0 = ir_at(p, p->tape_c0, c_end), e1 = ir_at(p, c_end, c_end);
+            if (iabs(e1 - s0) <= 2 * p->tape_half_mm)
+            {
+                rel_mm[k] = (s0 + e1) / 2;
+                rel_ok |= 1U << k;
+            }
         }
         if (!e->fall_raw) continue;
         e->fall_raw = 0;
@@ -303,7 +427,16 @@ static void tape_fix(WidthProbe *p, const RobotState *s)
         e->mid_ok = 1;
         if (p->tape_turn || e->rise_kind == 0U) p->sweep_used = 1;
         span = one;
+        if (rel_drive && rise_here)
+        {
+            /* A whole crossing in one drive: its middle, and how wide the IR
+             * reads the tape (for far-edge-only crossings). */
+            rel_mm[k] = e->mid_ir;
+            rel_ok |= 1U << k;
+            p->tape_half_mm = (p->tape_half_mm + one / 2 + 1) / 2;
+        }
     }
+    if (rel_ok) tape_relative(p, rel_ok, rel_mm);
     if (!p->seen_dark)
     {
         /* The estimate says the sensors crossed the line but neither went
@@ -329,7 +462,7 @@ static void tape_fix(WidthProbe *p, const RobotState *s)
      * check has passed, take half of it. */
     if (p->sweep_used && !p->cal_ok) delta /= 2;
     p->sweep_used = 0;
-    apply_fix(p, delta, span);
+    apply_fix(p, delta, span, true);
 }
 /* Beam spill past an edge at this face range (beam cone: grows with range). */
 static int32_t spill_mm(int32_t range_mm)
@@ -452,7 +585,14 @@ static WidthProbeState start_drive(WidthProbe *p, const RobotState *s, MotionReq
  * sensor is over the tape centre when y + F sin(phi) + s_k = 0 (s_k its
  * across-car offset, +-15 mm); averaging the two sensors cancels s_k, and
  * averaging a positive and a negative sweep cancels sensor lag. */
-static const int32_t lc_turn_cd[3] = {-WP_LINE_CHECK_CD, 2 * WP_LINE_CHECK_CD, -WP_LINE_CHECK_CD};
+/* Sweep i of the wiggle: -W, +2W, -W. The re-anchor swings wider: after
+ * side 1 the car can be 3-4 cm off the line, and at +-25 deg the far sensor
+ * never fully crosses the tape (sim, 3.3 cm off: one sensor only, rejected). */
+static int32_t lc_turn_cd(const WidthProbe *p, unsigned i)
+{
+    int32_t w = p->reanchor ? WP_REANCHOR_CHECK_CD : WP_LINE_CHECK_CD;
+    return i == 1U ? 2 * w : -w;
+}
 
 static WidthProbeState begin_line_check(WidthProbe *p, uint32_t now)
 {
@@ -516,7 +656,7 @@ static int32_t lc_lateral(const WidthProbe *p, int32_t c, int32_t c_end)
 static void lc_sweep_end(WidthProbe *p, const RobotState *s, unsigned sweep)
 {
     int32_t c_end = s->left_distance_mm - s->right_distance_mm;
-    unsigned dir = lc_turn_cd[sweep] > 0 ? 1U : 0U;
+    unsigned dir = lc_turn_cd(p, sweep) > 0 ? 1U : 0U;
     for (unsigned k = 0; k < 2U; ++k)
     {
         p->lc_dark_sw[k] += p->lc_any[k];
@@ -582,9 +722,21 @@ static WidthProbeState lc_finish(WidthProbe *p, const RobotState *s, MotionReque
         int32_t delta = y_true - p->y_mm;
         int32_t since = (int32_t)(uint8_t)(p->moves - p->fix_mv);
         int32_t limit = WP_TAPE_FIX_BASE_MM + WP_TAPE_FIX_PER_MOVE_MM * (since < 1 ? 1 : since);
+        int32_t span = p->lc_len_n ? p->lc_len_sum / p->lc_len_n : 0;
         if (iabs(delta) > limit) write_log(p, 7, WP_TAPE_REJ_TOO_BIG, delta, limit, 32, true);
-        else apply_fix(p, delta, p->lc_len_n ? p->lc_len_sum / p->lc_len_n : 0);
+        else if (p->reanchor)
+        {
+            /* Before side 2: reset the position only. Side 1 was measured
+             * before the drift (20 Nov) and keeps its edge; no slide learnt. */
+            p->y_mm += delta;
+            p->fix_mv = p->moves;
+            p->dirty = 0;
+            ++p->tape_fixes;
+            write_log(p, 7, delta, p->y_mm, span, 4, false); /* extra 4 = re-anchor */
+        }
+        else apply_fix(p, delta, span, true);
     }
+    p->reanchor = 0;
     if (p->returning)
     {
         enter(p, WP_MEASURE, now);
@@ -607,6 +759,23 @@ static WidthProbeState go_to(WidthProbe *p, const RobotState *s, MotionRequest *
         if (p->lc_mv != p->moves) return begin_line_check(p, now);
     }
     return begin_move(p, s, r, target, now);
+}
+
+/* Re-anchor on the start spot: square up on the face's echo arc first
+ * (WP_REANCHOR_SQUARE), then the tape wiggle. The wiggle turns the IR's
+ * tape crossings into a sideways position assuming the heading is right;
+ * 1 deg wrong is ~2 mm (IR 122 mm ahead), and the sim's drifting car was
+ * 11 deg off here (1 cm wrong). */
+static void rq_begin(WidthProbe *p, unsigned mode, int dir, uint32_t now);
+static WidthProbeState reanchor_check(WidthProbe *p, uint32_t now)
+{
+    if (WP_REANCHOR_SQUARE && WP_REACQ && p->start_ctr_ok)
+    {
+        p->rq_lo_cd = p->rq_hi_cd = 0;
+        rq_begin(p, 3U, 1, now);
+        return WP_REFIND;
+    }
+    return begin_line_check(p, now);
 }
 
 /* ---- Edge search -------------------------------------------------------- */
@@ -722,7 +891,17 @@ static WidthProbeState next_move(WidthProbe *p, const RobotState *s, MotionReque
         {
             p->side = side ^ 1U;
             next = p->face_u[p->side] + WP_COARSE_STEP_MM;
-            return go_to(p, s, r, p->side ? -next : next, now);
+            int32_t target = p->side ? -next : next;
+            /* Re-anchor on the line before the other side (WP_REANCHOR). */
+            if (WP_REANCHOR && !p->lc_dead)
+            {
+                p->pend_target_mm = target;
+                p->reanchor = 1;
+                if (iabs(p->y_mm) <= WP_RECENTRE_TOL_MM) return reanchor_check(p, now);
+                p->recentring = 1;
+                return begin_move(p, s, r, 0, now);
+            }
+            return go_to(p, s, r, target, now);
         }
         p->returning = 1;
         return begin_move(p, s, r, 0, now);
@@ -788,7 +967,7 @@ static void reacq_direction_done(WidthProbe *p)
     /* Closed: a miss came after the last hit (the search starts on a miss,
      * or at the start on the baseline hit). */
     bool closed = p->rq_hits && iabs(p->rq_last_cd) < reach;
-    if (p->rq_mode == 0U)
+    if (p->rq_mode == 0U || p->rq_mode == 3U)
     {
         int32_t end = p->rq_hits ? p->rq_last_cd : 0;
         if (p->rq_dir > 0) p->rq_hi_cd = closed || !p->rq_hits ? end : reach + WP_REACQ_STEP_CD;
@@ -838,8 +1017,24 @@ static void reacq_direction_done(WidthProbe *p)
         if (hi > reach || lo < -reach) p->rq_arc_cd = 0;
         else if (iabs(hi + lo) <= WP_REACQ_STEP_CD) p->rq_arc_cd = hi - lo;
         else p->rq_arc_cd = 2 * longer;
+        /* Middle of the arc, for squaring up again before side 2. A
+         * lopsided arc is fine: the re-anchor measures from the same spot. */
+        p->start_ctr_ok = !(hi > reach || lo < -reach);
+        p->start_ctr_cd = (lo + hi) / 2;
         p->rq_goal_cd = 0; /* stay: the middle of a cut-short arc is not square */
         p->rq_ok = 1;
+        p->rq_phase = 3;
+        return;
+    }
+    if (p->rq_mode == 3U)
+    {
+        /* Back on the start spot before side 2 (WP_REANCHOR_SQUARE): the
+         * face's echo arc should sit where it did at the start. Turn by the
+         * difference; an end not found: stay. */
+        int32_t lo = p->rq_lo_cd, hi = p->rq_hi_cd;
+        bool ok = !(hi > reach || lo < -reach);
+        p->rq_goal_cd = ok ? (lo + hi) / 2 - p->start_ctr_cd : 0;
+        p->rq_ok = ok;
         p->rq_phase = 3;
         return;
     }
@@ -863,6 +1058,14 @@ static WidthProbeState reacq_end(WidthProbe *p, const RobotState *s, MotionReque
         write_log(p, 0, p->rq_lo_cd / 10, p->rq_arc_cd / 10, p->rq_hi_cd / 10, 3, false);
         (void)goal;
         return go_to(p, s, r, WP_COARSE_STEP_MM, now);
+    }
+    if (p->rq_mode == 3U)
+    {
+        /* Squared up (or not) on the start spot: now the tape wiggle. Logged:
+         * turn made, arc middle here and at the start (0.1 deg); off_face =
+         * arc not closed, no turn made. */
+        write_log(p, 0, goal / 10, ((p->rq_lo_cd + p->rq_hi_cd) / 2) / 10, p->start_ctr_cd / 10, 5, !p->rq_ok);
+        return begin_line_check(p, now);
     }
     write_log(p, 0, goal / 10, p->rq_mm, p->face_ref_mm, p->rq_ok ? 1 : 2, !p->rq_ok);
     if (p->rq_ok)
@@ -947,7 +1150,7 @@ static WidthProbeState reacq_step(WidthProbe *p, const RobotState *s, MotionRequ
         p->since_ms = now;
         /* Go on while not found yet (the start already has its hit at 0)
          * or still inside the face's arc. */
-        bool more = hit || (!p->rq_hits && p->rq_mode != 0U);
+        bool more = hit || (!p->rq_hits && (p->rq_mode == 1U || p->rq_mode == 2U));
         if (more && p->rq_k < WP_REACQ_STEPS)
         {
             ++p->rq_k;
@@ -976,6 +1179,7 @@ void width_probe_start(WidthProbe *p, const RobotState *s, uint32_t now)
     p->off_u[0] = p->off_u[1] = -1;
     p->lc_mv = 0xFFU;
     p->slide_dmm = WP_SLIDE_START_DMM;
+    p->tape_half_mm = WP_TAPE_HALF_MM;
     p->odom_permille = WP_ODOM_PERMILLE;
     p->turn90_ddeg = turn90 >= WP_TURN_90_MIN_DDEG && turn90 <= WP_TURN_90_MAX_DDEG ? turn90 : WP_TURN_90_DDEG;
     p->start_ms = now;
@@ -1131,6 +1335,7 @@ WidthProbeState width_probe_step(WidthProbe *p, const RobotState *s, MotionReque
         if (p->then_measure)
         {
             /* Back on the line: measure where it really is first. */
+            if (p->reanchor) return reanchor_check(p, now);
             if (WP_RECENTRE && (p->recentring || p->returning)) return begin_line_check(p, now);
             enter(p, WP_MEASURE, now);
             break;
@@ -1176,7 +1381,7 @@ WidthProbeState width_probe_step(WidthProbe *p, const RobotState *s, MotionReque
                 break;
             }
             lc_sweep_start(p, s);
-            command_turn(p, r, lc_turn_cd[p->lc_phase]);
+            command_turn(p, r, lc_turn_cd(p, p->lc_phase));
             p->lc_phase |= 0x80U;
             p->since_ms = now;
             break;
