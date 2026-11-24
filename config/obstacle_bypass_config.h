@@ -112,6 +112,15 @@
 #define BP_LINE_EXTRA_MM 150    /* keep driving this far past it... */
 #define BP_LINE_EXTRA_PERCENT 50 /* ...plus this share of it, before giving up */
 #define BP_LINE_CONFIRM_TICKS 2U /* consecutive 20 ms dark readings for a sensor to count */
+/* 24 Nov 14:56: the way in ended 40.8 cm in without reading the tape (window
+ * 17.1 cm + extra) and the bypass stopped. Once the box is cleared, keep
+ * driving straight in until an IR reads the tape, however far: no window,
+ * no bypass timeout. Each drive is one more BP_LINE_SEEK_CHUNK_MM leg. The
+ * robot's own safety stop still guards the front. 0 = old window. */
+#ifndef BP_LINE_SEEK_FOREVER
+#define BP_LINE_SEEK_FOREVER 1
+#endif
+#define BP_LINE_SEEK_CHUNK_MM 300
 /* Crossing angle from the two IR sensors: they sit 2 x 15 mm apart across
  * the car, so on a path at angle A to the tape one goes dark 30 / tan(A)
  * before the other (0 when square, 5 mm at 80 deg, the way in). Which one is first gives

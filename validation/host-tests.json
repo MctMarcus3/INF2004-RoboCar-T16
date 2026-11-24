@@ -1,321 +1,328 @@
 {
-  "utc": "2026-11-19T11:14:42.465849+00:00",
-  "native_programs": 43,
+  "utc": "2026-11-24T14:19:36.193002+00:00",
+  "native_programs": 44,
   "python_programs": 9,
   "all_passed": false,
   "results": [
     {
       "test": "test_control_cadence",
       "exit_code": 0,
-      "elapsed_seconds": 0.296,
+      "elapsed_seconds": 0.003,
       "output": "Timing: configured tick sustains modeled10ms/20ms releases across15 phases with3.5ms work; former10ms tick loses releases. Relative-delay model only, hardware timing unverified.\n",
       "passed": true
     },
     {
       "test": "test_oled_preemption",
       "exit_code": 0,
-      "elapsed_seconds": 0.291,
+      "elapsed_seconds": 0.004,
       "output": "OLED: real frame transfer leaves dispatch enabled, permits simulated higher-priority releases during bytes, yields at all8 page boundaries; no hardware timing claim.\n",
       "passed": true
     },
     {
       "test": "test_lsm303_driver",
       "exit_code": 0,
-      "elapsed_seconds": 0.322,
+      "elapsed_seconds": 0.002,
       "output": "LSM303 driver: real init/register writes, endian/axis/scaling, invalid magnetic output, I2C/short transfer failures and cleanup passed (I2C simulated).\n",
       "passed": true
     },
     {
       "test": "test_robot_diagnostics",
       "exit_code": 0,
-      "elapsed_seconds": 0.292,
+      "elapsed_seconds": 0.008,
       "output": "Diagnostics: C/Python golden, checked ranges, nonblocking trylock, bounded32-frame queue, stale/wrap handling, three concurrent sensor producers and saturating loss counters passed.\n",
       "passed": true
     },
     {
       "test": "test_diagnostic_scan",
       "exit_code": -1,
-      "elapsed_seconds": 0.002,
-      "output": "[Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_diagnostic_scan'",
+      "elapsed_seconds": 0.001,
+      "output": "[Errno 2] No such file or directory: '/Users/bettina/Downloads/INF2004 Project NEW/INF2004-RoboCar-T16/tests/test_diagnostic_scan'",
       "passed": false
     },
     {
       "test": "test_mqtt_manual",
       "exit_code": 0,
-      "elapsed_seconds": 0.269,
+      "elapsed_seconds": 0.002,
       "output": "Remote bench ARM: stopped/healthy, GP21 interlock, bounded clock skew, watchdog and separate link-stop outcomes passed.\nMQTT manual: C/Python golden, local permission, fixed directions, sequence/time wrap, stale/replayed/malformed/session rejection, STOP and sender-based 500ms lease passed.\n",
       "passed": true
     },
     {
       "test": "test_manual_assessment",
       "exit_code": 0,
-      "elapsed_seconds": 0.324,
+      "elapsed_seconds": 0.002,
       "output": "Assessment firmware: manual MQTT command API disabled.\n",
       "passed": true
     },
     {
       "test": "test_sonar_gate",
       "exit_code": -1,
-      "elapsed_seconds": 0.004,
-      "output": "[Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_sonar_gate'",
+      "elapsed_seconds": 0.001,
+      "output": "[Errno 2] No such file or directory: '/Users/bettina/Downloads/INF2004 Project NEW/INF2004-RoboCar-T16/tests/test_sonar_gate'",
       "passed": false
     },
     {
       "test": "test_navigation_integration",
       "exit_code": -1,
-      "elapsed_seconds": 0.002,
-      "output": "[Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_navigation_integration'",
+      "elapsed_seconds": 0.001,
+      "output": "[Errno 2] No such file or directory: '/Users/bettina/Downloads/INF2004 Project NEW/INF2004-RoboCar-T16/tests/test_navigation_integration'",
       "passed": false
     },
     {
       "test": "test_barcode_capture",
       "exit_code": -6,
-      "elapsed_seconds": 0.303,
+      "elapsed_seconds": 0.002,
       "output": "Assertion failed: (barcode_poll(&code) && code == 'A'), function main, file test_barcode_capture.c, line 43.\n",
       "passed": false
     },
     {
       "test": "test_config_record",
       "exit_code": 0,
-      "elapsed_seconds": 0.309,
+      "elapsed_seconds": 0.002,
       "output": "Config records: torn writes, bit corruption, generation wrap, binary zeros and bounded sizes passed.\n",
       "passed": true
     },
     {
       "test": "test_runtime_profile",
       "exit_code": 0,
-      "elapsed_seconds": 0.31,
+      "elapsed_seconds": 0.002,
       "output": "Runtime profile: bounded transactional parsing, invalid inputs and credential preservation passed; profile=504 bytes.\n",
       "passed": true
     },
     {
       "test": "test_full_protocol",
       "exit_code": 0,
-      "elapsed_seconds": 0.308,
+      "elapsed_seconds": 0.002,
       "output": "Full protocol: unchanged105-byte prefix, 1075-bit/135-byte feature golden, cross-core20ms age-skew, heartbeat and semantic range rejection passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy1_bridge",
       "exit_code": 0,
-      "elapsed_seconds": 0.281,
+      "elapsed_seconds": 0.002,
       "output": "Buddy1 bridge: saved boot profile, bounded USB, malformed/overflow recovery, binary zero, diagnostic ownership and concurrent snapshots passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy1_network",
       "exit_code": 0,
-      "elapsed_seconds": 0.273,
+      "elapsed_seconds": 0.002,
       "output": "Buddy1 network: owner callbacks, binary LWT/telemetry, bounded commands, stale snapshots, bounded cross-core skew/preemption, heartbeat/full-frame pressure/retry, profile switch, DNS generation, timeout/backoff passed (mock transport).\n",
       "passed": true
     },
     {
       "test": "test_buddy1_network_manual",
       "exit_code": 0,
-      "elapsed_seconds": 0.291,
+      "elapsed_seconds": 0.019,
       "output": "Buddy1 network: owner callbacks, binary LWT/telemetry, bounded commands, stale snapshots, bounded cross-core skew/preemption, heartbeat/full-frame pressure/retry, profile switch, DNS generation, timeout/backoff passed (mock transport).\n",
       "passed": true
     },
     {
       "test": "test_offline_test",
       "exit_code": 0,
-      "elapsed_seconds": 0.285,
+      "elapsed_seconds": 0.026,
       "output": "Offline test: readiness/delay, timed stop, faults, no re-arm and clock wrap passed.\n",
       "passed": true
     },
     {
       "test": "test_wifi_retry",
       "exit_code": 0,
-      "elapsed_seconds": 0.287,
+      "elapsed_seconds": 0.007,
       "output": "Wi-Fi retries: startup failure, DHCP timeout/late lease, link/lease loss, backoff and clock wrap passed.\n",
       "passed": true
     },
     {
       "test": "test_encoder",
       "exit_code": 0,
-      "elapsed_seconds": 0.277,
+      "elapsed_seconds": 0.002,
       "output": "Encoder: x4 forward/reverse, polarity, invalid edges, wrap and calibrated speed passed.\n",
       "passed": true
     },
     {
       "test": "test_fixed_math",
       "exit_code": 0,
-      "elapsed_seconds": 0.341,
+      "elapsed_seconds": 0.008,
       "output": "Fixed maths: 36001 angle references, max 0.00 centidegrees, trig error 0.00003059; integer sqrt passed.\n",
       "passed": true
     },
     {
       "test": "test_imu_numeric",
       "exit_code": 0,
-      "elapsed_seconds": 0.353,
+      "elapsed_seconds": 0.025,
       "output": "IMU 3D references: 107100 orientations, max error pitch=6 roll=11 heading=35 centidegrees.\n",
       "passed": true
     },
     {
       "test": "test_robot_protocol",
       "exit_code": 0,
-      "elapsed_seconds": 0.301,
+      "elapsed_seconds": 0.003,
       "output": "Vehicle protocol: golden202-bit legacy frame, all65536 two-byte words, 9901 rates, 273 mappings, 238 auto-scan settings and calibration opcode; RobotState=296 bytes.\n",
       "passed": true
     },
     {
       "test": "test_motion_feedback",
       "exit_code": -6,
-      "elapsed_seconds": 0.28,
+      "elapsed_seconds": 0.002,
       "output": "Assertion failed: ((bool)state->encoder_valid == valid), function expect_valid, file test_motion_feedback.c, line 70.\n",
       "passed": false
     },
     {
       "test": "test_speed_loop",
       "exit_code": 0,
-      "elapsed_seconds": 0.338,
+      "elapsed_seconds": 0.002,
       "output": "Wheel regulation: unequal simulated motors converge to 15 cm/s using different PWM commands.\n",
       "passed": true
     },
     {
       "test": "test_mqtt_receive",
       "exit_code": 0,
-      "elapsed_seconds": 0.303,
+      "elapsed_seconds": 0.002,
       "output": "MQTT receive: every split, coalesced packets, embedded-zero STOP and malformed lengths passed.\n",
       "passed": true
     },
     {
       "test": "test_pid",
       "exit_code": 0,
-      "elapsed_seconds": 0.307,
+      "elapsed_seconds": 0.002,
       "output": "Fixed PID: timing, small integral, saturation recovery, limits and overflow bounds passed.\n",
       "passed": true
     },
     {
       "test": "test_robot_state",
       "exit_code": 0,
-      "elapsed_seconds": 0.273,
+      "elapsed_seconds": 0.003,
       "output": "Marcus shared state: stopped startup and coherent concurrent reads passed (host mutex model).\n",
       "passed": true
     },
     {
       "test": "test_imu_monitor",
       "exit_code": 0,
-      "elapsed_seconds": 0.279,
+      "elapsed_seconds": 0.019,
       "output": "All imu_monitor tests passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy4_codec",
       "exit_code": 0,
-      "elapsed_seconds": 0.374,
+      "elapsed_seconds": 0.027,
       "output": "Buddy4 codec: exhaustive pitch bounds, all byte codes, freshness and wire vectors passed.\n",
       "passed": true
     },
     {
       "test": "test_robot_shared",
       "exit_code": 0,
-      "elapsed_seconds": 0.313,
+      "elapsed_seconds": 0.01,
       "output": "Shared state: four-thread stress, coherent snapshots, fault ownership and stale recovery passed (host mutex model).\n",
       "passed": true
     },
     {
       "test": "test_mqtt_publish",
       "exit_code": 0,
-      "elapsed_seconds": 0.29,
+      "elapsed_seconds": 0.002,
       "output": "MQTT QoS0 framing: embedded zeros, two-byte lengths and bounds passed.\n",
       "passed": true
     },
     {
       "test": "test_buddy4_runtime",
       "exit_code": 0,
-      "elapsed_seconds": 0.435,
+      "elapsed_seconds": 0.003,
       "output": "Runtime: deterministic cyclic releases, overrun coalescing, calibration, active crossing publication, single cancellation, read fault, recovery and timer-wrap path passed (simulated kernel).\n",
       "passed": true
     },
     {
       "test": "buddy4_layout_report",
       "exit_code": 0,
-      "elapsed_seconds": 0.293,
+      "elapsed_seconds": 0.002,
       "output": "Host sizeof buddy4_report_t=48 snapshot=72 sample=56 monitor=264 runtime=488\nLegacy standalone IMU codec=8 bytes; active full-system binary frame=135 bytes.\nRobotState=296 PIDController=8 PIDConfig=16 EncoderCounter=8; legacy vehicle codec=26 bytes.\nBuddy4 private elapsed timer=26 meaningful bits; local error latch=1 bit; wire schema unchanged.\nHost ABI sizes are not RP2040 linked RAM; runtime adds stacks/mutex/diagnostics.\n",
       "passed": true
     },
     {
       "test": "test_imu_recalibration",
       "exit_code": 0,
-      "elapsed_seconds": 0.277,
+      "elapsed_seconds": 0.004,
       "output": "IMU recalibration: queued/busy, 200-sample success, invalid publication/recovery, pose/spread/read/timeout failures into recoverable ERROR, gated dashboard recovery with re-initialization, recoverable unsafe cancellation and retained old biases passed (simulated).\n",
       "passed": true
     },
     {
       "test": "test_manual_actuation",
       "exit_code": 0,
-      "elapsed_seconds": 0.284,
+      "elapsed_seconds": 0.002,
       "output": "Manual actuator pipeline: binary ARM/all directions/HOLD/STOP, signed wheel targets, capped breakaway duty and normal gains after rotation, stopped acknowledgement, lease/network/range-loss zero output passed (time/feedback/MMIO simulated; no robot).\n",
       "passed": true
     },
     {
       "test": "test_servo_output",
       "exit_code": 0,
-      "elapsed_seconds": 0.301,
+      "elapsed_seconds": 0.002,
       "output": "Servo: real GP12/PWM6 MMIO, 125MHz/50Hz setup, 1111..1777us corrected scan commands, angle/pulse bounds and mux/config/compare/pad failures passed; register evidence only, no physical PWM/servo measurement.\n",
       "passed": true
     },
     {
       "test": "test_scan_scheduler",
       "exit_code": 0,
-      "elapsed_seconds": 0.288,
+      "elapsed_seconds": 0.002,
       "output": "Auto scan scheduler: 2s default interval, bounded configuration, no overlap or catch-up queue, 600ms recenter/forward phase hold, all local ownership/readiness pauses, explicit disable and uint32 deadline wrap passed (synthetic clock only).\n",
       "passed": true
     },
     {
       "test": "test_motor_output",
       "exit_code": 0,
-      "elapsed_seconds": 0.289,
+      "elapsed_seconds": 0.003,
       "output": "Motor MMIO: disarmed initialization, physical left=M2/PWM5, right=M1/PWM4, encoder pairing, 58081 signed/saturated requests and STOP passed; no physical motion tested.\n",
       "passed": true
     },
     {
       "test": "test_line_follow_test",
       "exit_code": -1,
-      "elapsed_seconds": 0.002,
-      "output": "[Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_line_follow_test'",
+      "elapsed_seconds": 0.001,
+      "output": "[Errno 2] No such file or directory: '/Users/bettina/Downloads/INF2004 Project NEW/INF2004-RoboCar-T16/tests/test_line_follow_test'",
       "passed": false
     },
     {
       "test": "test_obstacle_profiling",
       "exit_code": 0,
-      "elapsed_seconds": 0.292,
+      "elapsed_seconds": 0.002,
       "output": "Stage 3: independent flat-face width reference at 60 distances, tentative no-background edges, nearest surface, missing/reserved echoes, scan limits, fine fallback and no physical-width/clearance claims passed.\n",
       "passed": true
     },
     {
       "test": "test_b4_overturn",
       "exit_code": 0,
-      "elapsed_seconds": 0.679,
+      "elapsed_seconds": 0.356,
       "output": "b4_overturn prototype (SYNTHETIC traces, experiment parameters only)\n  cosine precompute: max |fx - libm| = 1 Q15 units over 1..17999 cd\n  upright                            -> safe, pose 1\n  sideways roll +90                  -> UNSAFE, pose 3\n  sideways roll -90                  -> UNSAFE, pose 3\n  upside down                        -> UNSAFE, pose 6\n  tail down / nose up (pitch +90)    -> UNSAFE, pose 4\n  nose down (pitch -90)              -> UNSAFE, pose 5\n  pitch +90 with arbitrary roll      -> UNSAFE, pose 4\n  pitch -90 with arbitrary roll      -> UNSAFE, pose 5\n  sphere sweep: 44286 pose/threshold cases, 0 decision mismatches outside +/-0.5 deg of the limit; diagnostic tilt max error 7 cd\n  band +/- 50 mg: alpha_max 17.8 deg; enter 19 deg -> 0/2408 sustained horizontal cases trigger; enter 16 deg -> 1 horizontal cases trigger\n  band +/-100 mg: alpha_max 24.6 deg; enter 26 deg -> 0/2408 sustained horizontal cases trigger; enter 22 deg -> 2 horizontal cases trigger\n  band +/-200 mg: alpha_max 33.6 deg; enter 35 deg -> 0/2408 sustained horizontal cases trigger; enter 31 deg -> 2 horizontal cases trigger\n  band +/-300 mg: alpha_max 39.7 deg; enter 41 deg -> 0/2408 sustained horizontal cases trigger; enter 37 deg -> 3 horizontal cases trigger\n  100 ms combined accelerations, enter 30 deg, band 300, hold   0 ms: 117/441 cases trigger\n  100 ms combined accelerations, enter 30 deg, band 300, hold 150 ms: 0/441 cases trigger\n  400 random-direction 1.5-4 g impacts (10-50 ms) while upright, enter 30 deg, band 300, hold  0 ms: 23 events\n  400 random-direction 1.5-4 g impacts (10-50 ms) while upright, enter 30 deg, band 300, hold 60 ms: 0 events\n  invalid/stale/rejection: alternate-invalid latch at 260 ms; >max_gap gap -> UNCONFIRMED; latched state survives 3 s stale; duplicate/old timestamps rejected unchanged\n\n  SWEEP (synthetic): FP = overturn events over 5 two-wheel + 5 one-wheel crossings per peak,\n  level vibration/accel and 1.5 g jolts. Latency = ms from reaching the final pose at rest (from\n  crossing the enter limit). '-' = not detected.\n  enter hold band | FP(2w 6/10/15/20/25) FP(1w 6/10/15/20/25) FPlvl FPjolt | side inverted nose-down tail-down tilt50 slow-side\n    20    0  100 | 0/0/0/5/5            0/0/0/5/5                0      0 |    0(   0)    0(  10)    0(   0)    0(   0)    0(   0)    0(   0)\n    20    0  200 | 0/0/0/5/5            0/0/0/5/5                0      0 |    0(   0)    0(  10)    0(   0)    0(   0)    0(   0)    0(   0)\n    20    0  300 | 0/0/0/5/5            0/0/0/5/5                0      0 |    0(   0)    0(  10)    0(   0)    0(   0)    0(   0)    0(   0)\n    20  100  100 | 0/0/0/0/5            0/0/0/0/5                0      0 |    0( 100)    0( 110)    0( 100)    0( 100)    0( 100)    0( 100)\n    20  100  200 | 0/0/0/0/5            0/0/0/0/5                0      0 |    0( 100)    0( 110)    0( 100)    0( 100)    0( 100)    0( 100)\n    20  100  300 | 0/0/0/0/5            0/0/0/0/5                0      0 |    0( 100)    0( 110)    0( 100)    0( 100)    0( 100)    0( 100)\n    20  250  100 | 0/0/0/0/2            0/0/0/0/5                0      0 |    0( 250)    0( 260)    0( 250)    0( 250)   20( 250)    0( 250)\n    20  250  200 | 0/0/0/0/1            0/0/0/0/5                0      0 |    0( 250)    0( 260)    0( 250)    0( 250)   20( 250)    0( 250)\n    20  250  300 | 0/0/0/0/1            0/0/0/0/5                0      0 |    0( 250)    0( 260)    0( 250)    0( 250)   20( 250)    0( 250)\n    20  500  100 | 0/0/0/0/0            0/0/0/0/5                0      0 |  210( 500)    0( 510)  210( 500)  210( 500)  270( 500)    0( 500)\n    20  500  200 | 0/0/0/0/0            0/0/0/0/5                0      0 |  210( 500)    0( 510)  210( 500)  210( 500)  270( 500)    0( 500)\n    20  500  300 | 0/0/0/0/0            0/0/0/0/4                0      0 |  210( 500)    0( 510)  210( 500)  210( 500)  270( 500)    0( 500)\n    30    0  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    30    0  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    30    0  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    30  100  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    30  100  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    30  100  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    30  250  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 260)    0( 250)    0( 260)    0( 260)   70( 250)    0( 250)\n    30  250  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 260)    0( 250)    0( 260)    0( 260)   70( 250)    0( 250)\n    30  250  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 260)    0( 250)    0( 260)    0( 260)   70( 250)    0( 250)\n    30  500  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |  240( 500)    0( 510)  240( 500)  240( 500)  320( 500)    0( 500)\n    30  500  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |  240( 500)    0( 510)  240( 500)  240( 500)  320( 500)    0( 500)\n    30  500  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |  240( 500)    0( 510)  240( 500)  240( 500)  320( 500)    0( 500)\n    45    0  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    45    0  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    45    0  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)    0(   0)\n    45  100  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    45  100  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    45  100  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)    0( 100)\n    45  250  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |   30( 250)    0( 250)   30( 250)   30( 250)  150( 250)    0( 250)\n    45  250  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |   30( 250)    0( 250)   30( 250)   30( 250)  150( 250)    0( 250)\n    45  250  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |   30( 250)    0( 250)   30( 250)   30( 250)  150( 250)    0( 250)\n    45  500  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |  280( 500)   30( 500)  280( 500)  280( 500)  400( 500)    0( 500)\n    45  500  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |  280( 500)   30( 500)  280( 500)  280( 500)  400( 500)    0( 500)\n    45  500  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |  280( 500)   30( 500)  280( 500)  280( 500)  400( 500)    0( 500)\n    60    0  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    60    0  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    60    0  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    60  100  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    60  100  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    60  100  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    60  250  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |   60( 250)    0( 250)   60( 250)   60( 250)         -    0( 250)\n    60  250  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |   60( 250)    0( 250)   60( 250)   60( 250)         -    0( 250)\n    60  250  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |   60( 250)    0( 250)   60( 250)   60( 250)         -    0( 250)\n    60  500  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |  310( 500)   60( 500)  310( 500)  310( 500)         -    0( 500)\n    60  500  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |  310( 500)   60( 500)  310( 500)  310( 500)         -    0( 500)\n    60  500  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |  310( 500)   60( 500)  310( 500)  310( 500)         -    0( 500)\n    75    0  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    75    0  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    75    0  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0(   0)    0(   0)    0(   0)    0(   0)         -    0(   0)\n    75  100  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    75  100  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    75  100  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |    0( 100)    0( 100)    0( 100)    0( 100)         -    0( 100)\n    75  250  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |  100( 250)    0( 250)  100( 250)  100( 250)         -    0( 250)\n    75  250  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |  100( 250)    0( 250)  100( 250)  100( 250)         -    0( 250)\n    75  250  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |  100( 250)    0( 250)  100( 250)  100( 250)         -    0( 250)\n    75  500  100 | 0/0/0/0/0            0/0/0/0/0                0      0 |  350( 500)   90( 500)  350( 500)  350( 500)         -    0( 500)\n    75  500  200 | 0/0/0/0/0            0/0/0/0/0                0      0 |  350( 500)   90( 500)  350( 500)  350( 500)         -    0( 500)\n    75  500  300 | 0/0/0/0/0            0/0/0/0/0                0      0 |  350( 500)   90( 500)  350( 500)  350( 500)         -    0( 500)\nPASS b4_overturn prototype: 101437 checks\n",
       "passed": true
     },
     {
       "test": "test_b4_overturn_isolation",
       "exit_code": 0,
-      "elapsed_seconds": 0.315,
+      "elapsed_seconds": 0.004,
       "output": "Isolation: 1085 samples (1069 accepted, 16 rejected by the monitor); monitor state byte-identical with and without the guard after every sample; adapter magnitude/vector mismatches 0/0; guard events 1 (tip-over), final safe; monitor bias 37/-24/31 mg (synthetic 37/-24/31)\n",
       "passed": true
     },
     {
       "test": "test_width_probe",
       "exit_code": 0,
-      "elapsed_seconds": 0.311,
-      "output": "118 mm centred                     state 7 reason 1 width  117 mm (true  118) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n125 mm off-centre                  state 7 reason 1 width  117 mm (true  125) moves 18  end (0, 1) mm\n    turn command for 90 deg: 830 (start 830), nearest face 220 mm\n215 mm centred                     state 7 reason 1 width  211 mm (true  215) moves 18  end (0, 0) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, sonar at its corner        state 7 reason 1 width  157 mm (true  162) moves 17  end (0, 3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, sonar at other corner      state 7 reason 1 width  157 mm (true  162) moves 17  end (0, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm centred, edges              state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n    edges 85 / 75 mm\n162 mm, probing at 180 mm          state 7 reason 1 width  159 mm (true  162) moves 24  end (1, 5) mm\n    turn command for 90 deg: 830 (start 830), nearest face 178 mm\n162 mm, probing at 225 mm          state 7 reason 1 width  160 mm (true  162) moves 20  end (31, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 194 mm\n118 mm, other turn sign            state 7 reason 1 width  117 mm (true  118) moves 20  end (0, -2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n118 mm, turn slip 800/1000, first run: state 7 reason 1 width 117, learned 1104\n118 mm, turn slip 800/1000, run 2  state 7 reason 1 width  117 mm (true  118) moves 20  end (7, 5) mm\n    turn command for 90 deg: 1104 (start 830), nearest face 173 mm\n118 mm, turn slip 950/1000, first run: state 7 reason 1 width 119, learned 935\n118 mm, turn slip 950/1000, run 2  state 7 reason 1 width  114 mm (true  118) moves 20  end (26, 2) mm\n    turn command for 90 deg: 935 (start 830), nearest face 175 mm\n118 mm, turn slip 1200/1000, first run: state 7 reason 1 width 114, learned 782\n118 mm, turn slip 1200/1000, run 2 state 7 reason 1 width  120 mm (true  118) moves 20  end (-7, 1) mm\n    turn command for 90 deg: 760 (start 830), nearest face 199 mm\n118 mm, turn slip 1350/1000, first run: state 7 reason 1 width 113, learned 683\n118 mm, turn slip 1350/1000, run 2 state 7 reason 1 width  112 mm (true  118) moves 20  end (-18, 4) mm\n    turn command for 90 deg: 683 (start 830), nearest face 196 mm\n118 mm, no compass                 state 7 reason 1 width  117 mm (true  118) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, uneven turns 4 deg/step, noisy state 7 reason 1 width  160 mm (true  162) moves 22  end (-30, -2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, 73 deg turns, first run, seed 1 state 7 reason 1 width  156 mm (true  162) moves 24  end (19, 0) mm\n    turn command for 90 deg: 994 (start 830), nearest face 167 mm\n162 mm, 73 deg turns, first run, seed 2 state 7 reason 1 width  163 mm (true  162) moves 22  end (17, 0) mm\n    turn command for 90 deg: 994 (start 830), nearest face 156 mm\n162 mm, 73 deg turns, first run, seed 3 state 7 reason 1 width  156 mm (true  162) moves 24  end (19, 0) mm\n    turn command for 90 deg: 994 (start 830), nearest face 167 mm\n162 mm, short + uneven turns, weak compass state 7 reason 1 width  162 mm (true  162) moves 22  end (17, -10) mm\n    turn command for 90 deg: 939 (start 830), nearest face 155 mm\ncrooked turn back: state 8 reason 7 width 0\n162 mm, compass scale 0/1000       state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, compass scale 300/1000     state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n118 mm, open background            state 7 reason 1 width  117 mm (true  118) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, noisy sonar, seed 1        state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, noisy sonar, seed 2        state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, noisy sonar, seed 3        state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, noisy sonar, seed 4        state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, noisy sonar, seed 5        state 7 reason 1 width  160 mm (true  162) moves 20  end (11, 2) mm\n    turn command for 90 deg: 822 (start 830), nearest face 190 mm\n162 mm, noisy sonar, seed 6        state 7 reason 1 width  160 mm (true  162) moves 20  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n162 mm, start 250 mm, noisy        state 7 reason 1 width  160 mm (true  162) moves 20  end (50, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n    approach: 1 drives, nearest face 199 mm, probe range 200 mm\n162 mm, start 400 mm, noisy        state 7 reason 1 width  160 mm (true  162) moves 20  end (200, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n    approach: 2 drives, nearest face 199 mm, probe range 210 mm\n162 mm, start 600 mm, noisy        state 7 reason 1 width  160 mm (true  162) moves 20  end (400, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n    approach: 2 drives, nearest face 199 mm, probe range 200 mm\n162 mm, start 790 mm, noisy        state 7 reason 1 width  156 mm (true  162) moves 24  end (595, 3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 194 mm\n    approach: 3 drives, nearest face 194 mm, probe range 200 mm\n162 mm, start 790, odometry 15% off state 7 reason 1 width  157 mm (true  162) moves 20  end (607, 4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 182 mm\n    self-calibrated odometry 1004/1000 (measured 1)\n162 mm, start 790, odometry 12% long, noisy state 7 reason 1 width  151 mm (true  162) moves 22  end (585, 3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 204 mm\n11.5 cm, slide 6 mm/move toward side 1, tape on : state 7 width 115 edges 58 / 57 (true 58 / 57) fixes 11 end y 0 mm\n11.5 cm, slide 6 mm/move toward side 1, tape off: state 7 width 203 edges 26 / 177 (true 58 / 57) fixes 0 end y -138 mm\nslide -3000 um/turn, box 57+58: state 7 width 115 edges 58 / 57 (true 58 / 57) fixes 11 end y 0\nslide -3000 um/turn, box 30+85: state 7 width 110 edges 85 / 25 (true 85 / 30) fixes 10 end y 2\nslide -3000 um/turn, box 85+30: state 7 width 115 edges 31 / 84 (true 30 / 85) fixes 10 end y 3\nslide -3000 um/turn, box 81+81: state 7 width 161 edges 85 / 76 (true 81 / 81) fixes 12 end y 4\nslide -3000 um/turn, box 150+150: state 7 width 296 edges 146 / 150 (true 150 / 150) fixes 9 end y 2\nslide +3000 um/turn, box 57+58: state 7 width 120 edges 62 / 58 (true 58 / 57) fixes 11 end y 6\nslide +3000 um/turn, box 30+85: state 7 width 107 edges 82 / 25 (true 85 / 30) fixes 10 end y 4\nslide +3000 um/turn, box 85+30: state 7 width 116 edges 32 / 84 (true 30 / 85) fixes 11 end y 5\nslide +3000 um/turn, box 81+81: state 7 width 166 edges 82 / 84 (true 81 / 81) fixes 11 end y 5\nslide +3000 um/turn, box 150+150: state 7 width 305 edges 154 / 151 (true 150 / 150) fixes 9 end y 1\nslide -5000 um/turn, box 57+58: state 7 width 117 edges 60 / 57 (true 58 / 57) fixes 10 end y 1\nslide -5000 um/turn, box 30+85: state 7 width 112 edges 86 / 26 (true 85 / 30) fixes 10 end y 2\nslide -5000 um/turn, box 85+30: state 7 width 113 edges 29 / 84 (true 30 / 85) fixes 10 end y 2\nslide -5000 um/turn, box 81+81: state 7 width 162 edges 86 / 76 (true 81 / 81) fixes 12 end y 3\nslide -5000 um/turn, box 150+150: state 7 width 296 edges 146 / 150 (true 150 / 150) fixes 9 end y 4\nslide +5000 um/turn, box 57+58: state 7 width 118 edges 61 / 57 (true 58 / 57) fixes 12 end y 4\nslide +5000 um/turn, box 30+85: state 7 width 114 edges 88 / 26 (true 85 / 30) fixes 11 end y 6\nslide +5000 um/turn, box 85+30: state 7 width 112 edges 29 / 83 (true 30 / 85) fixes 11 end y 5\nslide +5000 um/turn, box 81+81: state 7 width 166 edges 82 / 84 (true 81 / 81) fixes 12 end y 3\nslide +5000 um/turn, box 150+150: state 7 width 304 edges 156 / 148 (true 150 / 150) fixes 9 end y -4\nwidth sweep  60 mm, offset  +0: state 7 reason 1 width   52  edges   26 /   26 (true 30 / 30)\nwidth sweep  60 mm, offset +40: state 7 reason 1 width   51  edges  -14 /   65 (true -10 / 70)\nwidth sweep  60 mm, offset -40: state 7 reason 1 width   57  edges   71 /  -14 (true 70 / -10)\nwidth sweep  80 mm, offset  +0: state 7 reason 1 width   72  edges   36 /   36 (true 40 / 40)\nwidth sweep  80 mm, offset +40: state 7 reason 1 width   76  edges   -2 /   78 (true 0 / 80)\nwidth sweep  80 mm, offset -40: state 7 reason 1 width   81  edges   85 /   -4 (true 80 / 0)\nwidth sweep 100 mm, offset  +0: state 7 reason 1 width   90  edges   45 /   45 (true 50 / 50)\nwidth sweep 100 mm, offset +40: state 7 reason 1 width   91  edges    6 /   85 (true 10 / 90)\nwidth sweep 100 mm, offset -40: state 7 reason 1 width   92  edges   85 /    7 (true 90 / 10)\nwidth sweep 120 mm, offset  +0: state 7 reason 1 width  117  edges   58 /   59 (true 60 / 60)\nwidth sweep 120 mm, offset +40: state 7 reason 1 width  113  edges   16 /   97 (true 20 / 100)\nwidth sweep 120 mm, offset -40: state 7 reason 1 width  113  edges   95 /   18 (true 100 / 20)\nwidth sweep 162 mm, offset  +0: state 7 reason 1 width  160  edges   85 /   75 (true 81 / 81)\nwidth sweep 162 mm, offset +40: state 7 reason 1 width  155  edges   36 /  119 (true 41 / 121)\nwidth sweep 162 mm, offset -40: state 7 reason 1 width  156  edges  118 /   38 (true 121 / 41)\nwidth sweep 200 mm, offset  +0: state 7 reason 1 width  191  edges   95 /   96 (true 100 / 100)\nwidth sweep 200 mm, offset +40: state 7 reason 1 width  196  edges   58 /  138 (true 60 / 140)\nwidth sweep 200 mm, offset -40: state 7 reason 1 width  193  edges  137 /   56 (true 140 / 60)\nwidth sweep 250 mm, offset  +0: state 7 reason 1 width  252  edges  126 /  126 (true 125 / 125)\nwidth sweep 250 mm, offset +40: state 7 reason 1 width  253  edges   85 /  168 (true 85 / 165)\nwidth sweep 250 mm, offset -40: state 7 reason 1 width  250  edges  165 /   85 (true 165 / 85)\nwidth sweep 300 mm, offset  +0: state 7 reason 1 width  289  edges  145 /  144 (true 150 / 150)\nwidth sweep 300 mm, offset +40: state 7 reason 1 width  297  edges  112 /  185 (true 110 / 190)\nwidth sweep 300 mm, offset -40: state 7 reason 1 width  291  edges  185 /  106 (true 190 / 110)\nwidth sweep 350 mm, offset  +0: state 7 reason 1 width  344  edges  171 /  173 (true 175 / 175)\nwidth sweep 350 mm, offset +40: state 7 reason 1 width  351  edges  137 /  214 (true 135 / 215)\nwidth sweep 350 mm, offset -40: state 7 reason 1 width  345  edges  213 /  132 (true 215 / 135)\nwidth sweep 400 mm, offset  +0: state 7 reason 1 width  398  edges  198 /  200 (true 200 / 200)\nwidth sweep 400 mm, offset +40: state 7 reason 1 width  398  edges  158 /  240 (true 160 / 240)\nwidth sweep 400 mm, offset -40: state 7 reason 1 width  399  edges  239 /  160 (true 240 / 160)\nwidth sweep 440 mm, offset  +0: state 7 reason 1 width  436  edges  218 /  218 (true 220 / 220)\nwidth sweep 440 mm, offset +40: state 7 reason 1 width  436  edges  177 /  259 (true 180 / 260)\nwidth sweep 440 mm, offset -40: state 7 reason 1 width  436  edges  258 /  178 (true 260 / 180)\nmission hook: nav 0 probe state 7 reason 1 width 12 cm L 6 R 6 status 3\nstationary start: probe state 7 width 17 cm L 9 R 9\ntest_width_probe: all passed\n",
+      "elapsed_seconds": 0.079,
+      "output": "118 mm centred                     state 7 reason 1 width  118 mm (true  118) moves 10  end (0, -2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n125 mm off-centre                  state 7 reason 1 width  127 mm (true  125) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 220 mm\n215 mm centred                     state 7 reason 1 width  212 mm (true  215) moves 13  end (0, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, sonar at its corner        state 7 reason 1 width  164 mm (true  162) moves 12  end (0, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, sonar at other corner      state 7 reason 1 width  164 mm (true  162) moves 12  end (0, 3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm centred, edges              state 7 reason 1 width  162 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n    edges 82 / 80 mm\n162 mm, probing at 180 mm          state 7 reason 1 width  166 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 180 mm\n162 mm, probing at 225 mm          state 7 reason 1 width  162 mm (true  162) moves 12  end (30, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 195 mm\n118 mm, other turn sign            state 7 reason 1 width  118 mm (true  118) moves 10  end (0, 2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n118 mm, turn slip 800/1000, first run: state 7 reason 1 width 118, learned 996\n118 mm, turn slip 800/1000, run 2  state 7 reason 1 width  116 mm (true  118) moves 12  end (34, -3) mm\n    turn command for 90 deg: 996 (start 830), nearest face 165 mm\n118 mm, turn slip 950/1000, first run: state 7 reason 1 width 114, learned 830\n118 mm, turn slip 950/1000, run 2  state 7 reason 1 width  114 mm (true  118) moves 11  end (27, -2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 163 mm\n118 mm, turn slip 1200/1000, first run: state 7 reason 1 width 116, learned 830\n118 mm, turn slip 1200/1000, run 2 state 7 reason 1 width  116 mm (true  118) moves 10  end (-23, -2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 199 mm\n118 mm, turn slip 1350/1000, first run: state 7 reason 1 width 123, learned 711\n118 mm, turn slip 1350/1000, run 2 state 7 reason 1 width  114 mm (true  118) moves 10  end (-21, -3) mm\n    turn command for 90 deg: 711 (start 830), nearest face 200 mm\n118 mm, no compass                 state 7 reason 1 width  118 mm (true  118) moves 10  end (0, -2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n200 mm, turn bias 0 permille vs trim 0: state 7 width 205 end heading +0.0 deg\n200 mm, turn bias 10 permille vs trim 0: state 7 width 188 end heading -26.9 deg\n200 mm, -30 mm unseen slide before side 2, re-anchor off: state 7 width 200 edges 116 / 84 (true 100 / 100) fixes 3\n200 mm, +30 mm unseen slide before side 2, re-anchor off: state 7 width 197 edges 90 / 107 (true 100 / 100) fixes 3\n162 mm, uneven turns 4 deg/step, noisy state 8 reason 7 (compass off: drift, must stop)\n162 mm, 73 deg turns, first run, seed 1 state 7 reason 1 width  163 mm (true  162) moves 11  end (12, -3) mm\n    turn command for 90 deg: 996 (start 830), nearest face 173 mm\n162 mm, 73 deg turns, first run, seed 2 state 7 reason 1 width  162 mm (true  162) moves 11  end (12, -3) mm\n    turn command for 90 deg: 996 (start 830), nearest face 173 mm\n162 mm, 73 deg turns, first run, seed 3 state 7 reason 1 width  163 mm (true  162) moves 11  end (12, -3) mm\n    turn command for 90 deg: 996 (start 830), nearest face 173 mm\n162 mm, short + uneven turns, weak compass state 8 reason 7 (compass off: drift, must stop)\ncrooked turn back: state 8 reason 7 width 0\n162 mm, compass scale 0/1000       state 7 reason 1 width  162 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, compass scale 300/1000     state 7 reason 1 width  162 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n118 mm, open background            state 7 reason 1 width  118 mm (true  118) moves 10  end (0, -2) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, room compass +150 cd/cm    state 7 reason 1 width  161 mm (true  162) moves 12  end (0, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n    edges 42 / 119 mm (true 41 / 121), searches 0, compass dropped\n162 mm, room compass -150 cd/cm    state 7 reason 1 width  161 mm (true  162) moves 12  end (0, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n    edges 42 / 119 mm (true 41 / 121), searches 0, compass dropped\n162 mm, room compass +250 cd/cm    state 7 reason 1 width  161 mm (true  162) moves 12  end (0, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n    edges 42 / 119 mm (true 41 / 121), searches 0, compass dropped\n162 mm, room compass +150, open, noisy state 7 reason 1 width  161 mm (true  162) moves 12  end (0, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n    edges 42 / 119 mm (true 41 / 121), searches 0\n162 mm, room compass -150, open, noisy state 7 reason 1 width  161 mm (true  162) moves 12  end (0, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n    edges 42 / 119 mm (true 41 / 121), searches 0\n162 mm, wide echo, room compass +500 cd/cm, compass off : state 7 width 161 edges 42 / 119 (true 41 / 121)\n162 mm, wide echo, room compass +500 cd/cm, compass used: state 7 width 161 edges 42 / 119 (true 41 / 121)\n162 mm, wide echo, room compass -500 cd/cm, compass off : state 7 width 161 edges 42 / 119 (true 41 / 121)\n162 mm, wide echo, room compass -500 cd/cm, compass used: state 7 width 161 edges 42 / 119 (true 41 / 121)\n162 mm, wide echo, room compass +150 cd/cm, compass off : state 7 width 161 edges 42 / 119 (true 41 / 121)\n162 mm, wide echo, room compass +150 cd/cm, compass used: state 7 width 161 edges 42 / 119 (true 41 / 121)\n162 mm, wide echo, room compass -150 cd/cm, compass off : state 7 width 161 edges 42 / 119 (true 41 / 121)\n162 mm, wide echo, room compass -150 cd/cm, compass used: state 7 width 161 edges 42 / 119 (true 41 / 121)\n162 mm, wide echo, good compass, open state 7 reason 1 width  162 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, narrow echo, good compass, open state 7 reason 1 width  162 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\nnarrow echo, uneven turns, no compass: state 8 reason 7 width 0 searches 0\n162 mm, noisy sonar, seed 1        state 7 reason 1 width  162 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, noisy sonar, seed 2        state 7 reason 1 width  162 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, noisy sonar, seed 3        state 7 reason 1 width  162 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, noisy sonar, seed 4        state 7 reason 1 width  162 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, noisy sonar, seed 5        state 7 reason 1 width  162 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, noisy sonar, seed 6        state 7 reason 1 width  162 mm (true  162) moves 12  end (0, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n162 mm, start 250 mm, noisy        state 7 reason 1 width  162 mm (true  162) moves 12  end (50, -4) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n    approach: 1 drives, nearest face 200 mm, probe range 200 mm\n162 mm, start 400 mm, noisy        state 7 reason 1 width  161 mm (true  162) moves 12  end (199, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 201 mm\n    approach: 2 drives, nearest face 201 mm, probe range 210 mm\n162 mm, start 600 mm, noisy        state 7 reason 1 width  162 mm (true  162) moves 12  end (400, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 200 mm\n    approach: 2 drives, nearest face 200 mm, probe range 200 mm\n162 mm, start 790 mm, noisy        state 7 reason 1 width  162 mm (true  162) moves 12  end (594, -3) mm\n    turn command for 90 deg: 830 (start 830), nearest face 196 mm\n    approach: 3 drives, nearest face 196 mm, probe range 200 mm\n11.5 cm, slide 6 mm/move toward side 1, tape on : state 7 width 118 edges 62 / 56 (true 58 / 57) fixes 3 end y -2 mm\n11.5 cm, slide 6 mm/move toward side 1, tape off: state 7 width 113 edges 49 / 64 (true 58 / 57) fixes 0 end y -7 mm\nslide -3000 um/turn, box 57+58: state 7 reason 1 width 118 edges 62 / 56 (true 58 / 57) fixes 3 end y -2\nslide -3000 um/turn, box 30+85: state 7 reason 1 width 116 edges 82 / 34 (true 85 / 30) fixes 3 end y -3\nslide -3000 um/turn, box 85+30: state 7 reason 1 width 116 edges 30 / 86 (true 30 / 85) fixes 3 end y -3\nslide -3000 um/turn, box 81+81: state 7 reason 1 width 162 edges 82 / 80 (true 81 / 81) fixes 3 end y -4\nslide -3000 um/turn, box 150+150: state 7 reason 1 width 301 edges 150 / 151 (true 150 / 150) fixes 3 end y -3\nslide -2000 um/turn, box 57+58: state 7 reason 1 width 119 edges 64 / 55 (true 58 / 57) fixes 3 end y -1  (slide setting off)\nslide -2000 um/turn, box 30+85: state 7 reason 1 width 115 edges 90 / 25 (true 85 / 30) fixes 3 end y -2  (slide setting off)\nslide -2000 um/turn, box 85+30: state 7 reason 1 width 112 edges 33 / 79 (true 30 / 85) fixes 3 end y -1  (slide setting off)\nslide -2000 um/turn, box 81+81: state 7 reason 1 width 164 edges 90 / 74 (true 81 / 81) fixes 3 end y -1  (slide setting off)\nslide -2000 um/turn, box 150+150: state 7 reason 1 width 307 edges 162 / 145 (true 150 / 150) fixes 3 end y -2  (slide setting off)\nslide -4000 um/turn, box 57+58: state 7 reason 1 width 111 edges 57 / 54 (true 58 / 57) fixes 3 end y -3  (slide setting off)\nslide -4000 um/turn, box 30+85: state 7 reason 1 width 120 edges 87 / 33 (true 85 / 30) fixes 3 end y -5  (slide setting off)\nslide -4000 um/turn, box 85+30: state 7 reason 1 width 109 edges 26 / 83 (true 30 / 85) fixes 3 end y -4  (slide setting off)\nslide -4000 um/turn, box 81+81: state 7 reason 1 width 160 edges 76 / 84 (true 81 / 81) fixes 3 end y -3  (slide setting off)\nslide -4000 um/turn, box 150+150: state 7 reason 1 width 299 edges 145 / 154 (true 150 / 150) fixes 3 end y -4  (slide setting off)\nslide +0 um/turn, box 57+58: state 7 reason 1 width 134 edges 75 / 59 (true 58 / 57) fixes 3 end y 0  (slide setting off)\nslide +0 um/turn, box 30+85: state 7 reason 1 width 115 edges 97 / 18 (true 85 / 30) fixes 3 end y 0  (slide setting off)\nslide +0 um/turn, box 85+30: state 7 reason 1 width 120 edges 38 / 82 (true 30 / 85) fixes 3 end y 0  (slide setting off)\nslide +0 um/turn, box 81+81: state 7 reason 1 width 170 edges 97 / 73 (true 81 / 81) fixes 3 end y 0  (slide setting off)\nslide +0 um/turn, box 150+150: state 7 reason 1 width 313 edges 171 / 142 (true 150 / 150) fixes 3 end y 0  (slide setting off)\nwidth sweep  60 mm, offset  +0: state 7 reason 1 width   59  edges   30 /   29 (true 30 / 30)\n    (box not heard from the start: must stop)\nwidth sweep  60 mm, offset +40: state 8 reason 5 width    0  edges    0 /    0 (true -10 / 70)\nwidth sweep  60 mm, offset -40: state 7 reason 1 width   63  edges   69 /   -6 (true 70 / -10)\nwidth sweep  80 mm, offset  +0: state 7 reason 1 width   83  edges   42 /   41 (true 40 / 40)\nwidth sweep  80 mm, offset +40: state 7 reason 1 width   80  edges    3 /   77 (true 0 / 80)\nwidth sweep  80 mm, offset -40: state 7 reason 1 width   83  edges   82 /    1 (true 80 / 0)\nwidth sweep 100 mm, offset  +0: state 7 reason 1 width  104  edges   50 /   54 (true 50 / 50)\nwidth sweep 100 mm, offset +40: state 7 reason 1 width   99  edges   13 /   86 (true 10 / 90)\nwidth sweep 100 mm, offset -40: state 7 reason 1 width  104  edges   90 /   14 (true 90 / 10)\nwidth sweep 120 mm, offset  +0: state 7 reason 1 width  118  edges   62 /   56 (true 60 / 60)\nwidth sweep 120 mm, offset +40: state 7 reason 1 width  118  edges   22 /   96 (true 20 / 100)\nwidth sweep 120 mm, offset -40: state 7 reason 1 width  125  edges  102 /   23 (true 100 / 20)\nwidth sweep 162 mm, offset  +0: state 7 reason 1 width  162  edges   82 /   80 (true 81 / 81)\nwidth sweep 162 mm, offset +40: state 7 reason 1 width  161  edges   42 /  119 (true 41 / 121)\nwidth sweep 162 mm, offset -40: state 7 reason 1 width  163  edges  122 /   41 (true 121 / 41)\nwidth sweep 200 mm, offset  +0: state 7 reason 1 width  205  edges  102 /  103 (true 100 / 100)\nwidth sweep 200 mm, offset +40: state 7 reason 1 width  199  edges   62 /  137 (true 60 / 140)\nwidth sweep 200 mm, offset -40: state 7 reason 1 width  205  edges  142 /   63 (true 140 / 60)\nwidth sweep 250 mm, offset  +0: state 7 reason 1 width  246  edges  122 /  124 (true 125 / 125)\nwidth sweep 250 mm, offset +40: state 7 reason 1 width  246  edges   82 /  164 (true 85 / 165)\nwidth sweep 250 mm, offset -40: state 7 reason 1 width  246  edges  162 /   84 (true 165 / 85)\nwidth sweep 300 mm, offset  +0: state 7 reason 1 width  301  edges  150 /  151 (true 150 / 150)\nwidth sweep 300 mm, offset +40: state 7 reason 1 width  299  edges  110 /  189 (true 110 / 190)\nwidth sweep 300 mm, offset -40: state 7 reason 1 width  301  edges  190 /  111 (true 190 / 110)\nwidth sweep 350 mm, offset  +0: state 7 reason 1 width  347  edges  177 /  170 (true 175 / 175)\nwidth sweep 350 mm, offset +40: state 7 reason 1 width  346  edges  136 /  210 (true 135 / 215)\nwidth sweep 350 mm, offset -40: state 7 reason 1 width  349  edges  217 /  132 (true 215 / 135)\nwidth sweep 400 mm, offset  +0: state 7 reason 1 width  399  edges  202 /  197 (true 200 / 200)\nwidth sweep 400 mm, offset +40: state 7 reason 1 width  403  edges  162 /  241 (true 160 / 240)\nwidth sweep 400 mm, offset -40: state 7 reason 1 width  400  edges  242 /  158 (true 240 / 160)\nwidth sweep 440 mm, offset  +0: state 7 reason 1 width  442  edges  222 /  220 (true 220 / 220)\nwidth sweep 440 mm, offset +40: state 7 reason 1 width  441  edges  183 /  258 (true 180 / 260)\nwidth sweep 440 mm, offset -40: state 7 reason 1 width  444  edges  263 /  181 (true 260 / 180)\ntape home: start +0 mm off the tape, +0 mm unseen slide before side 2: state 7 width 132 edges 69 / 63 homes 3 end y -4 mm\ntape home: start +45 mm off the tape, +0 mm unseen slide before side 2: state 7 width 132 edges 69 / 63 homes 3 end y -2 mm\ntape home: start -45 mm off the tape, +0 mm unseen slide before side 2: state 7 width 125 edges 62 / 63 homes 3 end y -4 mm\ntape home: start +30 mm off the tape, -30 mm unseen slide before side 2: state 7 width 136 edges 77 / 59 homes 3 end y -3 mm\ntape home: start -30 mm off the tape, +30 mm unseen slide before side 2: state 7 width 118 edges 50 / 68 homes 3 end y -3 mm\ntape home: start +0 mm off the tape, -30 mm unseen slide before side 2: state 7 width 141 edges 84 / 57 homes 3 end y -2 mm\ntape home, strong slide 20 mm/move: state 7 width 137 edges 67 / 70 slide learnt 187 dmm end y -10 mm\ntape home, strong slide 16 mm/move: state 7 width 131 edges 60 / 71 slide learnt 154 dmm end y -9 mm\ntape home, strong slide 12 mm/move: state 7 width 124 edges 53 / 71 slide learnt 115 dmm end y -3 mm\ntape home, no tape: state 7 width 135 homes 0, homing off after the first: 1\nmission hook: nav 0 probe state 7 reason 1 width 12 cm L 6 R 5 status 3\nstationary start: probe state 7 width 16 cm L 9 R 7\ntest_width_probe: all passed\n",
+      "passed": true
+    },
+    {
+      "test": "test_obstacle_bypass",
+      "exit_code": 0,
+      "elapsed_seconds": 0.019,
+      "output": "105 wide x 105 deep, centred             DONE side 0  gap  69.1 mm  end y  -0.6 mm  +1.3 deg,  230 mm past the box  8 turns 6 drives path 1150 mm  35.1 s\n162 wide x 162 deep, centred             DONE side 0  gap  69.3 mm  end y  -1.2 mm  -1.9 deg,  279 mm past the box  10 turns 7 drives path 1314 mm  42.3 s\n200 wide x 200 deep, centred             DONE side 0  gap  69.2 mm  end y  -0.5 mm  +1.3 deg,  244 mm past the box  10 turns 7 drives path 1353 mm  42.7 s\n162 wide x 80 deep, centred              DONE side 0  gap  69.3 mm  end y  -1.9 mm  +1.3 deg,  260 mm past the box  8 turns 6 drives path 1207 mm  35.8 s\n105 wide x 300 deep, centred             DONE side 0  gap  69.1 mm  end y  -0.7 mm  +1.3 deg,  236 mm past the box  12 turns 8 drives path 1361 mm  48.0 s\n162 box, 4 cm on the right               DONE side 0  gap  69.0 mm  end y  -1.3 mm  +1.3 deg,  273 mm past the box  10 turns 7 drives path 1231 mm  41.3 s\n162 box, 4 cm on the left                DONE side 1  gap  51.0 mm  end y  -5.4 mm  -1.3 deg,  266 mm past the box  10 turns 8 drives path 1201 mm  41.6 s\n162 box, edges read 2 cm short           DONE side 0  gap  48.7 mm  end y  -1.0 mm  -1.9 deg,  178 mm past the box  8 turns 7 drives path 1189 mm  36.3 s\n162 box, car 2.5 cm right of the tape    DONE side 0  gap  69.3 mm  end y  +0.9 mm  -1.9 deg,  285 mm past the box  10 turns 7 drives path 1342 mm  42.6 s\n162 box, car 2.5 cm left of the tape     DONE side 0  gap  69.3 mm  end y  -1.5 mm  +1.3 deg,  276 mm past the box  10 turns 7 drives path 1288 mm  41.9 s\n162 box, turn slip 1140 / 0              DONE side 0  gap  68.3 mm  end y  -3.1 mm  -2.5 deg,  230 mm past the box  12 turns 7 drives path 1310 mm  45.3 s\n162 box, turn slip 1030 / 0              DONE side 0  gap  68.4 mm  end y  +0.1 mm  +4.1 deg,  228 mm past the box  8 turns 6 drives path 1213 mm  35.9 s\n162 box, turn slip 1084 / 1040           DONE side 0  gap  90.8 mm  end y  -1.7 mm  +0.3 deg,  293 mm past the box  8 turns 6 drives path 1297 mm  36.7 s\n162 box, turn slip 1084 / 1130           DONE side 0  gap  46.8 mm  end y  -0.4 mm  +0.6 deg,  174 mm past the box  10 turns 9 drives path 1270 mm  43.3 s\n162 box, 8 mm slide per turn (to side 1) DONE side 0  gap  84.3 mm  end y  -5.2 mm  -0.3 deg,  289 mm past the box  10 turns 7 drives path 1360 mm  42.8 s\n162 box, 8 mm slide per turn (to side 0) DONE side 0  gap  33.8 mm  end y +10.4 mm  -1.2 deg,  170 mm past the box  9 turns 7 drives path 1175 mm  37.3 s\n162 box, car 4 deg off, sonar noise      DONE side 0  gap  45.0 mm  end y  -0.1 mm  -1.1 deg,  174 mm past the box  8 turns 7 drives path 1189 mm  36.4 s\n162 box, turn onto the line 6 deg off    DONE side 0  gap  69.3 mm  end y  -3.2 mm  -1.6 deg,  281 mm past the box  12 turns 7 drives path 1314 mm  45.4 s\n162 box, turn onto the line -6 deg off   DONE side 0  gap  69.3 mm  end y  -1.2 mm  +4.0 deg,  281 mm past the box  10 turns 7 drives path 1314 mm  42.3 s\n162 box, tape 15 cm nearer than expected DONE side 0  gap  69.3 mm  end y  -1.0 mm  +1.3 deg,  254 mm past the box  10 turns 7 drives path 1162 mm  40.5 s\n162 box, last turn slides +25 mm         DONE side 0  gap  69.3 mm  end y +23.1 mm  -6.9 deg,  281 mm past the box  11 turns 7 drives path 1314 mm  43.5 s\n162 box, last turn slides -25 mm         DONE side 0  gap  69.3 mm  end y -28.2 mm  +9.2 deg,  281 mm past the box  12 turns 7 drives path 1314 mm  45.5 s\n162 box, last turn slides +35 mm         DONE side 0  gap  69.3 mm  end y +33.1 mm -11.8 deg,  281 mm past the box  11 turns 7 drives path 1314 mm  43.6 s\n162 box, last turn slides -35 mm         DONE side 0  gap  69.3 mm  end y -38.2 mm +13.9 deg,  281 mm past the box  12 turns 7 drives path 1314 mm  45.6 s\n162 box, +15 deg off at look 1, cone 12  DONE side 0  gap 108.0 mm  end y  -0.2 mm  -2.2 deg,  331 mm past the box  15 turns 7 drives path 1444 mm  50.9 s\n162 box, -10 deg off at look 1, cone 6   DONE side 0  gap  10.6 mm  end y  -1.1 mm  -1.9 deg,  274 mm past the box  15 turns 8 drives path 1360 mm  50.9 s\n162 box, +18 deg off at look 1, cone 12  DONE side 0  gap 108.0 mm  end y  +0.1 mm  -2.1 deg,  362 mm past the box  15 turns 7 drives path 1487 mm  51.4 s\n162 box, -8 deg off at look 1, cone 5    DONE side 0  gap  22.3 mm  end y  -1.5 mm  -0.7 deg,  289 mm past the box  15 turns 8 drives path 1366 mm  50.9 s\n200 box, +15 deg off at look 1, cone 12  DONE side 0  gap 108.0 mm  end y  -2.3 mm  +2.4 deg,  296 mm past the box  15 turns 7 drives path 1480 mm  51.2 s\n200 box, -10 deg off at look 1, cone 6   DONE side 0  gap  10.6 mm  end y  -0.5 mm  -0.3 deg,  238 mm past the box  15 turns 8 drives path 1398 mm  51.3 s\n162 wide x 2 cm deep                     DONE side 0  gap  72.7 mm  end y  -1.1 mm  +1.3 deg,  320 mm past the box  12 turns 6 drives path 1211 mm  42.2 s\n105 wide x 450 deep (extra looks)        DONE side 0  gap  69.1 mm  end y  +0.8 mm  -1.9 deg,  187 mm past the box  14 turns 9 drives path 1469 mm  54.5 s\n162 box, wall 28 cm to the right         DONE side 1  gap  45.3 mm  end y  -3.9 mm  -1.3 deg,  274 mm past the box  11 turns 9 drives path 1299 mm  46.5 s\nprobe off, 162 box (assumed edges)       DONE side 0  gap 108.0 mm  end y  -0.9 mm  -0.3 deg,  288 mm past the box  10 turns 7 drives path 1392 mm  43.1 s\nwalls on both sides                      state 15 reason 3 (want 3)  gap 101.0 mm\nno tape beyond the box                   state 15 reason 6 (want 6)  gap  69.3 mm\nbox 1.4 m deep                           state 15 reason 5 (want 5)  gap  69.1 mm\nbox removed before the bypass            state 14 reason 2, 0 moves\nmission 105 x 105 mm box: probe 7 width 11 cm, bypass reason 1 side 0, follows on at x  813 (box ends 583), gap  72.2 mm\nmission 162 x 162 mm box: probe 7 width 16 cm, bypass reason 1 side 0, follows on at x  919 (box ends 640), gap  75.0 mm\nmission 200 x 200 mm box: probe 7 width 20 cm, bypass reason 1 side 0, follows on at x  923 (box ends 678), gap  75.8 mm\nmission 162 x 160 mm box: probe 7 width 16 cm, bypass reason 1 side 0, follows on at x  912 (box ends 638), gap  74.8 mm\ntest_obstacle_bypass: all passed\n",
       "passed": true
     },
     {
       "test": "test_debug_protocol.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.13,
+      "elapsed_seconds": 0.092,
       "output": "Diagnostic protocol: fifteen exact records, 2250 round trips, C golden, range/padding/source routing rejection passed.\nActual C snapshot cross-language decode: ten sensor/system record kinds including same-profile edge probes passed.\nAll C diagnostic descriptor widths/ranges match the desktop schema.\n",
       "passed": true
     },
     {
       "test": "test_full_protocol.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.268,
+      "elapsed_seconds": 0.151,
       "output": "Full protocol: 1075-bit C golden, v3/v2 archived frames, all65536 command words, 238 auto-scan settings, 1000 extended round trips and reserved ranges/padding passed.\n",
       "passed": true
     },
@@ -329,28 +336,28 @@
     {
       "test": "test_dashboard.py",
       "exit_code": 1,
-      "elapsed_seconds": 5.348,
-      "output": "block_a_stopped_diagnostic_scan) ... ok\nsetUpClass (test_targeted_scan.TargetedScanTests) ... ERROR\nsetUpClass (test_obstacle_profiling.ObstacleProfilingTests) ... ERROR\ntest_actual_c_body_mode_telemetry (test_body_scan.BodyScanTests.test_actual_c_body_mode_telemetry) ... ok\ntest_body_image_is_identified_and_head_scans_blocked (test_body_scan.BodyScanTests.test_body_image_is_identified_and_head_scans_blocked) ... ok\ntest_c_python_exact_body_vectors (test_body_scan.BodyScanTests.test_c_python_exact_body_vectors) ... ok\ntest_complete_capture_still_has_no_calibrated_width (test_body_scan.BodyScanTests.test_complete_capture_still_has_no_calibrated_width) ... ok\ntest_dashboard_body_labels_do_not_offer_manual_or_head_motion (test_body_scan.BodyScanTests.test_dashboard_body_labels_do_not_offer_manual_or_head_motion) ... ok\ntest_missing_rays_abort_and_reboot_never_complete (test_body_scan.BodyScanTests.test_missing_rays_abort_and_reboot_never_complete) ... ok\ntest_replay_ignored_and_wrapping_sequences_work (test_body_scan.BodyScanTests.test_replay_ignored_and_wrapping_sequences_work) ... ok\ntest_typed_no_return_requires_five_clean_attempts (test_body_scan.BodyScanTests.test_typed_no_return_requires_five_clean_attempts) ... ok\ntest_additional_probes_resolve_width_only_when_both_edges_are_bracketed (test_edge_refinement.DetailedEdgeRefinementTests.test_additional_probes_resolve_width_only_when_both_edges_are_bracketed) ... ok\ntest_bounded_target_refines_one_boundary (test_edge_refinement.DetailedEdgeRefinementTests.test_bounded_target_refines_one_boundary) ... ok\ntest_conflicting_fine_evidence_blocks_grid_fallback (test_edge_refinement.DetailedEdgeRefinementTests.test_conflicting_fine_evidence_blocks_grid_fallback) ... ok\ntest_invalid_fine_sample_supersedes_older_coarse_hit (test_edge_refinement.DetailedEdgeRefinementTests.test_invalid_fine_sample_supersedes_older_coarse_hit) ... ok\ntest_inward_probes_do_not_close_an_edge_at_the_travel_limit (test_edge_refinement.DetailedEdgeRefinementTests.test_inward_probes_do_not_close_an_edge_at_the_travel_limit) ... ok\ntest_missed_fine_echo_keeps_independent_measured_grid_brackets (test_edge_refinement.DetailedEdgeRefinementTests.test_missed_fine_echo_keeps_independent_measured_grid_brackets) ... ok\ntest_outer_no_echo_is_a_search_interval_across_unknowns (test_edge_refinement.DetailedEdgeRefinementTests.test_outer_no_echo_is_a_search_interval_across_unknowns) ... ok\ntest_recorded_left_edge_uses_newer_fine_no_returns (test_edge_refinement.DetailedEdgeRefinementTests.test_recorded_left_edge_uses_newer_fine_no_returns) ... ok\ntest_recorded_right_edge_narrows_without_inventing_other_edge (test_edge_refinement.DetailedEdgeRefinementTests.test_recorded_right_edge_narrows_without_inventing_other_edge) ... ok\ntest_two_sided_probe_only_scan_keeps_supported_edges_across_repeats (test_edge_refinement.DetailedEdgeRefinementTests.test_two_sided_probe_only_scan_keeps_supported_edges_across_repeats) ... ok\ntest_uniform_frontal_scan_still_unresolved (test_edge_refinement.DetailedEdgeRefinementTests.test_uniform_frontal_scan_still_unresolved) ... ok\nsetUpClass (test_no_background_width.NoBackgroundWidthTests) ... ERROR\ntest_20cm_reference_can_use_later_edge_probes (test_scan_geometry.GeometryTests.test_20cm_reference_can_use_later_edge_probes) ... ok\ntest_bistatic_axis_and_pivot_offset (test_scan_geometry.GeometryTests.test_bistatic_axis_and_pivot_offset) ... ok\ntest_calibrated_plot_uses_model_points (test_scan_geometry.GeometryTests.test_calibrated_plot_uses_model_points) ... ok\ntest_dashboard_model_does_not_upgrade_robot_validity (test_scan_geometry.GeometryTests.test_dashboard_model_does_not_upgrade_robot_validity) ... FAIL\ntest_fit_does_not_count_as_independent_validation (test_scan_geometry.GeometryTests.test_fit_does_not_count_as_independent_validation) ... ok\ntest_geometry_edits_discard_fit_and_no_io_on_open_apply_load (test_scan_geometry.GeometryTests.test_geometry_edits_discard_fit_and_no_io_on_open_apply_load) ... This plugin does not support propagateSizeHints()\nok\ntest_no_beam_extrapolation (test_scan_geometry.GeometryTests.test_no_beam_extrapolation) ... ok\ntest_physical_mapping_and_reversed_head (test_scan_geometry.GeometryTests.test_physical_mapping_and_reversed_head) ... ok\ntest_profile_roundtrip_and_invalid_measurements (test_scan_geometry.GeometryTests.test_profile_roundtrip_and_invalid_measurements) ... ok\ntest_reference_range_mismatch_rejected (test_scan_geometry.GeometryTests.test_reference_range_mismatch_rejected) ... ok\ntest_repeatability_with_20cm_reference_and_second_width (test_scan_geometry.GeometryTests.test_repeatability_with_20cm_reference_and_second_width) ... ok\ntest_staleness_faults_and_busy_scan_suppress_fit (test_scan_geometry.GeometryTests.test_staleness_faults_and_busy_scan_suppress_fit) ... ok\ntest_targeted_scan_still_requires_fine_evidence (test_scan_geometry.GeometryTests.test_targeted_scan_still_requires_fine_evidence) ... ok\ntest_truncated_scene_and_unknowns_remain_unresolved (test_scan_geometry.GeometryTests.test_truncated_scene_and_unknowns_remain_unresolved) ... ok\ntest_usb_initial_selection_requires_one_identified_pico (test_scan_geometry.GeometryTests.test_usb_initial_selection_requires_one_identified_pico) ... ok\ntest_card_shows_reported_status (test_bypass_status.DashboardCardTests.test_card_shows_reported_status) ... ok\ntest_enumerations_match_the_firmware (test_bypass_status.FirmwareContractTests.test_enumerations_match_the_firmware) ... ok\ntest_firmware_vectors_decode (test_bypass_status.FirmwareContractTests.test_firmware_vectors_decode) ... ok\ntest_operations_avoid_existing_evidence_codes (test_bypass_status.FirmwareContractTests.test_operations_avoid_existing_evidence_codes) ... ok\ntest_measured_estimate_and_unavailable_are_worded_apart (test_bypass_status.WordingTests.test_measured_estimate_and_unavailable_are_worded_apart) ... ok\ntest_nothing_reported_is_unavailable (test_bypass_status.WordingTests.test_nothing_reported_is_unavailable) ... ok\ntest_other_diagnostics_and_bad_values_are_ignored (test_bypass_status.WordingTests.test_other_diagnostics_and_bad_values_are_ignored) ... ok\ntest_stale_while_active_and_session_change (test_bypass_status.WordingTests.test_stale_while_active_and_session_change) ... ok\ntest_stop_reason_and_handover (test_bypass_status.WordingTests.test_stop_reason_and_handover) ... ok\n\n======================================================================\nERROR: setUpClass (test_targeted_scan.TargetedScanTests)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_targeted_scan.py\", line 23, in setUpClass\n    run = subprocess.run([str(ROOT/\"tests\"/(\"test_diagnostic_scan\"+suffix))],\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 546, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1022, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1899, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_diagnostic_scan'\n\n======================================================================\nERROR: setUpClass (test_obstacle_profiling.ObstacleProfilingTests)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_obstacle_profiling.py\", line 23, in setUpClass\n    run = subprocess.run([str(ROOT/\"tests\"/(\"test_diagnostic_scan\"+(\".exe\" if os.name==\"nt\" else \"\")))],\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 546, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1022, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1899, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_diagnostic_scan'\n\n======================================================================\nERROR: setUpClass (test_no_background_width.NoBackgroundWidthTests)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_no_background_width.py\", line 22, in setUpClass\n    run = subprocess.run([str(ROOT/\"tests/test_diagnostic_scan\")],capture_output=True,text=True,check=True)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 546, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1022, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1899, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_diagnostic_scan'\n\n======================================================================\nFAIL: test_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) (size=(800, 600), page=0)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 70, in test_pages_and_controls_fit_common_laptop_sizes_without_overlap\n    self.assertTrue(self.window.centralWidget().rect().contains(panel.geometry()))\nAssertionError: False is not true\n\n======================================================================\nFAIL: test_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) (size=(800, 600), page=1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 70, in test_pages_and_controls_fit_common_laptop_sizes_without_overlap\n    self.assertTrue(self.window.centralWidget().rect().contains(panel.geometry()))\nAssertionError: False is not true\n\n======================================================================\nFAIL: test_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) (size=(800, 600), page=2)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 70, in test_pages_and_controls_fit_common_laptop_sizes_without_overlap\n    self.assertTrue(self.window.centralWidget().rect().contains(panel.geometry()))\nAssertionError: False is not true\n\n======================================================================\nFAIL: test_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) (size=(800, 600), page=3)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 70, in test_pages_and_controls_fit_common_laptop_sizes_without_overlap\n    self.assertTrue(self.window.centralWidget().rect().contains(panel.geometry()))\nAssertionError: False is not true\n\n======================================================================\nFAIL: test_pages_and_controls_fit_common_laptop_sizes_without_overlap (test_dashboard_layout.DashboardLayoutTests.test_pages_and_controls_fit_common_laptop_sizes_without_overlap) (size=(800, 600), page=4)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 70, in test_pages_and_controls_fit_common_laptop_sizes_without_overlap\n    self.assertTrue(self.window.centralWidget().rect().contains(panel.geometry()))\nAssertionError: False is not true\n\n======================================================================\nFAIL: test_unbounded_object_has_reason_and_keeps_observed_span_separate (test_dashboard_layout.DashboardLayoutTests.test_unbounded_object_has_reason_and_keeps_observed_span_separate)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 108, in test_unbounded_object_has_reason_and_keeps_observed_span_separate\n    self.assertIn(\"scan limit\", self.window.width_summary.text())\nAssertionError: 'scan limit' not found in 'Width probe STOPPED without a width \u00b7 reason 13 (code 13) \u00b7 steps in Debug logs \u2192 navigation'\n\n======================================================================\nFAIL: test_width_summary_separates_estimate_observation_and_physical_measurement (test_dashboard_layout.DashboardLayoutTests.test_width_summary_separates_estimate_observation_and_physical_measurement)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_dashboard_layout.py\", line 102, in test_width_summary_separates_estimate_observation_and_physical_measurement\n    self.assertIn(\"Estimated object width\", self.window.width_summary.text())\nAssertionError: 'Estimated object width' not found in 'Width probe STOPPED without a width \u00b7 reason 13 (code 13) \u00b7 steps in Debug logs \u2192 navigation'\n\n======================================================================\nFAIL: test_dashboard_model_does_not_upgrade_robot_validity (test_scan_geometry.GeometryTests.test_dashboard_model_does_not_upgrade_robot_validity)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/telemetry_gui/test_scan_geometry.py\", line 247, in test_dashboard_model_does_not_upgrade_robot_validity\n    self.assertIn(\"measured model\",w.width_summary.text())\nAssertionError: 'measured model' not found in 'Width probe STOPPED without a width \u00b7 reason 13 (code 13) \u00b7 steps in Debug logs \u2192 navigation'\n\n----------------------------------------------------------------------\nRan 185 tests in 4.185s\n\nFAILED (failures=8, errors=3, skipped=2)\n",
+      "elapsed_seconds": 0.026,
+      "output": "Traceback (most recent call last):\n  File \"/Users/bettina/Downloads/INF2004 Project NEW/INF2004-RoboCar-T16/tests/test_dashboard.py\", line 15, in <module>\n    result = subprocess.run([str(python), \"-m\", \"unittest\", \"-v\", \"test_telemetry\", \"test_manual_controls\", \"test_obstacle_view\", \"test_sensor_logging\", \"test_sonar_estimate\", \"test_dashboard_layout\", \"test_sensor_workflows\", \"test_manual_outcomes\", \"test_drive_pad\", \"test_sensor_readouts\", \"test_dashboard_network\", \"test_operator_feedback\", \"test_targeted_scan\", \"test_obstacle_profiling\", \"test_body_scan\", \"test_edge_refinement\", \"test_no_background_width\", \"test_scan_geometry\", \"test_bypass_status\"], cwd=gui)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/anaconda3/lib/python3.12/subprocess.py\", line 548, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/anaconda3/lib/python3.12/subprocess.py\", line 1026, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/opt/anaconda3/lib/python3.12/subprocess.py\", line 1955, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nOSError: [Errno 8] Exec format error: '/Users/bettina/Downloads/INF2004 Project NEW/INF2004-RoboCar-T16/telemetry_gui/.venv/Scripts/python.exe'\n",
       "passed": false
     },
     {
       "test": "test_decode_imu.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.029,
+      "elapsed_seconds": 0.024,
       "output": "PC decoder: all byte codes and malformed frame rejection passed.\n",
       "passed": true
     },
     {
       "test": "../tools/check_minimum_bits.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.06,
+      "elapsed_seconds": 0.056,
       "output": "Minimum-bit guard: no floating-point types or literals in application firmware.\n",
       "passed": true
     },
     {
       "test": "test_release.py",
       "exit_code": 0,
-      "elapsed_seconds": 0.098,
+      "elapsed_seconds": 0.094,
       "output": "..........\n----------------------------------------------------------------------\nRan 10 tests in 0.028s\n\nOK\n",
       "passed": true
     },
@@ -358,14 +365,14 @@
       "test": "test_line_protocol.py",
       "exit_code": 1,
       "elapsed_seconds": 0.03,
-      "output": "Traceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_line_protocol.py\", line 8, in <module>\n    run = subprocess.run([str(binary), \"--telemetry\"], check=True, capture_output=True, text=True)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 546, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1022, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1899, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_line_follow_test'\n",
+      "output": "Traceback (most recent call last):\n  File \"/Users/bettina/Downloads/INF2004 Project NEW/INF2004-RoboCar-T16/tests/test_line_protocol.py\", line 8, in <module>\n    run = subprocess.run([str(binary), \"--telemetry\"], check=True, capture_output=True, text=True)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/anaconda3/lib/python3.12/subprocess.py\", line 548, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/anaconda3/lib/python3.12/subprocess.py\", line 1026, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/opt/anaconda3/lib/python3.12/subprocess.py\", line 1955, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Downloads/INF2004 Project NEW/INF2004-RoboCar-T16/tests/test_line_follow_test'\n",
       "passed": false
     },
     {
       "test": "test_coarse_protocol.py",
       "exit_code": 1,
-      "elapsed_seconds": 0.044,
-      "output": "Traceback (most recent call last):\n  File \"/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_coarse_protocol.py\", line 14, in <module>\n    run = subprocess.run([str(binary)], check=True, capture_output=True, text=True)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 546, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1022, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py\", line 1899, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Desktop/INF2004 Project/INF2004-RoboCar-T16/tests/test_diagnostic_scan'\n",
+      "elapsed_seconds": 0.047,
+      "output": "Traceback (most recent call last):\n  File \"/Users/bettina/Downloads/INF2004 Project NEW/INF2004-RoboCar-T16/tests/test_coarse_protocol.py\", line 14, in <module>\n    run = subprocess.run([str(binary)], check=True, capture_output=True, text=True)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/anaconda3/lib/python3.12/subprocess.py\", line 548, in run\n    with Popen(*popenargs, **kwargs) as process:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/anaconda3/lib/python3.12/subprocess.py\", line 1026, in __init__\n    self._execute_child(args, executable, preexec_fn, close_fds,\n  File \"/opt/anaconda3/lib/python3.12/subprocess.py\", line 1955, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\nFileNotFoundError: [Errno 2] No such file or directory: '/Users/bettina/Downloads/INF2004 Project NEW/INF2004-RoboCar-T16/tests/test_diagnostic_scan'\n",
       "passed": false
     }
   ],

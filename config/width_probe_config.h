@@ -237,6 +237,50 @@
 #ifndef WP_REANCHOR_SQUARE
 #define WP_REANCHOR_SQUARE 1
 #endif
+/* Tape home (24 Nov). Two runs on a 13 cm box read 25.0 / 21.2 cm: side 1
+ * was right (edge ~4 cm), side 2 kept "seeing" the face to 20-24 cm, and
+ * back at "0" the sonar read 146-149 cm (past the box), so the car was not
+ * where the encoders said and the bypass then saw nothing ahead.
+ * Now, before side 1, before side 2 and at the end, the car turns sideways
+ * and drives its IR pair straight across the tape (WP_IR_FORWARD_MM ahead
+ * of the axle, so facing sideways both sensors cross at the same point and
+ * the heading barely matters). The middle of the dark stretch is the tape
+ * centre: the sideways estimate is re-zeroed there, the car drives its axle
+ * onto the tape, turns back to the box and reads the face. Each side is then
+ * measured from the tape, so drift on one side cannot reach the other, and
+ * the car ends on the line for the bypass.
+ * The sweep before each side always faces WP_HOME_FACE: an error in
+ * WP_IR_FORWARD_MM then shifts both sides' origin the same way and cancels
+ * in the width (opposite facings would add 2 x the error). The end home
+ * picks whichever facing needs less reversing.
+ * A sweep that sees no tape: logged, the probe carries on without it (and
+ * stops trying if neither sensor read dark at all). 0 = off (old way). */
+#ifndef WP_TAPE_HOME
+#define WP_TAPE_HOME 1
+#endif
+#define WP_HOME_FACE (-1)          /* facing during the side homes: -1 toward side 2, +1 toward side 1 */
+/* The IR sweeps from this far before the expected tape to this far past
+ * it: tape position uncertainty (~7 cm seen on 24 Nov) + half the ~5.6 cm
+ * dark stretch the lowered IR reads. */
+#define WP_HOME_WINDOW_MM 100
+#define WP_HOME_SWEEP_DCMS 40      /* sweep speed: slow, so the IR edges are sharp */
+#define WP_HOME_DARK_MIN_MM 8      /* one sensor's dark stretch accepted as the tape (drive) */
+#define WP_HOME_DARK_MAX_MM 100    /* lowered IR reads the 18 mm tape as ~56 mm */
+#define WP_HOME_AGREE_MM 25        /* both sensors crossed: their tape centres must agree this well */
+#define WP_HOME_MAX_FIX_MM 120     /* tape further than this from the estimate: not the line, not used */
+#define WP_HOME_MAX_REVERSE_MM 260 /* longest blind reverse a home may need (true mm; ~222 from the line) */
+/* Share of a home's fix given back to the side just measured (1 all, 2 half,
+ * 0 none: plain re-zero). The fix is mostly slide built up over that side's
+ * moves (24 Nov: side 1 read 4.4 cm short, side 2 14.4 long, and the drift
+ * came back on side 2), so each bracket point gets its per-move share. Half:
+ * all overcorrects in the sim (part of the fix is the home's own turns), and
+ * half keeps a one-off jump at the switch within ~1.5 cm. */
+/* 24 Nov 14:30 field run (half): the end home pulled side 2 in by 2.6 cm
+ * (13.0 -> 10.4) and side 1 stayed short at 5.3: both under-corrected, so
+ * all of it (1). The sim over-corrects with 1; the car is believed here. */
+#ifndef WP_HOME_RETRO_DIV
+#define WP_HOME_RETRO_DIV 1
+#endif
 /* Only for steps out to here. Further out the drive back crosses the tape
  * anyway (IR 12.2 cm ahead of the axle) and returning every step costs too
  * much time on a wide box. */
@@ -258,8 +302,9 @@
 #ifndef WP_SLIDE_LEARN
 #define WP_SLIDE_LEARN 1
 #endif
-/* Largest learned slide per move (0.1 mm). 19 Nov field: ~5-7 mm. */
-#define WP_SLIDE_MAX_DMM 150
+/* Largest learned slide per move (0.1 mm). 19 Nov field: ~5-7 mm; 24 Nov
+ * tape homes: ~20 mm (7-8 cm over 5-6 moves). */
+#define WP_SLIDE_MAX_DMM 300
 /* Turns starting or ending this close to the line (estimate) are not used. */
 #define WP_TAPE_NEAR_MM 30
 /* Dark stretch accepted as the tape (true mm, both sensors together); the

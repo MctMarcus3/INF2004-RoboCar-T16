@@ -29,7 +29,8 @@ typedef enum
     WP_FAILED,
     WP_BACKOFF, /* driving straight back to the start range after the side-steps crept */
     WP_LINECHK, /* facing the box on the line: small wiggle to find the tape under the IR sensors */
-    WP_REFIND   /* no echo after a turn back: small turns on the spot to find the face again */
+    WP_REFIND,  /* no echo after a turn back: small turns on the spot to find the face again */
+    WP_HOME     /* tape home: facing sideways, sweeping the IR across the tape / driving onto it */
 } WidthProbeState;
 
 typedef enum
@@ -86,6 +87,13 @@ typedef struct
                                  0-1 sides corrected, 16 = this crossing became the reference,
                                  32 = drift too big (ignored), 64 = drift too small (no change),
                                  128 = the two sensors disagreed (ignored);
+                           extra 256: tape home (WP_TAPE_HOME): y = where the tape was in the old
+                                 estimate (y_mm re-zeroed by it), range = dark width, expect =
+                                 10 x home (1 before side 1, 2 before side 2, 3 end) + sensor
+                                 (0 left, 1 right, 2 both); off_face = 1: tape not found, y =
+                                 1 no full crossing (range = sensors that read dark, bit 0 left,
+                                 bit 1 right), 2 sensors disagree (range = difference),
+                                 3 too far from the line (range = position);
                            with off_face = 1: tape crossing NOT used (y = WP_TAPE_REJ_* reason,
                                  range / expect: see the reasons, extra = 10 x motion + sensor:
                                  motion 0 turn out, 1 drive, 2 turn back, 3 line-check wiggle;
@@ -247,6 +255,20 @@ typedef struct
     int32_t rq_arc_cd;             /* full arc a square car hears the face over (start); 0 unknown */
     int32_t start_ctr_cd;          /* middle of the start arc (search frame), for the re-anchor */
     int32_t nudge_cd;              /* compass correction turned on the last turn back */
+    /* Tape home (WP_TAPE_HOME): before each side and at the end, sweep the
+     * IR across the tape sideways, re-zero y_mm on it and park the axle there. */
+    unsigned int hm_phase : 3;     /* 0 off, 1 turning out, 2 driving a leg, 3 room check before a leg,
+                                      4 turning back to the box, 5 reading the face on the tape */
+    unsigned int hm_leg : 2;       /* 0 pre-move, 1 sweep (watched), 2 onto the tape */
+    unsigned int hm_finish : 1;    /* this home ends the probe (finish() instead of the next side) */
+    unsigned int home_dead : 1;    /* a sweep saw no dark at all: no tape here, stop homing */
+    signed int hm_d : 2;           /* facing during this home: +1 toward +y, -1 toward -y */
+    uint8_t hm_no;                 /* 1 before side 1, 2 before side 2, 3 at the end */
+    uint8_t hm_st[2], hm_got[2];   /* per sensor: 0 light, 1 dark (start seen), 2 dark at sweep start */
+    int32_t hm_rise[2], hm_fall[2]; /* encoder mean at the dark start / end */
+    int32_t hm_c0, hm_y0;          /* sweep start: encoder mean, y_mm */
+    int32_t hm_pre_mm, hm_sweep_mm, hm_leg_mm; /* signed true mm along the facing (+ forward) */
+    int32_t hm_target_mm;          /* first side-step after the home */
     WidthProbeLog log;      /* latest record */
     WidthProbeLog hist[4];  /* last 4 records by seq & 3: a step may write two */
 } WidthProbe;

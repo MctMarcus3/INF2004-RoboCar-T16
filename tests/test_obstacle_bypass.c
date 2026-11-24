@@ -661,7 +661,19 @@ int main(void)
     init(&w, 200, 81, 81, 160);
     w.tape = false;
     in = probe_input(&w, 0, 0);
-    expect_fail("no tape beyond the box", &w, &in, BPR_NO_LINE);
+    if (BP_LINE_SEEK_FOREVER)
+    {
+        /* No window on the way in: still driving in for the tape when the
+         * run ends (well past the old 150 s limit), never given up. */
+        ObstacleBypass nb;
+        Outcome o = run_bypass(&w, &in, &nb);
+        bool ok = o.st == BP_DIAG && !o.contact && nb.seek_more && w.r.mode == MOTION_DISTANCE;
+        printf("%-40s state %d seek_more %u car (%lld, %lld) mm%s\n", "no tape beyond the box: keeps seeking", o.st,
+               (unsigned)nb.seek_more, (long long)(w.x_um / 1000), (long long)(w.y_um / 1000), ok ? "" : "  <-- BAD");
+        failures += !ok;
+    }
+    else
+        expect_fail("no tape beyond the box", &w, &in, BPR_NO_LINE);
     init(&w, 200, 52, 53, 1400);
     in = probe_input(&w, 0, 0);
     expect_fail("box 1.4 m deep", &w, &in, BPR_TOO_LONG);

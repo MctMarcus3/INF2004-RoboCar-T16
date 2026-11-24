@@ -1085,3 +1085,58 @@ a 6 cm jump is ignored. All tests pass with the defaults,
 CHECK on the car (20 cm box): the log should show a "tape reference" and,
 on runs that read 21–23, a "TAPE DRIFT FIX" with a width near 20. Small
 boxes should read as before.
+
+## 24 Nov: tape home before each side (`WP_TAPE_HOME`)
+
+**Why.** Two runs on a 13 cm box read 25.0 and 21.2 cm. Side 1 was right
+(edge ~4 cm), side 2 kept hearing the face out to 20–24 cm, and back at "0"
+the sonar read 146–149 cm: the car was not where the encoders said, so the
+width was wrong and the bypass then saw nothing ahead and resumed line
+following.
+
+**What it does.** Before side 1, before side 2 and at the end:
+
+1. Turn 90° to face along the tape's crossing direction (`WP_HOME_FACE`, -1 =
+   toward side 2; the end home picks whichever side needs less reversing).
+2. Drive straight so the IR pair (12.2 cm ahead of the axle, `WP_IR_FORWARD_MM`)
+   crosses the tape from ±`WP_HOME_WINDOW_MM` (10 cm) either side of where it
+   should be. If the IR is already near or past the tape, first back off
+   (at most `WP_HOME_MAX_REVERSE_MM`; ~22 cm from the line).
+3. The middle of each sensor's dark stretch is the tape centre. The sideways
+   estimate is re-zeroed on it (both sensors must agree within 2.5 cm, and the
+   tape must be within 12 cm of the estimate).
+4. Drive the axle onto the tape, turn back to the box, read the face there
+   (fresh face reference), then start the side (or finish).
+
+Each side is measured from the tape, so drift during one side no longer
+reaches the other, and the car ends on the line for the bypass. Facing the
+same way for both side homes means an error in `WP_IR_FORWARD_MM` moves both
+origins equally and cancels in the width.
+
+A sweep that sees no full crossing is logged ("tape NOT found") and the probe
+carries on from the encoders; if neither IR read dark at all, homing is off
+for the rest of that run (bench without a line). Cost: ~45 cm of extra
+driving and 2 turns per home, ~1 minute per probe.
+
+**Dashboard.** `TAPE HOME before side 1 · both IR · position was -7.4 cm off ·
+re-zeroed on the tape`. The number for "before side 2" is how far the car
+drifted, unseen, during side 1. If it is consistently one way, the per-move
+slide guess (`WP_SLIDE_START_DMM`, 6 mm/move toward side 1, from the 19 Nov
+room) is wrong for this floor: set it to that drift ÷ the side-1 moves, or 0.
+
+**Sim (`tests/test_width_probe`).** 13 cm box, car up to 4.5 cm off the tape,
+±3 cm unseen slide as side 2 starts: 12.5–13.3 cm, car ends ≤ 4 mm from the
+tape. 20 cm box with ±3 cm slide before side 2: 20.5 / 20.4 cm (was 23.3 /
+17.4). 16.2 cm box with 73° turns: 16.0 cm (was 17.7). Not yet run on the car.
+
+### 24 Nov (later): homes correct the side just measured
+
+The first tape-home run read 16 cm for a 13 cm box. The home before side 2
+found the tape 8.2 cm off after 5 side-1 moves, and the end home found 7.1 cm
+after side 2: about 1.5-2 cm/move of slide toward side 1, beyond the 6 mm/move
+`WP_SLIDE_START_DMM` predicts. Side 1 read short and side 2 long. A home now
+goes through `apply_fix`, not a plain re-zero. Each bracket point of the side
+just measured gets its per-move share of the fix: half of it, because
+`WP_HOME_RETRO_DIV` is 2. The slide is learnt too, so the next side is
+predicted. `WP_SLIDE_MAX_DMM` went from 150 to 300. In the sim, a 16 mm/move
+slide gave 9.7 cm before this change and 13.1 cm after.

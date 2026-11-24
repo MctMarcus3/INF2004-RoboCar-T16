@@ -27,7 +27,7 @@ MOTIONS = ("turn out", "drive", "turn back", "line-check wiggle")
 SENSORS = ("left IR", "right IR", "both IR")
 STATES = ("idle", "first reading", "approaching", "turning", "checking room beside", "side-stepping",
           "measuring", "done", "failed", "restoring the distance to the box", "checking the line (wiggle)",
-          "turning on the spot to find the face again")
+          "turning on the spot to find the face again", "finding the tape (sideways sweep)")
 
 
 def is_item(diagnostic):
@@ -89,6 +89,24 @@ def describe(record):
         used = "used" if d else "rejected (out of range), using the default"
         return (f"odometry from the approach · {a}/1000 true per encoder mm · sonar travel "
                 f"{b / 10:.1f} cm / encoder {c / 10:.1f} cm · {used}")
+    if kind == 7 and d & 256:
+        # Tape home (24 Nov): sideways sweep of the IR across the tape before each side and at the end.
+        where = {1: "before side 1", 2: "before side 2", 3: "at the end"}.get(c // 10, f"home {c // 10}")
+        sensor = SENSORS[c % 10] if 0 <= c % 10 < len(SENSORS) else f"sensor {c % 10}"
+        if record["off_face"]:
+            if a == 1:
+                seen = " and ".join(n for i, n in enumerate(("left IR", "right IR")) if b & (1 << i))
+                why = (f"no full tape crossing ({seen} read dark only partly)" if b else
+                       "neither IR read dark at all: no tape here, homing off for this run")
+            elif a == 2:
+                why = f"the two IR saw the tape {b / 10:.1f} cm apart"
+            elif a == 3:
+                why = f"dark at {b / 10:+.1f} cm is too far from where the line should be"
+            else:
+                why = f"reason {a}"
+            return f"tape home {where} · tape NOT found · {why} · carrying on from the encoders"
+        return (f"TAPE HOME {where} · {sensor} · position was {a / 10:+.1f} cm off · re-zeroed on the tape "
+                f"(dark {b / 10:.1f} cm) · driving onto the line")
     if kind == 7 and record["off_face"]:
         motion = MOTIONS[d // 10] if 0 <= d // 10 < len(MOTIONS) else f"motion {d // 10}"
         sensor = SENSORS[d % 10] if 0 <= d % 10 < len(SENSORS) else f"sensor {d % 10}"

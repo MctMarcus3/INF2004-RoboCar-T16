@@ -239,7 +239,16 @@ static int32_t ir_at(const WidthProbe *p, int32_t c, int32_t c_end)
  * in the same drifted frame: shift them by their share of the correction. */
 /* learn = 0 (relative tape fix): shift only; no slide learning, no record
  * (the caller writes its own). */
-static void apply_fix(WidthProbe *p, int32_t delta, int32_t span, bool learn)
+/* learn: 0 = no slide learning, else the gain divisor (2 = half gain for a
+ * fix ~0.5 cm uncertain, 1 = full gain). */
+static void apply_fix_r(WidthProbe *p, int32_t delta, int32_t span, int learn, int retro_div);
+static void apply_fix(WidthProbe *p, int32_t delta, int32_t span, int learn)
+{
+    apply_fix_r(p, delta, span, learn, 1);
+}
+/* retro_div: share of delta given back to the bracket points (1 all, 2 half,
+ * 0 none). */
+static void apply_fix_r(WidthProbe *p, int32_t delta, int32_t span, int learn, int retro_div)
 {
     /* The slide builds up move by move (19 Nov: steady ~0.5 cm per move), so
      * a point taken k of the n moves since the last fix carries k/n of it. */
@@ -250,6 +259,7 @@ static void apply_fix(WidthProbe *p, int32_t delta, int32_t span, bool learn)
     {
         if (!(mask & (1U << side))) continue;
         int32_t du = side ? -delta : delta; /* offsets are measured toward each side */
+        du = retro_div ? du / retro_div : 0;
         int32_t kf = (int32_t)p->face_mv[side] - p->fix_mv, ko = (int32_t)p->off_mv[side] - p->fix_mv;
         kf = kf < 0 ? 0 : kf > n ? n : kf;
         ko = ko < 0 ? 0 : ko > n ? n : ko;
@@ -275,7 +285,7 @@ static void apply_fix(WidthProbe *p, int32_t delta, int32_t span, bool learn)
     p->tref_ok = 0; /* an absolute fix: a relative reference from before no longer fits */
     /* Learn the slide: what is left per move after the prediction (half
      * gain: one fix is ~0.5 cm uncertain). */
-    if (moved) p->slide_dmm += delta * 10 / n / 2;
+    if (moved) p->slide_dmm += delta * 10 / n / learn;
     if (p->slide_dmm > WP_SLIDE_MAX_DMM) p->slide_dmm = WP_SLIDE_MAX_DMM;
     if (p->slide_dmm < -WP_SLIDE_MAX_DMM) p->slide_dmm = -WP_SLIDE_MAX_DMM;
     write_log(p, 7, delta, p->y_mm, span, (int32_t)mask, false);
@@ -462,7 +472,7 @@ static void tape_fix(WidthProbe *p, const RobotState *s)
      * check has passed, take half of it. */
     if (p->sweep_used && !p->cal_ok) delta /= 2;
     p->sweep_used = 0;
-    apply_fix(p, delta, span, true);
+    apply_fix(p, delta, span, 2);
 }
 /* Beam spill past an edge at this face range (beam cone: grows with range). */
 static int32_t spill_mm(int32_t range_mm)
@@ -734,7 +744,7 @@ static WidthProbeState lc_finish(WidthProbe *p, const RobotState *s, MotionReque
             ++p->tape_fixes;
             write_log(p, 7, delta, p->y_mm, span, 4, false); /* extra 4 = re-anchor */
         }
-        else apply_fix(p, delta, span, true);
+        else apply_fix(p, delta, span, 2);
     }
     p->reanchor = 0;
     if (p->returning)
@@ -776,6 +786,232 @@ static WidthProbeState reanchor_check(WidthProbe *p, uint32_t now)
         return WP_REFIND;
     }
     return begin_line_check(p, now);
+}
+
+/* ---- Tape home (WP_TAPE_HOME) ------------------------------------------- */
+/* Facing sideways (heading d x 90 deg) the IR pair sits WP_IR_FORWARD_MM
+ * ahead of the axle in the travel direction, at y + d x F. A straight drive
+ * carries it across the tape; the middle of each sensor's dark stretch is
+ * where it was over the tape centre. Legs are signed true mm along the
+ * facing (+ forward, - reverse). */
+static WidthProbeState finish(WidthProbe *p, MotionRequest *r, uint32_t now);
+/* Pre-move and sweep for a car at y facing d, the tape expected at y = 0. */
+static void hm_plan(int32_t y, int d, int32_t *pre, int32_t *sweep)
+{
+    const int32_t w = WP_HOME_WINDOW_MM;
+    int32_t a = d * (y + d * WP_IR_FORWARD_MM); /* IR along the facing, tape at 0 (+ = already past it) */
+    if (a <= -w)
+    {
+        *pre = 0;
+        *sweep = w - a; /* forward: tape ahead of the IR */
+    }
+    else if (a >= w)
+    {
+        *pre = 0;
+        *sweep = -(a + w); /* reverse: the IR is already past the tape */
+    }
+    else
+    {
+        *pre = -(a + w); /* near the tape: back off to a clean start, then forward over it */
+        *sweep = 2 * w;
+    }
+}
+static int32_t hm_reverse_mm(int32_t pre, int32_t sweep)
+{
+    return (pre < 0 ? -pre : 0) + (sweep < 0 ? -sweep : 0);
+}
+static void hm_log(WidthProbe *p, int32_t a, int32_t b, unsigned sensors, bool failed)
+{
+    write_log(p, 7, a, b, 10 * (int32_t)p->hm_no + (int32_t)sensors, 256, failed); /* extra 256 = tape home */
+}
+static WidthProbeState hm_drive(WidthProbe *p, const RobotState *s, MotionRequest *r, uint32_t now)
+{
+    int32_t mm = p->hm_leg_mm;
+    int32_t enc = (int32_t)(((int64_t)iabs(mm) * 1000 + p->odom_permille / 2) / p->odom_permille);
+    if (!enc) enc = 1;
+    p->enc_start_mm = encoder_mean_mm(s);
+    if (p->hm_leg == 1U)
+    {
+        p->hm_c0 = p->enc_start_mm;
+        p->hm_y0 = p->y_mm;
+        for (unsigned k = 0; k < 2U; ++k)
+        {
+            p->hm_st[k] = eye_dark(s, k) ? 2U : 0U;
+            p->hm_got[k] = 0;
+        }
+        p->seen_dark = 0;
+    }
+    emit(r, MOTION_DISTANCE, mm < 0 ? -enc : enc, p->hm_leg == 1U ? WP_HOME_SWEEP_DCMS : WP_DRIVE_DCMS);
+    p->hm_phase = 2;
+    enter(p, WP_HOME, now);
+    return WP_HOME;
+}
+static WidthProbeState hm_turn_back(WidthProbe *p, const RobotState *s, MotionRequest *r, uint32_t now)
+{
+    p->hm_phase = 4;
+    return turn_to(p, s, r, 0, true, now);
+}
+/* Start leg `leg` (skipping empty ones). Forward legs check the room first. */
+static WidthProbeState hm_leg_start(WidthProbe *p, const RobotState *s, MotionRequest *r, unsigned leg, uint32_t now)
+{
+    for (; leg <= 2U; ++leg)
+    {
+        int32_t mm = leg == 0U ? p->hm_pre_mm : leg == 1U ? p->hm_sweep_mm : -p->hm_d * p->y_mm;
+        if (iabs(mm) < 3) continue;
+        p->hm_leg = leg;
+        p->hm_leg_mm = mm;
+        if (mm >= WP_PATH_CHECK_MIN_MM)
+        {
+            p->hm_phase = 3;
+            enter(p, WP_HOME, now);
+            return WP_HOME;
+        }
+        return hm_drive(p, s, r, now);
+    }
+    return hm_turn_back(p, s, r, now);
+}
+static void hm_watch(WidthProbe *p, const RobotState *s)
+{
+    int32_t c = encoder_mean_mm(s);
+    for (unsigned k = 0; k < 2U; ++k)
+    {
+        bool dark = eye_dark(s, k);
+        if (dark) p->seen_dark |= (uint8_t)(1U << k);
+        if (p->hm_st[k] == 0U && dark && !p->hm_got[k])
+        {
+            p->hm_rise[k] = c;
+            p->hm_st[k] = 1;
+        }
+        else if (p->hm_st[k] == 1U && !dark)
+        {
+            p->hm_fall[k] = c;
+            p->hm_got[k] = 1;
+            p->hm_st[k] = 0;
+        }
+        else if (p->hm_st[k] == 2U && !dark)
+            p->hm_st[k] = 0;
+    }
+}
+/* Sweep done: where was the tape? Re-zero y_mm on it. */
+static void hm_sweep_end(WidthProbe *p)
+{
+    int32_t tape[2] = {0, 0}, sum = 0, span_sum = 0, n = 0;
+    unsigned mask = 0;
+    for (unsigned k = 0; k < 2U; ++k)
+    {
+        if (!p->hm_got[k]) continue;
+        int32_t span = (int32_t)((int64_t)iabs(p->hm_fall[k] - p->hm_rise[k]) * p->odom_permille / 1000);
+        if (span < WP_HOME_DARK_MIN_MM || span > WP_HOME_DARK_MAX_MM) continue;
+        int32_t mid = (p->hm_rise[k] + p->hm_fall[k]) / 2;
+        int32_t moved = (int32_t)((int64_t)(mid - p->hm_c0) * p->odom_permille / 1000);
+        tape[k] = p->hm_y0 + p->hm_d * (moved + WP_IR_FORWARD_MM);
+        sum += tape[k];
+        span_sum += span;
+        ++n;
+        mask |= 1U << k;
+    }
+    if (!n)
+    {
+        /* reason 1: no full tape crossing; b = sensors that read dark at all (bit 0 left, bit 1 right) */
+        hm_log(p, 1, p->seen_dark, 0, true);
+        if (!p->seen_dark) p->home_dead = 1; /* nothing under the IR here: no tape, stop homing */
+        return;
+    }
+    if (n == 2 && iabs(tape[0] - tape[1]) > WP_HOME_AGREE_MM)
+    {
+        hm_log(p, 2, tape[0] - tape[1], 2, true); /* reason 2: the two sensors disagree; b = difference */
+        return;
+    }
+    int32_t fix = sum / n; /* where the tape is in the old estimate */
+    if (iabs(fix) > WP_HOME_MAX_FIX_MM)
+    {
+        hm_log(p, 3, fix, mask == 3U ? 2U : mask - 1U, true); /* reason 3: too far to be the line; b = position */
+        return;
+    }
+    /* 24 Nov field: the homes found 7-8 cm of drift per side, the same sign
+     * under both facings, so it is slide built up move by move. apply_fix
+     * moves the bracket points of the side just measured by their per-move
+     * share (WP_HOME_RETRO_DIV of it: a jump at the switch would be wrongly
+     * spread back) and learns the slide (half gain), so the next side is
+     * predicted right. Sim, 16 mm/move slide: 9.7 cm -> 13.1 cm. */
+    apply_fix_r(p, -fix, span_sum / n, 2, WP_HOME_RETRO_DIV);
+    hm_log(p, fix, span_sum / n, mask == 3U ? 2U : mask - 1U, false);
+}
+/* Begin a home; afterwards go to `target` (or finish if no == 3). */
+static WidthProbeState hm_begin(WidthProbe *p, const RobotState *s, MotionRequest *r, int32_t target, unsigned no,
+                                uint32_t now)
+{
+    if (!WP_TAPE_HOME || p->home_dead)
+    {
+        if (no != 3U) return go_to(p, s, r, target, now);
+        p->returning = 1;
+        return begin_move(p, s, r, 0, now);
+    }
+    int d = WP_HOME_FACE;
+    int32_t pre, sweep;
+    hm_plan(p->y_mm, d, &pre, &sweep);
+    if (no == 3U)
+    {
+        /* End: the width is known, only the car's position matters. */
+        int32_t pre2, sweep2;
+        hm_plan(p->y_mm, -d, &pre2, &sweep2);
+        if (hm_reverse_mm(pre2, sweep2) < hm_reverse_mm(pre, sweep))
+        {
+            d = -d;
+            pre = pre2;
+            sweep = sweep2;
+        }
+        p->returning = 1;
+    }
+    p->hm_no = (uint8_t)no;
+    p->hm_finish = no == 3U;
+    p->hm_d = d;
+    p->hm_pre_mm = pre;
+    p->hm_sweep_mm = sweep;
+    p->hm_target_mm = target;
+    p->hm_phase = 1;
+    return turn_to(p, s, r, d * 9000, false, now);
+}
+static WidthProbeState hm_step(WidthProbe *p, const RobotState *s, MotionRequest *r, uint32_t now)
+{
+    if (p->hm_phase == 3U)
+    {
+        int got = collect(p, s, now, WP_PATH_SAMPLES);
+        if (got < 0) return fail(p, r, WPR_RANGE, now);
+        if (!got) return WP_HOME;
+        unsigned cm = median_cm(p);
+        if (cm < 400U && (int32_t)cm * 10 < p->hm_leg_mm + WP_PATH_MARGIN_MM) return fail(p, r, WPR_PATH_BLOCKED, now);
+        return hm_drive(p, s, r, now);
+    }
+    if (p->hm_leg == 1U) hm_watch(p, s);
+    if (!motion_done(s, r))
+    {
+        if ((uint32_t)(now - p->since_ms) > 20000U) return fail(p, r, WPR_MOTION, now);
+        return WP_HOME;
+    }
+    int32_t true_mm = (int32_t)((int64_t)(encoder_mean_mm(s) - p->enc_start_mm) * p->odom_permille / 1000);
+    p->y_mm += p->hm_d * true_mm;
+    if (p->hm_leg == 1U) hm_sweep_end(p);
+    return hm_leg_start(p, s, r, p->hm_leg + 1U, now);
+}
+/* Back facing the box on the tape: read the face, then carry on. */
+static WidthProbeState hm_measured(WidthProbe *p, const RobotState *s, MotionRequest *r, unsigned cm, int32_t mm,
+                                   uint32_t now)
+{
+    bool on = cm < 400U && iabs(mm - p->face_ref_mm) <= WP_BACKOFF_MAX_MM;
+    write_log(p, 1, p->y_mm, mm, p->face_ref_mm, p->moves ? heading_log(p, s) : p->turn90_ddeg, !on);
+    if (on)
+    {
+        /* A fresh reference here: the turn check and creep guard start from it. */
+        p->face_ref_mm = mm;
+        p->cal_ref_mm = mm;
+        p->lat_since_ref = 0;
+        p->lat_total_mm = 0;
+        p->pend_lat_mm = 0;
+    }
+    p->hm_phase = 0;
+    if (p->hm_finish) return finish(p, r, now);
+    return go_to(p, s, r, p->hm_target_mm, now);
 }
 
 /* ---- Edge search -------------------------------------------------------- */
@@ -904,10 +1140,11 @@ static WidthProbeState next_move(WidthProbe *p, const RobotState *s, MotionReque
                 p->recentring = 1;
                 return begin_move(p, s, r, 0, now);
             }
-            return go_to(p, s, r, target, now);
+            /* Tape home before the other side (WP_TAPE_HOME): measured from the tape again. */
+            return hm_begin(p, s, r, target, 2U, now);
         }
-        p->returning = 1;
-        return begin_move(p, s, r, 0, now);
+        /* Back to the line: tape home (WP_TAPE_HOME), else straight back to 0. */
+        return hm_begin(p, s, r, 0, 3U, now);
     }
     return go_to(p, s, r, side ? -next : next, now);
 }
@@ -1257,7 +1494,8 @@ WidthProbeState width_probe_step(WidthProbe *p, const RobotState *s, MotionReque
             rq_begin(p, 0U, 1, now);
             return WP_REFIND;
         }
-        return go_to(p, s, r, WP_COARSE_STEP_MM, now);
+        /* Tape home first (WP_TAPE_HOME): side 1 is measured from the tape. */
+        return hm_begin(p, s, r, WP_COARSE_STEP_MM, 1U, now);
     }
     case WP_APPROACH:
     {
@@ -1337,12 +1575,20 @@ WidthProbeState width_probe_step(WidthProbe *p, const RobotState *s, MotionReque
         p->est_cd = p->turn_goal_cd;
         if (p->then_measure)
         {
+            if (p->hm_phase == 4U)
+            {
+                /* Tape home: facing the box on the tape, read the face. */
+                p->hm_phase = 5;
+                enter(p, WP_MEASURE, now);
+                break;
+            }
             /* Back on the line: measure where it really is first. */
             if (p->reanchor) return reanchor_check(p, now);
             if (WP_RECENTRE && (p->recentring || p->returning)) return begin_line_check(p, now);
             enter(p, WP_MEASURE, now);
             break;
         }
+        if (p->hm_phase == 1U) return hm_leg_start(p, s, r, 0U, now); /* tape home: facing sideways */
         if (iabs(p->target_y_mm - p->y_mm) >= WP_PATH_CHECK_MIN_MM)
         {
             enter(p, WP_PATH, now);
@@ -1438,6 +1684,8 @@ WidthProbeState width_probe_step(WidthProbe *p, const RobotState *s, MotionReque
     }
     case WP_REFIND:
         return reacq_step(p, s, r, now);
+    case WP_HOME:
+        return hm_step(p, s, r, now);
     case WP_BACKOFF:
     {
         if (!motion_done(s, r))
@@ -1481,6 +1729,7 @@ WidthProbeState width_probe_step(WidthProbe *p, const RobotState *s, MotionReque
         if (!got) break;
         unsigned cm = median_cm(p);
         int32_t mm = (int32_t)cm * 10;
+        if (p->hm_phase == 5U) return hm_measured(p, s, r, cm, mm, now); /* tape home: on the tape */
         /* Compare with the last reading that was on the face, so slow drift
          * toward or away from the box (turn errors) cannot fake an edge. */
         if (p->cal_back)
@@ -1622,8 +1871,10 @@ bool width_probe_motion_ok(const RobotState *s, const MotionRequest *r, uint32_t
     if (r->mode == MOTION_TURN)
         return iabs(r->angle_ddeg) <= 1200 && r->speed_dcms <= WP_TURN_DCMS;
     if (r->mode == MOTION_DISTANCE && r->distance_mm < 0)
-        /* Creep guard only: short, slow, straight back away from the face. */
-        return r->distance_mm >= -(WP_BACKOFF_MAX_MM * 1000 / WP_ODOM_PERMILLE + 20) &&
+        /* Creep guard: short, slow, straight back away from the face ... */
+        /* ... or a tape home leg (WP_TAPE_HOME): sideways, along ground already covered. */
+        return r->distance_mm >= -((WP_TAPE_HOME && WP_HOME_MAX_REVERSE_MM > WP_BACKOFF_MAX_MM ? WP_HOME_MAX_REVERSE_MM
+                                                                                    : WP_BACKOFF_MAX_MM) * 1000 / WP_ODOM_PERMILLE + 20) &&
                r->speed_dcms <= WP_DRIVE_DCMS;
     if (r->mode == MOTION_DISTANCE)
         return r->distance_mm > 0 &&

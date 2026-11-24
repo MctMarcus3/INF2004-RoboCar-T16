@@ -947,6 +947,71 @@ int main(void)
             }
         assert(!bad);
     }
+    /* Tape home (WP_TAPE_HOME, 24 Nov field): a 13 cm box read 25.0 / 21.2 cm,
+     * side 2 long, and back at "0" the sonar was past the box. Box centred on
+     * the tape, the car stopped up to 4.5 cm off it, plus an unseen +-3 cm slide
+     * as side 2 starts. Each side must be measured from the tape, and the car
+     * must end on the tape (the bypass starts from there). */
+    if (WP_TAPE_HOME)
+    {
+        /* Up to 4.5 cm off: further, the sonar starts past a 13 cm box's edge. */
+        static const int32_t starts[] = {0, 45000, -45000, 30000, -30000, 0};
+        static const int32_t kicks[] = {0, 0, 0, -30000, 30000, -30000};
+        for (unsigned i = 0; i < 6U; ++i)
+        {
+            int32_t width;
+            init(&w, 200, 65, 65);
+            w.compass = false;
+            w.noise = 1;
+            w.rng = 21U + i;
+            w.y_um = starts[i];
+            w.kick_um = kicks[i];
+            WidthProbeState st = run(&w, &width);
+            int64_t ey = w.y_um / 1000;
+            printf("tape home: start %+d mm off the tape, %+d mm unseen slide before side 2: state %u width %ld "
+                   "edges %ld / %ld homes %u end y %lld mm\n",
+                   (int)(starts[i] / 1000), (int)(kicks[i] / 1000), (unsigned)st, (long)width,
+                   (long)w.p.edge_mm[0], (long)w.p.edge_mm[1], (unsigned)w.p.tape_fixes, (long long)ey);
+            assert(st == WP_DONE && w.p.tape_fixes >= 3U);
+            /* A one-off jump at the switch (kick) is spread back over side 1
+             * when a home gives back all of its fix (WP_HOME_RETRO_DIV 1,
+             * chosen for the steady slide seen on the car): width only. */
+            assert(labs((long)(width - 130)) <= (kicks[i] && WP_HOME_RETRO_DIV == 1 ? 45 : 15));
+            assert(llabs(ey) <= 10);
+        }
+        /* 24 Nov field: ~2 cm/move slide toward side 1, three times what
+         * WP_SLIDE_START_DMM predicts (16 cm read for a 13 cm box). The
+         * home before side 2 must correct side 1's edge and learn the slide
+         * for side 2. */
+        static const int32_t slides[] = {-10000, -8000, -6000};
+        for (unsigned i = 0; i < 3U; ++i)
+        {
+            int32_t width;
+            init(&w, 200, 65, 65);
+            w.compass = false;
+            w.noise = 1;
+            w.rng = 41U + i;
+            w.push_um = slides[i];
+            WidthProbeState st = run(&w, &width);
+            int64_t ey = w.y_um / 1000;
+            printf("tape home, strong slide %d mm/move: state %u width %ld edges %ld / %ld slide learnt %ld dmm "
+                   "end y %lld mm\n",
+                   (int)(-slides[i] * 2 / 1000), (unsigned)st, (long)width, (long)w.p.edge_mm[0],
+                   (long)w.p.edge_mm[1], (long)w.p.slide_dmm, (long long)ey);
+            assert(st == WP_DONE);
+            assert(labs((long)(width - 130)) <= 15);
+            assert(llabs(ey) <= 15);
+        }
+        /* No tape under the car (bench): one sweep, then the old way. */
+        int32_t width;
+        init(&w, 200, 65, 65);
+        w.compass = false;
+        w.tape = false;
+        WidthProbeState st = run(&w, &width);
+        printf("tape home, no tape: state %u width %ld homes %u, homing off after the first: %u\n", (unsigned)st,
+               (long)width, (unsigned)w.p.tape_fixes, (unsigned)w.p.home_dead);
+        assert(st == WP_DONE && w.p.home_dead && labs((long)(width - 130)) <= 15);
+    }
     mission_hook();
     stationary_start();
     puts("test_width_probe: all passed");

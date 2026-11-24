@@ -106,6 +106,7 @@ typedef struct
     unsigned int early : 1;      /* way in: tape-like dark before the window, ignored */
     unsigned int clear_once : 1; /* the last look was clear: one more, BP_PAST_MM on, before going in */
     unsigned int stop_on_tape : 1; /* this turn: stop as soon as the IR reads dark */
+    unsigned int seek_more : 1;  /* way in: past the window, still driving on for the tape */
     unsigned int rise_ok : 2;    /* way in: per sensor (bit 0 left, 1 right), dark seen in the window */
     uint8_t samples_n, verify_n, search_k, peeks, turns;
     uint8_t dark_n[2];           /* diagonal: consecutive dark ticks per sensor */

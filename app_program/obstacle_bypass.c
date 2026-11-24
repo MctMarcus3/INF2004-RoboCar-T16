@@ -194,6 +194,7 @@ static ObstacleBypassState go_in(ObstacleBypass *b, MotionRequest *r, int32_t mm
     b->early = 0;
     b->first_dark_mm = -1;
     b->in_ticks = b->in_dark[0] = b->in_dark[1] = 0;
+    b->seek_more = 0;
     return begin(b, BP_DIAG, false, b->expect_mm + BP_LINE_EXTRA_MM + b->expect_mm * BP_LINE_EXTRA_PERCENT / 100,
                  now);
 }
@@ -464,7 +465,15 @@ static ObstacleBypassState diag_watch(ObstacleBypass *b, const RobotState *s, Mo
     }
     if (!motion_done(s, r)) return BP_DIAG;
     /* What the IR saw on the way (21 Nov: crossed the tape, never read dark). */
-    write_log(b, 7, b->in_ticks, b->in_dark[0], b->in_dark[1], done, false);
+    if (!b->seek_more) write_log(b, 7, b->in_ticks, b->in_dark[0], b->in_dark[1], done, false);
+    if (BP_LINE_SEEK_FOREVER)
+    {
+        /* No tape yet: drive straight on (BP_LINE_SEEK_FOREVER). The start
+         * of the way in is kept, so `done` still counts from there. */
+        b->seek_more = 1;
+        emit(r, MOTION_DISTANCE, enc_from_true(b, BP_LINE_SEEK_CHUNK_MM), BP_DRIVE_DCMS);
+        return BP_DIAG;
+    }
     return finish(b, r, BPR_NO_LINE, now); /* drove the whole window without the tape */
 }
 
@@ -508,7 +517,10 @@ void obstacle_bypass_abort(ObstacleBypass *b, MotionRequest *r, unsigned reason,
 ObstacleBypassState obstacle_bypass_step(ObstacleBypass *b, const RobotState *s, MotionRequest *r, uint32_t now)
 {
     if (b->state == BP_IDLE || b->state == BP_DONE || b->state == BP_FAILED) return (ObstacleBypassState)b->state;
-    if ((uint32_t)(now - b->start_ms) > BP_TIME_LIMIT_MS) return finish(b, r, BPR_TIMEOUT, now);
+    /* The way in is exempt with BP_LINE_SEEK_FOREVER: the box is cleared,
+     * only the tape is left to find. */
+    if ((uint32_t)(now - b->start_ms) > BP_TIME_LIMIT_MS && !(BP_LINE_SEEK_FOREVER && b->state == BP_DIAG))
+        return finish(b, r, BPR_TIMEOUT, now);
     if (b->state == BP_LOOK)
     {
         int32_t mm = 0;
