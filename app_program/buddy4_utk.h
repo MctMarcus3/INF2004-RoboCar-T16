@@ -38,7 +38,15 @@
 #define BUDDY4_OVERTURN_MAX_GAP_MS      (100U)
 /* Startup-only; completed before the 10 ms acquisition cyclic starts. */
 #define BUDDY4_INIT_MAX_ATTEMPTS         (3U)
-#define BUDDY4_STARTUP_CAL_MAX_ATTEMPTS  (2U)
+/* Startup calibration search, in sampling time. A rejected 200-sample window
+ * is discarded and a new one starts at the next sample period, until one
+ * window passes the unchanged pose and spread checks or this budget is spent
+ * (then IMU_CAL_ERROR, as before). 10 s covers switching on, setting the car
+ * down and stepping back, and still leaves a full 2 s window after up to 8 s
+ * of disturbance. A still car is accepted after the first 200 samples.
+ * Wall time is also limited to twice this (20 s at 10 ms), for reads that
+ * block on the I2C timeout without failing ten times in a row. */
+#define BUDDY4_STARTUP_CAL_BUDGET_MS     (10000U)
 
 typedef struct
 {
@@ -80,9 +88,15 @@ typedef struct
     bool calibrated : 1;
     /* Failure details retained for the non-realtime diagnostics task. */
     uint8_t init_attempts;
-    uint8_t startup_cal_attempts;
-    uint8_t startup_cal_reason; /* 2=read, 3=not level/invalid, 4=spread. */
-    uint16_t startup_cal_accepted;
+    uint8_t startup_cal_reason; /* Last rejection: 2=read, 3=not level/invalid, 4=spread; 5=time limit. */
+    uint16_t startup_cal_attempts; /* 200-sample windows started (1 = first window passed). */
+    uint16_t startup_cal_accepted; /* Samples in the final window. */
+    struct
+    {
+        unsigned int read : 10; /* Windows ended by a failed read (saturating). */
+        unsigned int pose : 10; /* ... by an invalid or not-level sample. */
+        unsigned int spread : 10; /* ... by the final mean/spread check. */
+    } startup_cal_rejected;
     int16_t startup_cal_ax_mg;
     int16_t startup_cal_ay_mg;
     int16_t startup_cal_az_mg;

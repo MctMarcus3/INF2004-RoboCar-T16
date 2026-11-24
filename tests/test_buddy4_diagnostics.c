@@ -62,6 +62,8 @@ ER tk_dly_tsk(RELTIM ms) {
         assert(strstr(cycle_output,RECOVERY_TEXT));
         assert(!strstr(cycle_output,"[ERROR LATCHED]") && !strstr(cycle_output,"pitch="));
         assert(strstr(cycle_output, phase==2 ? "IMU initialization attempts" : "Startup calibration:"));
+        /* Startup calibration failure names how its windows were rejected. */
+        if(phase==3) assert(strstr(cycle_output,"rejected read=0 pose=0 spread=0"));
     }
     if(phase==9) {
         assert(strstr(cycle_output,"[ERROR] Persistent sensor read failure."));

@@ -194,22 +194,35 @@ static void test_priority(void)
         pose_t p = {0};
         start(&m, c, &p, &t);
         settle(&m, c, &p, &t, 30);
+        /* The legacy (acceleration-only) path classifies pitch alone. The
+         * deployed encoder path reports CLIMBING/DESCENDING only during a
+         * confirmed crossing, which needs encoder travel; these samples carry
+         * none, so a held pitch is IDLE there and a simultaneous turn is
+         * TURNING. Hump precedence during a confirmed crossing on the deployed
+         * path is checked in test_buddy4_terrain. */
+        const int pitch_sets_state = !c->use_encoder_height;
 
         /* Nose up 5 degrees; with the pitch held, the heading moves 5 degrees in 10 ms. */
         p.pitch_cd = 500;
         settle(&m, c, &p, &t, 20);
-        assert(m.hump_state == IMU_HUMP_CLIMBING && m.motion_event == IMU_EVENT_CLIMBING_HUMP);
+        if (pitch_sets_state)
+            assert(m.hump_state == IMU_HUMP_CLIMBING && m.motion_event == IMU_EVENT_CLIMBING_HUMP);
+        else
+            assert(!m.hump_sequence_active && m.hump_state == IMU_HUMP_IDLE &&
+                   m.motion_event != IMU_EVENT_CLIMBING_HUMP);
         p.yaw_cd += 500;
         feed(&m, c, &p, &t, 10000, NULL);
-        assert(abs(m.turn_ddps) >= threshold && m.motion_event == IMU_EVENT_CLIMBING_HUMP);
+        assert(abs(m.turn_ddps) >= threshold &&
+               m.motion_event == (pitch_sets_state ? IMU_EVENT_CLIMBING_HUMP : IMU_EVENT_TURNING));
 
         /* Nose down 5 degrees with another heading step. */
         p.pitch_cd = -500;
         settle(&m, c, &p, &t, 20);
-        assert(m.hump_state == IMU_HUMP_DESCENDING);
+        assert(m.hump_state == (pitch_sets_state ? IMU_HUMP_DESCENDING : IMU_HUMP_IDLE));
         p.yaw_cd += 500;
         feed(&m, c, &p, &t, 10000, NULL);
-        assert(abs(m.turn_ddps) >= threshold && m.motion_event == IMU_EVENT_DESCENDING_HUMP);
+        assert(abs(m.turn_ddps) >= threshold &&
+               m.motion_event == (pitch_sets_state ? IMU_EVENT_DESCENDING_HUMP : IMU_EVENT_TURNING));
 
         /* Back to level: idle and no turn. */
         p.pitch_cd = 0;
@@ -257,10 +270,11 @@ static void test_priority(void)
         feed(&m, c, &p, &t, 10000, NULL);
         assert(abs(m.turn_ddps) >= threshold && m.motion_event == IMU_EVENT_TURNING);
     }
-    puts("PASS turn-rate priority: the pickup stop (code 6, including the 300 ms hold), CLIMBING_HUMP and "
-         "DESCENDING_HUMP take precedence over a simultaneous >= 25 deg/s turn, unfiltered and "
-         "deployed configurations; the same turn on level ground is TURNING; a roll-only tilt "
-         "does not mask TURNING (current behaviour)");
+    puts("PASS turn-rate priority: the pickup stop (code 6, including the 300 ms hold) takes "
+         "precedence over a simultaneous >= 25 deg/s turn in both configurations; CLIMBING_HUMP and "
+         "DESCENDING_HUMP take precedence on the legacy path; on the deployed path a pitch or roll "
+         "tilt without a confirmed crossing is IDLE and does not mask TURNING; the same turn on "
+         "level ground is TURNING");
 }
 
 /* 2. TURNING is decided on each sample at |turn| >= threshold, with no hold. */
@@ -498,13 +512,18 @@ static void test_tilt_transients(void)
         int max;
         unsigned turning, masked;
     } cases[] = {
-        /* recorded: max |turn| (ddps), TURNING samples, masked samples */
+        /* recorded: max |turn| (ddps), TURNING samples, masked samples.
+         * The 200 mg cases were 2/8 and 1/9 while the deployed path published
+         * the raw pitch class outside a crossing: the pulse's apparent pitch
+         * set CLIMBING/DESCENDING and masked those turns. These synthetic
+         * runs have no encoder travel, so no crossing is confirmed; the same
+         * 10 above-threshold samples (max |turn| unchanged) are now TURNING. */
         {"pitch", 1000, 0, 0, 40, 0, 0},
         {"roll", 0, 1000, 0, 40, 0, 0},
         {"pitch+100mg", 1000, 0, 100, 150, 0, 0},
         {"roll+100mg", 0, 1000, 100, 180, 0, 0},
-        {"pitch+200mg", 1000, 0, 200, 310, 2, 8},
-        {"roll+200mg", 0, 1000, 200, 340, 1, 9},
+        {"pitch+200mg", 1000, 0, 200, 310, 10, 0},
+        {"roll+200mg", 0, 1000, 200, 340, 10, 0},
     };
     enum { CASES = sizeof cases / sizeof cases[0] };
     char text[CASES][64];

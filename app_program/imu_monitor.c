@@ -480,10 +480,12 @@ static void update_hump(imu_monitor_t *m, const imu_monitor_config_t *c, uint32_
         observe_lateral_height(m, c, sample, was_active, was_roll, previous_result, base_roll);
         /* During a confirmed event, report its progression, including a
          * roll-triggered entry and a brief level crest. The angles remain
-         * available separately; the wire state/event codes are unchanged. */
+         * available separately; the wire state/event codes are unchanged.
+         * Outside a confirmed event the state is IDLE: a raw pitch excursion
+         * (braking, accelerating, a slope) is not a hump phase. */
         if (m->hump_sequence_active)
             m->hump_state = m->hump_descent_seen ? IMU_HUMP_DESCENDING : IMU_HUMP_CLIMBING;
-        else if (was_active)
+        else
             m->hump_state = IMU_HUMP_IDLE;
         return;
     }

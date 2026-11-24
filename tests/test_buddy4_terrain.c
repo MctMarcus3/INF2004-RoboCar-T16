@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 static imu_monitor_t m;
 static imu_monitor_config_t c;
@@ -313,6 +314,97 @@ static void test_timeout_storage_boundary(void)
     assert(!m.hump_sequence_active && m.hump_result.reason == HUMP_REASON_TIMEOUT);
     assert(m.hump_elapsed_us == 0 && m.hump_result.incomplete_count == 1);
 }
+/* Published state and hump events describe only the detector's confirmed
+ * crossing. A tilt reading from ordinary movement (braking, accelerating, a
+ * slope, a pending entry or the samples after an abort) reports IDLE; the raw
+ * angle stays available in pitch_cd. Detection, height and history are the
+ * existing ones; only the reported state outside a crossing is checked. */
+static void expect_idle_without_crossing(void)
+{
+    assert(!m.hump_sequence_active && m.hump_state == IMU_HUMP_IDLE);
+    assert(m.motion_event != IMU_EVENT_CLIMBING_HUMP &&
+           m.motion_event != IMU_EVENT_DESCENDING_HUMP);
+}
+static void test_reported_state_requires_confirmed_crossing(void)
+{
+    init();
+    /* Nose-down reading while moving forward (as braking reads): past the
+     * descent threshold, never an entry, so never DESCENDING. */
+    for (int i = 0; i < 30; i++) {
+        step(-500, 0, 2);
+        assert(m.pitch_cd <= -(int)c.descend_pitch_cd);
+        expect_idle_without_crossing();
+    }
+    /* Nose-up reading without encoder travel (as accelerating in place or a
+     * lifted nose reads): past the climb threshold, not a crossing. */
+    for (int i = 0; i < 30; i++) {
+        step(500, 0, 0);
+        assert(m.pitch_cd >= (int)c.climb_pitch_cd);
+        expect_idle_without_crossing();
+    }
+    /* A pending entry (under 50 ms) is still IDLE; confirmation on the
+     * existing 50 ms / 10 mm gate reports CLIMBING. */
+    step(0, 0, 0);
+    for (int i = 0; i < 5; i++) {
+        step(500, 0, 3);
+        expect_idle_without_crossing();
+    }
+    step(500, 0, 3);
+    assert(m.hump_sequence_active && m.hump_state == IMU_HUMP_CLIMBING);
+    assert(m.motion_event == IMU_EVENT_CLIMBING_HUMP);
+    /* During a confirmed crossing the hump event keeps precedence over a
+     * simultaneous turn on the deployed path. */
+    s.my_mgauss = -100;
+    step(500, 0, 3);
+    assert(abs(m.turn_ddps) >= (int)c.turn_threshold_ddps);
+    assert(m.hump_state == IMU_HUMP_CLIMBING && m.motion_event == IMU_EVENT_CLIMBING_HUMP);
+    s.my_mgauss = 0;
+    samples(20, 3000, 0, 5);
+    assert(m.hump_sequence_active && m.hump_state == IMU_HUMP_CLIMBING);
+    step(-3000, 0, 0);
+    samples(20, -3000, 0, 5);
+    assert(m.hump_descent_seen && m.hump_state == IMU_HUMP_DESCENDING);
+    assert(m.motion_event == IMU_EVENT_DESCENDING_HUMP);
+    samples(119, 0, 0, 0);
+    assert(m.hump_sequence_active && m.hump_state == IMU_HUMP_DESCENDING);
+    step(0, 0, 0); /* 1.2 s level after the descent completes it. */
+    assert(m.hump_completed && m.hump_result.kind == HUMP_RESULT_COMPLETED);
+    assert(m.completed_hump_count == 1 && m.hump_result.incomplete_count == 0);
+    expect_idle_without_crossing();
+    assert(m.last_height_valid && m.maximum_height_valid);
+    assert(m.last_completed_hump_height_mm >= 50 && m.last_completed_hump_height_mm <= 53);
+    assert(m.maximum_hump_height_mm == m.last_completed_hump_height_mm);
+    unsigned saved = m.maximum_hump_height_mm;
+    /* Braking after the crossing: IDLE, history unchanged. */
+    for (int i = 0; i < 30; i++) {
+        step(-500, 0, 2);
+        expect_idle_without_crossing();
+    }
+    assert(m.maximum_hump_height_mm == saved && m.last_completed_hump_height_mm == saved);
+
+    /* One invalid right-encoder sample aborts an active crossing (existing
+     * rule); the tilted samples that follow are IDLE, not a stale CLIMBING,
+     * and the completed history is preserved. */
+    init();
+    complete_50mm_hump();
+    saved = m.maximum_hump_height_mm;
+    samples(60, 0, 0, 0);
+    start_climb();
+    s.odometry.valid = 0;
+    step(1000, 0, 2);
+    s.odometry.valid = 1;
+    assert(m.hump_result.kind == HUMP_RESULT_INCOMPLETE);
+    assert(m.hump_result.reason == HUMP_REASON_SENSOR_GAP);
+    assert(m.motion_event == IMU_EVENT_HUMP_INCOMPLETE);
+    assert(!m.hump_sequence_active && m.hump_state == IMU_HUMP_IDLE && !m.height_valid);
+    for (int i = 0; i < 10; i++) {
+        step(1000, 0, 2);
+        expect_idle_without_crossing();
+    }
+    assert(m.completed_hump_count == 1 && m.hump_result.incomplete_count == 1);
+    assert(m.maximum_height_valid && m.maximum_hump_height_mm == saved);
+    assert(m.last_height_valid && m.last_completed_hump_height_mm == saved);
+}
 int main(void)
 {
     test_entry_and_noise();
@@ -323,8 +415,10 @@ int main(void)
     test_either_roll_direction();
     test_faults_keep_completed_maximum();
     test_timeout_storage_boundary();
+    test_reported_state_requires_confirmed_crossing();
     puts("PASS FR20-TERRAIN: 3-degree entry/descent, time/travel gates, repeated encoder "
          "snapshots, three completions/cancellations, both roll directions, crest/rearm, "
-         "completed-only maximum and fault preservation (synthetic).");
+         "completed-only maximum and fault preservation; CLIMBING/DESCENDING reported only "
+         "for a confirmed crossing (synthetic).");
     return 0;
 }

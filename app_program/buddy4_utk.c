@@ -3,7 +3,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include "buddy4_odometry.h"
+#include "buddy4_data.h"
+#include "buddy4_runtime.h" /* buddy4_time_us(), BUDDY4_CAL_REASON_TIMEOUT */
 #include "robot_hardware.h"
+/* The startup search must leave room for a rejected window plus a full one. */
+_Static_assert(BUDDY4_STARTUP_CAL_BUDGET_MS / IMU_PERIOD_MS >= 2U * BUDDY4_CALIBRATION_SAMPLES &&
+               BUDDY4_STARTUP_CAL_BUDGET_MS / IMU_PERIOD_MS <= UINT16_MAX,
+               "BUDDY4_STARTUP_CAL_BUDGET_MS must allow two 200-sample windows at IMU_PERIOD_MS");
 /* Outside this range every roll-led height would be unavailable. */
 _Static_assert(BUDDY4_KINC_IMU_HEIGHT_MM >= IMU_KINC_MIN_HEIGHT_MM &&
                BUDDY4_KINC_IMU_HEIGHT_MM <= IMU_KINC_MAX_HEIGHT_MM,
@@ -96,6 +102,7 @@ bool buddy4_init(buddy4_t *buddy)
     buddy->startup_cal_attempts = 0;
     buddy->startup_cal_reason = 0;
     buddy->startup_cal_accepted = 0;
+    memset(&buddy->startup_cal_rejected, 0, sizeof(buddy->startup_cal_rejected));
     buddy->startup_cal_ax_mg = 0;
     buddy->startup_cal_ay_mg = 0;
     buddy->startup_cal_az_mg = 0;
@@ -122,10 +129,19 @@ bool buddy4_init(buddy4_t *buddy)
     return false;
 }
 
+static void count_startup_rejection(buddy4_t *buddy, uint8_t reason)
+{
+    if (reason == 2U && buddy->startup_cal_rejected.read < 1023U)
+        ++buddy->startup_cal_rejected.read;
+    else if (reason == 3U && buddy->startup_cal_rejected.pose < 1023U)
+        ++buddy->startup_cal_rejected.pose;
+    else if (reason == 4U && buddy->startup_cal_rejected.spread < 1023U)
+        ++buddy->startup_cal_rejected.spread;
+}
+
 bool buddy4_calibrate_stationary(buddy4_t *buddy, uint32_t sample_count, uint32_t sample_period_ms)
 {
     imu_accel_calibration_t calibration;
-    uint32_t index;
 
     if ((buddy == NULL) || (!buddy->initialized) || (sample_count < 100U) ||
         (sample_count > UINT16_MAX))
@@ -133,26 +149,48 @@ bool buddy4_calibrate_stationary(buddy4_t *buddy, uint32_t sample_count, uint32_
         return false;
     }
 
-    /* Retry the entire 200-sample window, never the failing sample alone.
-     * Strict level/spread checks remain unchanged; an incomplete window is
-     * discarded, not used as calibration. Only runs before the cyclic starts. */
-    buddy->startup_cal_attempts = 0;
+    /* Bounded settling search (startup only, before the cyclic starts). The
+     * first window opens about 10 ms after the accelerometer is configured,
+     * while the car may still be handled and the servo centred. A rejected
+     * window is discarded in full, never the failing sample alone, and a new
+     * window starts at the next sample period; previously two windows 100 ms
+     * apart could both be rejected within about 0.1 s of boot. Acceptance is
+     * unchanged: 200 consecutive valid, level samples, then the mean and
+     * spread checks. A persistent read failure (IMU_READ_FAILURE_LIMIT
+     * consecutive failed reads, as at run time) ends the search at once. */
+    uint32_t period_ms = sample_period_ms ? sample_period_ms : 1U;
+    uint32_t budget = BUDDY4_STARTUP_CAL_BUDGET_MS / period_ms;
+    if (budget < sample_count)
+        budget = sample_count; /* Always room for one complete window. */
+    /* A failed transfer can block for the I2C driver timeout (1 s), so a
+     * period is not always 10 ms. Failures that never reach ten in a row
+     * would otherwise stretch the budget to minutes, while dashboard
+     * requests are still refused. Twice the nominal sampling time is never
+     * reached by a healthy search; ten consecutive timeouts end it first. */
+    const uint64_t time_limit_us = 2ULL * budget * period_ms * 1000ULL;
+    const uint64_t started_us = buddy4_time_us();
+    unsigned failed_reads = 0U;
+    buddy->startup_cal_attempts = 1U;
     buddy->startup_cal_reason = 0;
     buddy->startup_cal_accepted = 0;
-    for (unsigned attempt = 0; attempt < BUDDY4_STARTUP_CAL_MAX_ATTEMPTS; ++attempt)
+    memset(&buddy->startup_cal_rejected, 0, sizeof(buddy->startup_cal_rejected));
+    imu_accel_calibration_begin(&calibration);
+    for (uint32_t period = 0U; period < budget; ++period)
     {
-        uint8_t reason = 0;
-        buddy->startup_cal_attempts = (uint8_t)(attempt + 1U);
-        imu_accel_calibration_begin(&calibration);
-        for (index = 0U; index < sample_count; ++index)
+        if (buddy4_time_us() - started_us >= time_limit_us)
         {
-            if (!buddy4_calibration_collect(buddy, &calibration, &reason))
-                break;
-            (void)tk_dly_tsk((TMO)sample_period_ms);
+            buddy->startup_cal_reason = (uint8_t)BUDDY4_CAL_REASON_TIMEOUT;
+            break;
         }
-        buddy->startup_cal_accepted = calibration.sample_count;
-        if (index == sample_count)
+        uint8_t reason = 0;
+        bool collected = buddy4_calibration_collect(buddy, &calibration, &reason);
+        (void)tk_dly_tsk((TMO)sample_period_ms); /* One sample period per read. */
+        if (collected)
         {
+            failed_reads = 0U;
+            if (calibration.sample_count < sample_count)
+                continue;
+            buddy->startup_cal_accepted = calibration.sample_count;
             if (buddy4_calibration_commit(buddy, &calibration))
             {
                 buddy->startup_cal_reason = 0;
@@ -160,10 +198,19 @@ bool buddy4_calibrate_stationary(buddy4_t *buddy, uint32_t sample_count, uint32_
             }
             reason = 4U; /* Spread / final calibration validation. */
         }
+        else
+        {
+            failed_reads = reason == 2U ? failed_reads + 1U : 0U;
+        }
         buddy->startup_cal_reason = reason;
-        if (attempt + 1U < BUDDY4_STARTUP_CAL_MAX_ATTEMPTS)
-            (void)tk_dly_tsk(100);
+        count_startup_rejection(buddy, reason);
+        if (failed_reads >= IMU_READ_FAILURE_LIMIT || period + 1U == budget)
+            break;
+        imu_accel_calibration_begin(&calibration); /* Discard the whole window. */
+        if (buddy->startup_cal_attempts < UINT16_MAX)
+            ++buddy->startup_cal_attempts;
     }
+    buddy->startup_cal_accepted = calibration.sample_count;
     return false;
 }
 

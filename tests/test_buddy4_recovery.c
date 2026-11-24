@@ -19,14 +19,19 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-enum { PERSISTENT_READ, STARTUP_INIT, STARTUP_CAL, REPEATED, HUNG_BUS, IN_SERVICE, SCENARIO_COUNT };
+enum { PERSISTENT_READ, STARTUP_INIT, STARTUP_CAL, REPEATED, HUNG_BUS, IN_SERVICE, STARTUP_SETTLE,
+       STARTUP_READ, SCENARIO_COUNT };
 static const char *const scenario_name[] = {
     "persistent read fault, 60 s without dashboard, failed/cancelled/successful recoveries",
     "startup initialization failure, then recovery",
     "startup calibration failure, then recovery",
     "25 fault/recovery cycles (no attempt limit)",
     "stuck I2C bus: read timeouts, failed re-initialization, then recovery",
-    "in-service recalibration: cancelled (previous kept), later read fault, failed candidate, recoveries"};
+    "in-service recalibration: cancelled (previous kept), later read fault, failed candidate, recoveries",
+    "power-on disturbance: startup calibration settles by itself; runtime request contrast",
+    "10 failed startup reads, then a still sensor: startup FAILED/READ, then recovery"};
+#define SETTLE_ZERO_READS 30U /* accelerometer not converting yet: reads zero */
+#define SETTLE_READS 150U     /* then a hand rocks the car (+/-400 mg) until here */
 #define I2C_TIMEOUT_US 1000000U /* DEVCNF_I2C0_TMO: one stuck transfer aborts */
 #define IDLE_NO_DASHBOARD 6000U /* 60 s in ERROR with no dashboard request */
 #define IDLE_CYCLES 100U
@@ -38,6 +43,9 @@ static struct
     bool configured; /* registers written by the last successful init */
     bool hung;       /* bus stuck: the first transfer times out */
     int ay_mg;       /* sensor y acceleration: 0 = level, 300 = tilted */
+    bool settle;     /* STARTUP_SETTLE power-on disturbance (by read number) */
+    unsigned bump;   /* next reads disturbed (+400 mg) */
+    unsigned fail_reads; /* STARTUP_READ: reads up to this number fail (NACK) */
 } sensor;
 static unsigned scenario, step, step_cycles, hooks, repeats;
 static unsigned init_calls, recovery_inits_ok, close_calls, reads, failed_reads, safety_stops;
@@ -110,7 +118,7 @@ bool lsm303dlhc_read(lsm303dlhc_t *d, lsm303dlhc_sample_t *s)
         return false;
     }
     clock_us += 300U;
-    if (!sensor.connected)
+    if (!sensor.connected || reads <= sensor.fail_reads)
     {
         ++failed_reads;
         return false;
@@ -122,6 +130,15 @@ bool lsm303dlhc_read(lsm303dlhc_t *d, lsm303dlhc_sample_t *s)
         s->az_mg = 1000;
         s->ay_mg = sensor.ay_mg;
         s->mx_mgauss = 400;
+        if (sensor.settle && reads <= SETTLE_ZERO_READS)
+            s->az_mg = 0;
+        else if (sensor.settle && reads <= SETTLE_READS)
+            s->ay_mg = (reads & 1U) ? 400 : -400;
+        if (sensor.bump)
+        {
+            --sensor.bump;
+            s->ay_mg = 400;
+        }
     }
     return true;
 }
@@ -386,10 +403,19 @@ static void startup_failure(const buddy4_snapshot_t *s)
         assert(c.sequence == 0U);
         if (init)
             assert(c.status == BUDDY4_CAL_IDLE && init_calls == BUDDY4_INIT_MAX_ATTEMPTS && !reads);
+        else if (scenario == STARTUP_READ)
+            /* Ten consecutive failed reads end the startup search (as at run
+             * time) although every later read would be valid and still: the
+             * dashboard shows "IMU read failed" and nothing retries alone. */
+            assert(c.status == BUDDY4_CAL_FAILED && c.reason == BUDDY4_CAL_REASON_READ &&
+                   init_calls == 1U && close_calls == 1U &&
+                   reads == IMU_READ_FAILURE_LIMIT && failed_reads == IMU_READ_FAILURE_LIMIT);
         else
+            /* Tilted on every read: the bounded startup search rejects each
+             * read until its budget is spent (previously two reads). */
             assert(c.status == BUDDY4_CAL_FAILED && c.reason == BUDDY4_CAL_REASON_POSE &&
                    init_calls == 1U && close_calls == 1U &&
-                   reads == BUDDY4_STARTUP_CAL_MAX_ATTEMPTS);
+                   reads == BUDDY4_STARTUP_CAL_BUDGET_MS / IMU_PERIOD_MS);
         if (step_cycles == 5U * IDLE_CYCLES)
         {
             sensor.connected = true;
@@ -613,6 +639,73 @@ static void in_service(const buddy4_snapshot_t *s)
     }
 }
 
+/* Power-on disturbance (the field symptom): the accelerometer reads zero for
+ * 30 reads, then a hand rocks the car for 120 more, then it is still. With
+ * the previous two attempts, reads 1 and 2 ended startup in IMU_CAL_ERROR and
+ * only a later request (GP20 on Bettina, dashboard here) could recover. Now
+ * startup settles by itself: SUCCEEDED with no request, IMU_VALID on exactly
+ * the third sample, bit 5 still blocking a start until 500 ms upright, and no
+ * mission or motor change. Contrast: the same kind of disturbance on one read
+ * fails an operator's runtime request at once (one attempt, immediate
+ * feedback); a request while still then recovers as before. */
+static unsigned settle_first_upright, settle_mark;
+static void startup_settle(const buddy4_snapshot_t *s)
+{
+    mission_untouched();
+    Buddy4CalibrationStatus c = calibration();
+    switch (step)
+    {
+    case 0:
+    {
+        unsigned samples = reads - SETTLE_READS - BUDDY4_CALIBRATION_SAMPLES;
+        assert(c.status == BUDDY4_CAL_SUCCEEDED && c.sequence == 0U && !c.retained_previous);
+        assert(c.progress == BUDDY4_CALIBRATION_SAMPLES && c.reason == BUDDY4_CAL_REASON_NONE);
+        assert(init_calls == 1U && close_calls == 0U && !calibrating());
+        assert((s->flags & IMU_CALIBRATED) &&
+               !(s->flags & (IMU_INIT_ERROR | IMU_CAL_ERROR | IMU_READ_ERROR)));
+        assert(!!(s->flags & IMU_VALID) == (samples >= IMU_RECOVERY_SAMPLES));
+        assert(imu_blocked(s) == (samples < IMU_RECOVERY_SAMPLES));
+        assert(buddy4_startup_ready() == (samples >= IMU_RECOVERY_SAMPLES));
+        bool unsafe = (s->state & 32U) != 0U;
+        if (!unsafe && !settle_first_upright) settle_first_upright = samples;
+        if (settle_first_upright) assert(!unsafe); /* stays clear while still */
+        if (settle_first_upright && samples == settle_first_upright + 10U)
+        {
+            assert(settle_first_upright >= 50U && settle_first_upright <= 60U); /* 500 ms upright */
+            robot_state_lock();
+            unsigned blockers = robot_start_blockers(robot_state_get(), s, now_ms());
+            robot_state_unlock();
+            assert(!(blockers & (BLOCK_IMU | BLOCK_IMPACT)));
+            settle_mark = reads;
+            sensor.bump = 1U;
+            dashboard_calibrate();
+            next_step();
+        }
+        break;
+    }
+    case 1:
+        if (step_cycles == 0U)
+        {
+            assert(c.sequence == requested && c.status == BUDDY4_CAL_FAILED);
+            assert(c.reason == BUDDY4_CAL_REASON_POSE && reads == settle_mark + 1U);
+            assert(close_calls == 1U && init_calls == 1U);
+        }
+        idle_error(s, IMU_CAL_ERROR);
+        if (step_cycles == IDLE_CYCLES)
+        {
+            dashboard_calibrate();
+            next_step();
+        }
+        break;
+    default:
+        if (recovery_completes(s, 2U))
+        {
+            assert(s->deadline_misses <= 2U);
+            longjmp(finished, 1);
+        }
+    }
+}
+
 /* Called inside tk_wai_flg: check the last publication, model the other
  * tasks, then fire every release that fell due while the task was busy. */
 static void release(void)
@@ -628,9 +721,11 @@ static void release(void)
         {
         case PERSISTENT_READ: persistent_read(&s); break;
         case STARTUP_INIT:
-        case STARTUP_CAL: startup_failure(&s); break;
+        case STARTUP_CAL:
+        case STARTUP_READ: startup_failure(&s); break;
         case REPEATED: repeated(&s); break;
         case HUNG_BUS: hung_bus(&s); break;
+        case STARTUP_SETTLE: startup_settle(&s); break;
         default: in_service(&s); break;
         }
         if (step == before) ++step_cycles; /* a new step starts counting at 0 */
@@ -650,6 +745,8 @@ static void run_case(unsigned which)
     scenario = which;
     sensor.connected = which != STARTUP_INIT;
     sensor.ay_mg = which == STARTUP_CAL ? 300 : 0;
+    sensor.settle = which == STARTUP_SETTLE;
+    sensor.fail_reads = which == STARTUP_READ ? IMU_READ_FAILURE_LIMIT : 0U;
     assert(robot_state_init() && robot_shared_init());
     robot_state_lock();
     robot_state_get()->safety_stop = 1U; /* boot: stopped until the operator starts */
@@ -681,6 +778,8 @@ int main(void)
     }
     puts("Buddy4 recovery: recoverable ERROR with no idle I/O, dashboard-gated re-initialization "
          "and calibration, failed/cancelled/repeated attempts, bounded I2C blocking, retained-"
-         "calibration reporting, no automatic mission or motor restart passed (simulated).");
+         "calibration reporting, no automatic mission or motor restart, startup calibration "
+         "settling after a power-on disturbance, and recovery after 10 failed startup reads "
+         "passed (simulated).");
     return 0;
 }

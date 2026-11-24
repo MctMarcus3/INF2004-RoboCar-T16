@@ -51,13 +51,12 @@ static unsigned expected_init_calls(void)
 #endif
     return 1U;
 }
+/* CAL_FAIL is tilted on every read: each read is rejected and a new window
+ * starts at the next sample period until the bounded startup search budget is
+ * spent (previously two one-read attempts, 100 ms apart). */
 static unsigned expected_failed_cal_reads(void)
 {
-#ifdef BUDDY4_STARTUP_CAL_MAX_ATTEMPTS
-    return BUDDY4_STARTUP_CAL_MAX_ATTEMPTS;
-#else
-    return 1U;
-#endif
+    return BUDDY4_STARTUP_CAL_BUDGET_MS / IMU_PERIOD_MS;
 }
 
 uint64_t buddy4_test_time_us(void) { return clock_us; }
@@ -78,7 +77,6 @@ ER tk_dly_tsk(RELTIM ms)
     if (ms == IMU_PERIOD_MS) return E_OK; /* Startup calibration. */
 #ifdef BUDDY4_INIT_MAX_ATTEMPTS
     if (ms == 50U) { assert(scenario == INIT_FAIL); return E_OK; }
-    if (ms == 100U) { assert(scenario == CAL_FAIL); return E_OK; }
 #endif
     /* Only a kernel/RTOS failure latches; it uses bounded sleeping, not I/O. */
     assert(scenario == KERNEL_LATCH && ms == 1000U);

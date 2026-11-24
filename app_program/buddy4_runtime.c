@@ -833,11 +833,15 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
                         tm_printf((UB *)"IMU initialization attempts: %u\n",
                                   (unsigned)imu.init_attempts);
                     if (cal.sequence == 0U && (s.flags & IMU_CAL_ERROR)) {
-                        tm_printf((UB *)"Startup calibration: attempt=%u, accepted=%u/%u, reason=%u\n",
+                        tm_printf((UB *)"Startup calibration: attempt=%u, accepted=%u/%u, reason=%u, "
+                                        "rejected read=%u pose=%u spread=%u\n",
                             (unsigned)imu.startup_cal_attempts,
                             (unsigned)imu.startup_cal_accepted,
                             (unsigned)BUDDY4_CALIBRATION_SAMPLES,
-                            (unsigned)imu.startup_cal_reason);
+                            (unsigned)imu.startup_cal_reason,
+                            (unsigned)imu.startup_cal_rejected.read,
+                            (unsigned)imu.startup_cal_rejected.pose,
+                            (unsigned)imu.startup_cal_rejected.spread);
                         if (imu.startup_cal_reason == 3U)
                             tm_printf((UB *)"Rejected calibration sample (mg): x=%d y=%d z=%d\n",
                                 (int)imu.startup_cal_ax_mg, (int)imu.startup_cal_ay_mg,
@@ -858,6 +862,18 @@ void buddy4_diagnostics_task(INT stacd, void *exinf)
                             (unsigned)imu.sensor.identification[0],
                             (unsigned)imu.sensor.identification[1],
                             (unsigned)imu.sensor.identification[2]);
+                } else if (status == 3 && imu.startup_cal_attempts > 1U) {
+                    /* Startup passed, but only after rejected windows: evidence
+                     * of a start-up disturbance (sequence 0 = no request yet). */
+                    Buddy4CalibrationStatus cal;
+                    buddy4_calibration_read(&cal);
+                    if (cal.sequence == 0U)
+                        tm_printf((UB *)"Startup calibration passed after %u rejected windows "
+                                        "(read=%u pose=%u spread=%u)\n",
+                            (unsigned)(imu.startup_cal_attempts - 1U),
+                            (unsigned)imu.startup_cal_rejected.read,
+                            (unsigned)imu.startup_cal_rejected.pose,
+                            (unsigned)imu.startup_cal_rejected.spread);
                 }
                 previous_calibration_status = status;
             }
