@@ -80,6 +80,7 @@ bool buddy4_init(buddy4_t *buddy)
     imu_monitor_init(&buddy->monitor);
     buddy->config = imu_monitor_default_config();
     buddy->config.use_encoder_height = 1;
+    buddy->config.descend_pitch_cd = 200; /* 2.0 deg descent / drop confirmation */
     /* EXPERIMENTAL: chassis track width is provisional in robot_hardware.h.
      * Measure actual wheel-centre spacing before evaluating accuracy. */
     imu_monitor_config_set_roll_track_width_mm(&buddy->config, BUDDY4_ROLL_TRACK_WIDTH_MM);

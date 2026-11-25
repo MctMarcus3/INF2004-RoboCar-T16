@@ -333,8 +333,9 @@ void safety_task(INT code, void *arg)
         uint32_t ms = (uint32_t)(now / 1000U);
         buddy4_snapshot_t imu;
         uint8_t faults;
-        bool valid = robot_shared_read_imu(now, &imu, &faults) && (imu.flags & IMU_VALID) &&
-                     (imu.flags & IMU_CALIBRATED) && !(imu.state & (1U << 5));
+        bool imu_ok = robot_shared_read_imu(now, &imu, &faults) && (imu.flags & IMU_VALID) &&
+                      (imu.flags & IMU_CALIBRATED);
+        bool valid = imu_ok && !(imu.state & (1U << 5));
         robot_state_lock();
         RobotState s = *robot_state_get();
         robot_state_unlock();
@@ -381,13 +382,17 @@ void safety_task(INT code, void *arg)
             robot_state_unlock();
         }
 #else
+        if (s.is_running && imu_ok && (imu.state & (1U << 5)))
+        {
+            robot_local_mission_stop();
+            tm_printf((UB *)"[SAFETY] Pickup/overturn detected -> mission stopped\n");
+        }
         (void)valid;
         (void)scanning;
 #endif
         (void)tk_dly_tsk(10);
     }
 }
-
 bool robot_navigation_commit_locked(const RobotState *snapshot, const MotionRequest *request,
                                     uint32_t now)
 {

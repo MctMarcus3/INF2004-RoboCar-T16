@@ -66,7 +66,7 @@ static void record_completed_height(imu_monitor_t *m, bool valid, unsigned mm)
  * interval before that observation. Both uses fit the existing 16-bit field. */
 static unsigned terrain_persistence(unsigned elapsed, uint32_t dt)
 {
-    const unsigned limit = 50001U;
+    const unsigned limit = 30001U;
     if (!elapsed) return 1U;
     return elapsed + dt < limit ? elapsed + dt : limit;
 }
@@ -79,36 +79,44 @@ static unsigned terrain_persistence(unsigned elapsed, uint32_t dt)
 static void update_encoder_hump(imu_monitor_t *m, const imu_monitor_config_t *c,
                                 uint32_t dt, const imu_sample_t *s)
 {
-    const unsigned persistence_done = 50001U, return_us = 1200000U;
-    int32_t previous_travel = m->distance_height.travel_um;
+    const unsigned persistence_done = 30001U;
+    const unsigned return_completed_us = 350000U; /* 0.35 s level after confirmed descent */
+    const unsigned return_abort_us = 1200000U;    /* 1.20 s level crest before aborting */
     int dp = m->pitch_cd - m->terrain_base_pitch_cd;
     int dr = heading_difference(m->roll_cd, m->terrain_base_roll_cd);
     bool near = abs(dp) <= (int)c->level_pitch_cd && abs(dr) <= (int)c->level_pitch_cd;
-    /* A one-wheel hump can enter on either sign of roll even when pitch is
-     * negative. Keep pitch-only entry directional: a purely nose-down slope
-     * is not enough evidence to start a fresh hump. */
     bool raised = dp >= (int)c->climb_pitch_cd ||
                   abs(dr) >= (int)c->climb_pitch_cd;
+
     if (!m->terrain_ready && !m->hump_sequence_active) {
-        /* Do not learn an arbitrary incline as a new flat surface. */
-        if (abs(m->pitch_cd) <= (int)c->level_pitch_cd && abs(m->roll_cd) <= (int)c->level_pitch_cd) {
+        if (abs(m->pitch_cd) <= (int)c->level_pitch_cd &&
+            abs(m->roll_cd) <= (int)c->level_pitch_cd) {
             m->hump_level_wait_us += dt;
-            if (m->hump_level_wait_us >= 500000U) {
+            if (m->hump_level_wait_us >= 200000U) {
                 m->terrain_base_pitch_cd = m->pitch_cd;
                 m->terrain_base_roll_cd = m->roll_cd;
                 m->terrain_ready = 1;
                 m->hump_level_wait_us = 0;
             }
-        } else m->hump_level_wait_us = 0;
-        return;
+            return;
+        }
+        m->hump_level_wait_us = 0;
+        /* Already calibrated: if a hump starts before 200 ms of flat settle
+         * completes, measure against the calibrated level reference (0, 0). */
+        if (m->pitch_cd >= (int)c->climb_pitch_cd || abs(m->roll_cd) >= (int)c->climb_pitch_cd) {
+            m->terrain_base_pitch_cd = 0;
+            m->terrain_base_roll_cd = 0;
+            m->terrain_ready = 1;
+            dp = m->pitch_cd;
+            dr = m->roll_cd;
+            near = false;
+            raised = true;
+        } else {
+            return;
+        }
     }
+
     if (!m->hump_sequence_active) {
-        /* Hysteresis for a provisional one-wheel entry: the measured roll
-         * around the halfway pose fluctuated about the 3-degree entry gate.
-         * After an actual >=climb threshold observation, keep the pending
-         * window while tilt remains beyond the existing level threshold.
-         * Still require 50 ms and >=10 mm of valid forward encoder travel
-         * before declaring CLIMBING. Tilt alone cannot confirm an event. */
         bool pending_tilt = m->terrain_entry_us != 0U &&
             (dp > (int)c->level_pitch_cd ||
              abs(dr) > (int)c->level_pitch_cd);
@@ -127,27 +135,24 @@ static void update_encoder_hump(imu_monitor_t *m, const imu_monitor_config_t *c,
             m->terrain_ready = 0;
             return;
         }
-        if (m->terrain_entry_us < persistence_done || m->distance_height.travel_um < 10000) return;
+        if (m->terrain_entry_us < persistence_done || m->distance_height.travel_um < 4000) return;
         m->hump_sequence_active = 1;
         m->terrain_ready = 0;
         m->terrain_entry_us = 0;
         m->hump_elapsed_us = m->hump_level_wait_us = 0;
         m->hump_descent_seen = 0;
         m->terrain_rise_pitch_cd = dp;
-        /* The first qualifying pitch can precede the sideways tilt on a
-         * single-wheel hump. Prefer a meaningful lateral component even
-         * when pitch is temporarily larger. This is a heuristic, not a
-         * measured wheel-on-crest position. Pitch-only ramps stay pitch-led. */
-        m->terrain_rise_axis_roll = abs(dr) > abs(dp) ||
-            (abs(dr) > 0 && abs(dr) >= (int)c->level_pitch_cd / 2 &&
-             abs(dr) * 2 >= abs(dp));
+        /* Only select roll-led mode when roll itself is a real hump-sized excursion
+         * larger than pitch, so two-wheel humps are never hijacked by minor wobble. */
+        m->terrain_rise_axis_roll = (abs(dr) >= (int)c->climb_pitch_cd) && (abs(dr) > abs(dp));
         m->terrain_rise_axis_cd = m->terrain_rise_axis_roll ? dr : dp;
-        m->terrain_peak_abs_cd = abs(m->terrain_rise_axis_cd);
+        m->terrain_peak_abs_cd = (unsigned)abs(m->terrain_rise_axis_cd);
         m->terrain_peak_travel_um = m->distance_height.travel_um;
     } else {
         hump_height_step(&m->distance_height, &s->odometry, s->timestamp_us, dp,
                          c->maximum_hump_height_mm);
     }
+
     if (!m->distance_height.valid) {
         imu_monitor_abort_hump(m, HUMP_REASON_SENSOR_GAP);
         return;
@@ -155,7 +160,7 @@ static void update_encoder_hump(imu_monitor_t *m, const imu_monitor_config_t *c,
     m->height_valid = 1;
     m->current_hump_height_um = m->distance_height.height_um;
     m->peak_hump_height_um = m->distance_height.peak_um;
-    /* Keep the current peak provisional until the sequence completes. */
+
     uint32_t elapsed = (uint32_t)m->hump_elapsed_us + dt;
     if (m->distance_height.reverse_um >= 15000U) {
         imu_monitor_abort_hump(m, HUMP_REASON_RESTART);
@@ -166,25 +171,21 @@ static void update_encoder_hump(imu_monitor_t *m, const imu_monitor_config_t *c,
         return;
     }
     m->hump_elapsed_us = elapsed;
+
     if (!m->hump_descent_seen) {
-        int32_t forward_progress = m->distance_height.travel_um - previous_travel;
-        /* Sideways tilt can develop AFTER a pitch-triggered entry. Promote
-         * to the roll-based phase before committing an ambiguous pitch dip.
-         * This keeps pitch-only, two-wheel climbs on their existing path. */
+        /* Only promote to roll-led if roll actually exceeds both the climb threshold
+         * and the highest pitch already seen (prevents crest pitch=0 hijack). */
         if (!m->terrain_rise_axis_roll &&
-            abs(dr) > 0 && abs(dr) >= (int)c->level_pitch_cd / 2 &&
-            abs(dr) * 2 >= abs(dp)) {
+            abs(dr) >= (int)c->climb_pitch_cd &&
+            abs(dr) > (int)m->terrain_peak_abs_cd) {
             m->terrain_rise_axis_roll = 1;
             m->terrain_rise_axis_cd = dr;
-            m->terrain_peak_abs_cd = abs(dr);
+            m->terrain_peak_abs_cd = (unsigned)abs(dr);
             m->terrain_peak_travel_um = m->distance_height.travel_um;
             m->terrain_entry_us = 0;
         }
         int axis_now = m->terrain_rise_axis_roll ? dr : dp;
         int axis_abs = abs(axis_now);
-        /* A new peak invalidates a tentative return; a pause at constant
-         * roll is not proof that the wheel has crossed the crest. Keep the
-         * peak and its encoder position on the SAME selected tilt axis. */
         bool same_polarity = m->terrain_rise_axis_cd > 0 ? axis_now > 0 : axis_now < 0;
         if (same_polarity && axis_abs > (int)m->terrain_peak_abs_cd) {
             m->terrain_peak_abs_cd = (unsigned)axis_abs;
@@ -194,42 +195,30 @@ static void update_encoder_hump(imu_monitor_t *m, const imu_monitor_config_t *c,
         bool reversed = m->terrain_rise_axis_cd > 0 ?
             axis_now <= -(int)c->descend_pitch_cd :
             axis_now >= (int)c->descend_pitch_cd;
-        /* On a one-wheel crossing, the signed roll must return close to
-         * level AFTER its lateral peak (or reverse polarity) before descent
-         * can be confirmed. A pitch dip while roll remains elevated is not
-         * enough. The original pitch-reversal route remains for pitch-only
-         * crossings, where roll never supplied a credible cue. */
         bool returned = (m->terrain_rise_axis_roll || m->terrain_rise_pitch_cd <= 0) &&
-            axis_abs <= (int)(m->terrain_rise_axis_roll ? c->level_pitch_cd : c->descend_pitch_cd) &&
+            axis_abs <= (int)c->level_pitch_cd &&
             (int)m->terrain_peak_abs_cd - axis_abs >= (int)c->descend_pitch_cd;
         bool moved_since_peak = m->distance_height.travel_um > m->terrain_peak_travel_um;
-        if ((reversed || returned) && moved_since_peak && forward_progress >= 0) {
-            /* Possible descent: sustain the cue for 50 ms and require a
-             * fresh forward encoder increment when committing DESCENDING. */
+        if ((reversed || returned) && moved_since_peak) {
             m->terrain_entry_us = terrain_persistence(m->terrain_entry_us, dt);
-            if (m->terrain_entry_us >= persistence_done && forward_progress > 0) {
+            if (m->terrain_entry_us >= persistence_done) {
                 m->hump_descent_seen = 1;
                 m->terrain_entry_us = 0;
             }
-        } else m->terrain_entry_us = 0;
-    }
-    /* A pause on a slope and a short level crest both preserve the same
-     * baseline. A return to the reference pose must persist continuously. */
-    m->hump_level_wait_us = near ? m->hump_level_wait_us + dt : 0;
-    if (m->hump_level_wait_us >= return_us) {
-        if (!m->hump_descent_seen) {
-            imu_monitor_abort_hump(m, HUMP_REASON_LEVEL);
-            return;
+        } else {
+            m->terrain_entry_us = 0;
         }
+    }
+
+    m->hump_level_wait_us = near ? m->hump_level_wait_us + dt : 0;
+    if (!m->hump_descent_seen) {
+        if (m->hump_level_wait_us >= return_abort_us) {
+            imu_monitor_abort_hump(m, HUMP_REASON_LEVEL);
+        }
+        return;
+    }
+    if (m->hump_level_wait_us >= return_completed_us) {
         unsigned peak_mm = (m->peak_hump_height_um + 500U) / 1000U;
-        /* A zero peak during a real crossing (as in the recorded one-wheel
-         * test) is NOT evidence that the obstacle is 0 mm high. The signed
-         * pitch+encoder estimate has not resolved a positive vertical rise.
-         * A roll-led crossing is recorded once by observe_lateral_height()
-         * from its roll estimate; this pitch integral must not touch its
-         * last/maximum result. (The axis cannot change on this sample:
-         * promotion clears terrain_entry_us, which blocks a same-sample
-         * descent, and completion needs an earlier descent.) */
         if (!m->terrain_rise_axis_roll)
             record_completed_height(m, peak_mm > 0U, peak_mm);
         m->hump_completed = 1;
@@ -392,7 +381,7 @@ static int32_t kinc_window_sample(imu_monitor_t *m, const imu_monitor_config_t *
     uint32_t offset = (uint32_t)(s->timestamp_us - k->window_start_us);
     if (k->samples != UINT16_MAX) ++k->samples;
     if (dt > k->max_dt_us) k->max_dt_us = dt > UINT32_MAX ? UINT32_MAX : (uint32_t)dt;
-    if (dt > c->maximum_dt_us) k->window_gap = 1U;
+    if (dt > HEIGHT_ODOMETRY_MAX_AGE_US) k->window_gap = 1U;
     if (!enabled || k->step_z_changed) k->window_tracked = 0U;
     /* Fixed once the crossing is roll-led (at activation or on promotion);
      * reset_hump() clears the detector's copy at completion. */
