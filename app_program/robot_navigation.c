@@ -12,8 +12,8 @@
 #include "robot_scan.h"
 #include "line_follow_test.h"
 #include "offline_test.h"
-#if ROBOT_WIDTH_PROBE
 #include <tm/tmonitor.h>
+#if ROBOT_WIDTH_PROBE
 #include "robot_diagnostics.h"
 #endif
 #include <stdlib.h>
@@ -199,69 +199,75 @@ void line_barcode_task(INT code, void *arg)
             history.stable = pair;
             history.initialized = 1;
         }
-        char mark;
-        bool decoded = barcode_poll(&mark);
+
         uint32_t now_ms = (uint32_t)(buddy4_time_us() / 1000U);
-        static uint32_t armed_since_ms = 0;
         static uint32_t last_barcode_ms = 0;
 
         robot_state_lock();
         RobotState *s = robot_state_get();
-        bool nav_active = s->is_running &&
-                          (s->nav_state == NAV_FOLLOW || s->nav_state == NAV_RECOVERY ||
-                           barcode_is_active());
-        if (!nav_active)
-        {
-            armed_since_ms = 0;
-        }
-        else if (armed_since_ms == 0)
-        {
-            armed_since_ms = now_ms;
-        }
-        bool confident_on_line = nav_active && (uint32_t)(now_ms - armed_since_ms) >= 100U;
+        bool can_accept_barcode = s->is_running &&
+                                  (s->nav_state == NAV_FOLLOW || s->nav_state == NAV_RECOVERY);
         robot_state_unlock();
 
-        barcode_set_confident(confident_on_line);
+        barcode_set_confident(can_accept_barcode);
 
+        char mark = 0;
+        bool decoded = false;
+        if (can_accept_barcode)
+        {
+            decoded = barcode_poll(&mark);
+        }
+        else
+        {
+            /* Discard edges captured while disarmed or during turns/scans/bypass
+             * so stale hand-handling never decodes or corrupts the next barcode. */
+            barcode_reset();
+        }
+
+        uint8_t decoded_id = ROBOT_BARCODE_NONE;
         robot_state_lock();
         s = robot_state_get();
-        if (decoded && (!confident_on_line || (uint32_t)(now_ms - last_barcode_ms) < 600U))
+        bool still_accepting = s->is_running &&
+                               (s->nav_state == NAV_FOLLOW || s->nav_state == NAV_RECOVERY);
+        if (decoded && (!still_accepting || (uint32_t)(now_ms - last_barcode_ms) < 600U))
         {
             decoded = false;
         }
         if (decoded)
         {
             last_barcode_ms = now_ms;
+            decoded_id = robot_barcode_id(mark);
+            s->last_barcode = decoded_id;
+            ++s->barcode_sequence;
         }
-        if (history.junction_ticks)
+        if (history.stable == 3U)
+        {
+            history.junction_ticks = 8U;
+        }
+        else if (history.junction_ticks)
         {
             --history.junction_ticks;
-        }
-        if (decoded && history.stable == 3U)
-        {
-            history.junction_ticks = 10;
         }
         pair = history.stable;
         s->line_left = pair & 1U;
         s->line_right = (pair >> 1U) & 1U;
         s->line_state = !history.initialized     ? LINE_UNKNOWN
+                        : history.junction_ticks ? LINE_JUNCTION
                         : pair == 0              ? LINE_LOST
                         : pair == 1              ? LINE_LEFT
                         : pair == 2              ? LINE_RIGHT
-                        : history.junction_ticks ? LINE_JUNCTION
                                                  : LINE_ON_TRACK;
-        if (decoded)
-        {
-            s->last_barcode = robot_barcode_id(mark);
-            ++s->barcode_sequence;
-        }
         s->barcode_dropped_edges = barcode_dropped_edges();
         s->line_timestamp_ms = now_ms;
         robot_state_unlock();
+
+        if (decoded)
+        {
+            tm_printf((UB *)"[BARCODE] decoded='%c' id=%u\n", mark, (unsigned)decoded_id);
+        }
         (void)tk_dly_tsk(5);
     }
 }
-
 static void button_init(unsigned pin)
 {
     out_w(UINT32_C(0x40014000) + 8U * pin + 4U, 5U);

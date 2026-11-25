@@ -185,6 +185,31 @@ void robocar_motion_task(INT code, void *arg)
         int right = rt ? pwm_round(pid_update(&right_pid, &rc, (rt - s.right_speed_dcms) * 100,
                                               (uint32_t)elapsed))
                        : 0;
+                       int max_pwm = limit / 1000;
+        if (lt > 0)
+        {
+            left += 12;
+            if (left < 0) left = 0;
+            if (left > max_pwm) left = max_pwm;
+        }
+        else if (lt < 0)
+        {
+            left -= 12;
+            if (left > 0) left = 0;
+            if (left < -max_pwm) left = -max_pwm;
+        }
+        if (rt > 0)
+        {
+            right += 15;
+            if (right < 0) right = 0;
+            if (right > max_pwm) right = max_pwm;
+        }
+        else if (rt < 0)
+        {
+            right -= 15;
+            if (right > 0) right = 0;
+            if (right < -max_pwm) right = -max_pwm;
+        }
         if (!permitted)
         {
             left = right = 0;

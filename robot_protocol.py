@@ -3,7 +3,7 @@
 Full telemetry has1075 meaningful bits in135 bytes (five checked pad bits).
 Archived128-byte revision1,105-byte v3,102-byte v2 and26-byte frames remain readable.
 """
-SYMBOLS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-* "
+SYMBOLS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-* .$/+%"
 ACTIONS = ("LINE_FOLLOW", "STRAIGHT", "TURN_LEFT", "TURN_RIGHT", "UTURN_LEFT", "UTURN_RIGHT", "STOP")
 NAV_STATES = ("DISARMED", "READY", "FOLLOW", "BARCODE", "OBSTACLE_STOP", "SCAN", "BYPASS", "RECOVERY", "FAULT", "MANUAL_READY", "MANUAL_ARMED", "MANUAL_DRIVING", "LINE_TEST_READY", "LINE_TEST_RUN", "LINE_TEST_DONE", "BODY_SCAN")
 LINE_STATES = ("UNKNOWN", "ON_TRACK", "LEFT", "RIGHT", "LOST", "JUNCTION")
@@ -77,7 +77,7 @@ def _unpack(fields, payload):
 
 
 def _vehicle(result):
-    if result["action"] >= len(ACTIONS) or result["barcode"] not in (*range(39),63):
+    if result["action"] >= len(ACTIONS) or result["barcode"] not in (*range(len(SYMBOLS)), 63):
         raise ValueError("Invalid action/barcode")
     for name in ("left_speed","right_speed","left_target","right_target"):
         if result[name] > 2000: raise ValueError("Speed outside +/-100.0 cm/s")
@@ -251,10 +251,6 @@ def encode_command(name, value_ms=None):
         if not isinstance(value_ms,int) or isinstance(value_ms,bool) or not 100 <= value_ms <= 10000:
             raise ValueError("Telemetry period must be 100..10000 ms")
         return (1 | ((value_ms-100)<<2)).to_bytes(2,"little")
-    if name == "MAP":
-        if not isinstance(value_ms, dict) or set(value_ms) != {"code", "action"}:
-            raise ValueError("MAP requires code and action")
-        return encode_mapping(value_ms["code"], value_ms["action"])
     raise ValueError("Only diagnostic/configuration commands are supported")
 
 
@@ -273,7 +269,7 @@ def decode_command(payload):
         return {"command":"SET_TELEMETRY_RATE","value_ms":period}
     if value & 3 == 2 and value >> 11 == 0:
         code,action = (value>>2)&63,(value>>8)&7
-        if code < 39 and action < len(ACTIONS):
+        if code < len(SYMBOLS) and action < len(ACTIONS):
             return {"command":"MAP","code":SYMBOLS[code],"action":ACTIONS[action]}
     raise ValueError("Invalid diagnostic/configuration command")
 

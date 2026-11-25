@@ -16,8 +16,8 @@ bool robot_command_decode(const uint8_t *p, size_t size, RobotCommand *out)
     if ((kind == 0 && !(scan_config ? (value >> 12U) == 0 && (value >> 5U) <= 118U
                                                : size == 1 && value <= 8U && !(value & 3U))) ||
         (kind == 1 && (size != 2 || (value >> 2U) > 9900U)) ||
-        (kind == 2 && (size != 2 || (value >> 11U) || ((value >> 2U) & 63U) >= 39U ||
-                       ((value >> 8U) & 7U) > ACT_STOP)) ||
+        (kind == 2 && (size != 2 || (value >> 11U) || ((value >> 2U) & 63U) >= ROBOT_BARCODE_SYMBOL_COUNT ||
+               ((value >> 8U) & 7U) > ACT_STOP)) ||
         kind == 3)
     {
         return false;
@@ -67,7 +67,7 @@ bool robot_telemetry_encode(const RobotState *s, uint8_t faults, uint16_t seq,
                             uint8_t out[ROBOT_TELEMETRY_BYTES])
 {
     if (!s || !out || (faults & (uint8_t)~FAULT_ALL) || s->current_action > ACT_STOP ||
-        (s->last_barcode >= 39U && s->last_barcode != ROBOT_BARCODE_NONE) ||
+        (s->last_barcode >= ROBOT_BARCODE_SYMBOL_COUNT && s->last_barcode != ROBOT_BARCODE_NONE) ||
         s->front_distance_cm > 400U || s->left_speed_dcms < -1000 || s->left_speed_dcms > 1000 ||
         s->right_speed_dcms < -1000 || s->right_speed_dcms > 1000 || s->left_target_dcms < -1000 ||
         s->left_target_dcms > 1000 || s->right_target_dcms < -1000 || s->right_target_dcms > 1000 ||

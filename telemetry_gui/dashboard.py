@@ -1725,7 +1725,7 @@ class MissionAndBarcodeBox(QGroupBox):
     )
 
     def __init__(self, send_payload_fn, parent=None):
-        super().__init__("Mission Control & Barcode Mapping", parent)
+        super().__init__("Mission Control & Barcode Mapping (Full Code 39)", parent)
         self._send_payload = send_payload_fn
         self._mappings = {
             "A": "TURN_LEFT",
@@ -1739,7 +1739,6 @@ class MissionAndBarcodeBox(QGroupBox):
         box_layout = QVBoxLayout(self)
         box_layout.setSpacing(6)
 
-        # Row 0: ARM / START and STOP / STANDBY
         power_row = QHBoxLayout()
         self.arm_button = QPushButton("ARM / START (Follow Line)")
         self.arm_button.setObjectName("primary")
@@ -1750,15 +1749,15 @@ class MissionAndBarcodeBox(QGroupBox):
         power_row.addWidget(self.stop_button)
         box_layout.addLayout(power_row)
 
-        # Row 1: Barcode letter -> action mapping
         map_row = QHBoxLayout()
-        map_row.addWidget(QLabel("Barcode Letter:"))
+        map_row.addWidget(QLabel("Code 39 Symbol:"))
         self.letter_combo = QComboBox()
-        # Exclude '*' because Code 39 reserves '*' as the start/stop frame symbol
-        self.letter_combo.addItems([ch for ch in wire.SYMBOLS if ch != "*"])
+        for ch in wire.SYMBOLS:
+            if ch != "*":
+                self.letter_combo.addItem("SPACE ( )" if ch == " " else ch, ch)
         map_row.addWidget(self.letter_combo)
 
-        map_row.addWidget(QLabel("Action:"))
+        map_row.addWidget(QLabel("Junction Action:"))
         self.action_combo = QComboBox()
         for label, code in self.ACTION_CHOICES:
             self.action_combo.addItem(label, code)
@@ -1767,9 +1766,12 @@ class MissionAndBarcodeBox(QGroupBox):
         self.assign_button = QPushButton("Assign Barcode")
         self.assign_button.clicked.connect(self._assign_barcode)
         map_row.addWidget(self.assign_button)
+
+        self.sync_button = QPushButton("Sync All Mappings")
+        self.sync_button.clicked.connect(self._sync_all_mappings)
+        map_row.addWidget(self.sync_button)
         box_layout.addLayout(map_row)
 
-        # Row 2: Active mappings + last decoded barcode readout
         self.summary_label = QLabel()
         self.summary_label.setWordWrap(True)
         self.summary_label.setObjectName("subtitle")
@@ -1780,6 +1782,7 @@ class MissionAndBarcodeBox(QGroupBox):
         self.arm_button.setEnabled(connected)
         self.stop_button.setEnabled(connected)
         self.assign_button.setEnabled(connected)
+        self.sync_button.setEnabled(connected)
 
     def update_telemetry(self, data: dict, fresh: bool):
         last_code = data.get("code", "NONE") if fresh else "NONE"
@@ -1790,19 +1793,38 @@ class MissionAndBarcodeBox(QGroupBox):
         self._send_payload(payload, name)
 
     def _assign_barcode(self):
-        code = self.letter_combo.currentText()
+        code = self.letter_combo.currentData()
         action = self.action_combo.currentData()
         payload = encode_command("MAP", {"code": code, "action": action})
-        if self._send_payload(payload, f"MAP *{code}* -> {action}"):
-            self._mappings[code] = action
+        display_code = "SPACE" if code == " " else code
+        if self._send_payload(payload, f"MAP *{display_code}* -> {action}"):
+            if action == "LINE_FOLLOW":
+                self._mappings.pop(code, None)
+            else:
+                for existing in [k for k, v in self._mappings.items() if v == action]:
+                    self._mappings.pop(existing, None)
+                self._mappings[code] = action
             self._refresh_summary()
+
+    def _sync_all_mappings(self):
+        for code, action in sorted(self._mappings.items()):
+            payload = encode_command("MAP", {"code": code, "action": action})
+            display_code = "SPACE" if code == " " else code
+            if not self._send_payload(payload, f"SYNC *{display_code}* -> {action}"):
+                break
 
     def _refresh_summary(self, last_code=None):
         if last_code is not None:
             self._last_code = last_code
-        pairs = ", ".join(f"*{k}*={v}" for k, v in sorted(self._mappings.items()))
-        self.summary_label.setText(f"Last Barcode: *{getattr(self, '_last_code', 'NONE')}*  |  Mapped: {pairs}")
-
+        current = getattr(self, "_last_code", "NONE")
+        current_act = self._mappings.get(current, "LINE_FOLLOW") if current != "NONE" else "—"
+        pairs = ", ".join(
+            f"*{'SPACE' if k == ' ' else k}*={v}" for k, v in sorted(self._mappings.items())
+        )
+        self.summary_label.setText(
+            f"Last Barcode: *{current}* ({current_act})  |  Mapped: {pairs or 'None'}"
+        )
+        
 def main():
     parser = argparse.ArgumentParser(description="CSC16 native binary MQTT telemetry viewer")
     parser.add_argument("--config", default=str(Path(__file__).with_name("config.example.json")))

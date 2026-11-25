@@ -1,15 +1,11 @@
 #include "robot_actions.h"
 #include "robot_values.h"
 
-/* 39 Code39 symbols x 3 action bits = 117 bits (15 byte container). */
-static uint8_t mappings[15];
-void robot_actions_set_mapping(char code, RobotAction act)
+/* 44 Code39 symbols x 3 action bits = 132 bits (17 byte container). */
+static uint8_t mappings[17];
+
+static void set_id_action(unsigned id, RobotAction act)
 {
-    unsigned id = robot_barcode_id(code);
-    if (id >= 39U || act > ACT_STOP)
-    {
-        return;
-    }
     unsigned at = id * 3U, byte = at / 8U, shift = at % 8U;
     unsigned word = mappings[byte];
     if (byte + 1U < sizeof(mappings))
@@ -23,13 +19,9 @@ void robot_actions_set_mapping(char code, RobotAction act)
         mappings[byte + 1U] = (uint8_t)(word >> 8U);
     }
 }
-RobotAction robot_actions_get_for_code(char code)
+
+static RobotAction get_id_action(unsigned id)
 {
-    unsigned id = robot_barcode_id(code);
-    if (id >= 39U)
-    {
-        return ACT_LINE_FOLLOW;
-    }
     unsigned at = id * 3U, byte = at / 8U, shift = at % 8U, word = mappings[byte];
     if (byte + 1U < sizeof(mappings))
     {
@@ -37,18 +29,61 @@ RobotAction robot_actions_get_for_code(char code)
     }
     return (RobotAction)((word >> shift) & 7U);
 }
+
+void robot_actions_set_mapping(char code, RobotAction act)
+{
+    unsigned id = robot_barcode_id(code);
+    if (id >= ROBOT_BARCODE_SYMBOL_COUNT || act > ACT_STOP)
+    {
+        return;
+    }
+    /* Keep strictly 1 symbol per action so two sets never compete */
+    if (act != ACT_LINE_FOLLOW)
+    {
+        for (unsigned i = 0; i < ROBOT_BARCODE_SYMBOL_COUNT; ++i)
+        {
+            if (i != id && get_id_action(i) == act)
+            {
+                set_id_action(i, ACT_LINE_FOLLOW);
+            }
+        }
+    }
+    set_id_action(id, act);
+}
+
+RobotAction robot_actions_get_for_code(char code)
+{
+    unsigned id = robot_barcode_id(code);
+    if (id >= ROBOT_BARCODE_SYMBOL_COUNT)
+    {
+        return ACT_LINE_FOLLOW;
+    }
+    return get_id_action(id);
+}
+
+uint64_t robot_actions_mapped_mask(void)
+{
+    uint64_t mask = 0ULL;
+    for (unsigned i = 0; i < ROBOT_BARCODE_SYMBOL_COUNT; ++i)
+    {
+        if (i != 37U && get_id_action(i) != ACT_LINE_FOLLOW)
+        {
+            mask |= UINT64_C(1) << i;
+        }
+    }
+    return mask;
+}
+
 void robot_actions_init(void)
 {
     for (unsigned i = 0; i < sizeof(mappings); ++i)
     {
         mappings[i] = 0;
     }
-    const char codes[] = "ABCDE12345S0";
+    /* Single default letter set only */
+    const char codes[] = "ABCDES";
     const uint8_t actions[] = {ACT_TURN_LEFT,  ACT_TURN_RIGHT, ACT_STRAIGHT,
-                               ACT_UTURN_LEFT, ACT_UTURN_RIGHT,
-                               ACT_TURN_LEFT,  ACT_TURN_RIGHT, ACT_STRAIGHT,
-                               ACT_UTURN_LEFT, ACT_UTURN_RIGHT,
-                               ACT_STOP,       ACT_STOP};
+                               ACT_UTURN_LEFT, ACT_UTURN_RIGHT, ACT_STOP};
     for (unsigned i = 0; i < sizeof(actions); ++i)
     {
         robot_actions_set_mapping(codes[i], (RobotAction)actions[i]);

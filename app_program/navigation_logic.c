@@ -5,7 +5,24 @@
 #include "offline_test.h"
 #include "robot_scan.h"
 #include "barcode.h"
+#include <stdlib.h>
 #include <string.h>
+
+/* 0 = Right-sensor tracking (GP6 rides on black line, GP2 on white to the left)
+ * 1 = Straddle tracking (black line sits in the white gap between GP2 and GP6) */
+#ifndef LINE_PID_STRADDLE_MODE
+#define LINE_PID_STRADDLE_MODE 0
+#endif
+
+#define LINE_PID_KP 18000U
+#define LINE_PID_KI 4000U
+#define LINE_PID_KD 300U
+#define RECOVERY_SWEEP_DCMS 50
+#define BARCODE_TURN_90_DDEG 830
+#define BARCODE_TURN_180_DDEG 1660
+#define BARCODE_TURN_SPEED_DCMS 55
+#define BARCODE_CATCH_90_MIN_MM 55   /* ~47 deg: past original tape before catching 90 deg branch */
+#define BARCODE_CATCH_180_MIN_MM 145 /* ~125 deg: past 90 deg branch before catching 180 deg line */
 
 static int clamp_speed(int v, int low, int high)
 {
@@ -39,6 +56,7 @@ static void enter(NavigationCore *n, unsigned state, uint32_t now)
 void navigation_core_init(NavigationCore *n)
 {
     memset(n, 0, sizeof(*n));
+    pid_reset(&n->line_pid);
     n->search_left = 0;
 }
 
@@ -48,7 +66,7 @@ static void begin_recovery(NavigationCore *n, uint32_t now)
     n->stage = 0;
     n->line_confirmations = 0;
     enter(n, NAV_RECOVERY, now);
-    int sweep = 36;
+    int sweep = RECOVERY_SWEEP_DCMS;
     emit(n, MOTION_SPEED, 0, n->search_left ? -sweep : sweep, n->search_left ? sweep : -sweep);
 }
 
@@ -79,6 +97,7 @@ __attribute__((unused)) static void recover_next(NavigationCore *n, uint32_t now
         break;
     }
 }
+
 static bool completed(NavigationCore *n, const RobotState *s)
 {
     return s->motion_sequence == n->request.sequence && !s->motion_busy;
@@ -148,8 +167,19 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
     static uint8_t last_known_dir = 0; /* 0 = unknown, 1 = left, 2 = right */
     static uint8_t prev_line_state = LINE_UNKNOWN;
     static bool has_armed_barcode = false;
+    static uint8_t armed_barcode_id = ROBOT_BARCODE_NONE;
+    static RobotAction active_barcode_action = ACT_LINE_FOLLOW;
     static RobotAction armed_barcode_action = ACT_LINE_FOLLOW;
+    static int32_t turn_start_left_mm = 0;
+    static int32_t turn_start_right_mm = 0;
+    static uint8_t bypass_last_ir_dir = 0;
     static uint32_t right_lock_until_ms = 0;
+    static uint8_t recovery_cycles = 0;
+#if !LINE_PID_STRADDLE_MODE
+    static bool straight_ref_valid = false;
+    static int32_t straight_left_mm = 0;
+    static int32_t straight_right_mm = 0;
+#endif
 
     if (!s->is_running || s->safety_stop || s->motion_failed)
     {
@@ -179,10 +209,20 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
     if (!s->is_running)
     {
         last_known_dir = 0;
+        bypass_last_ir_dir = 0;
         prev_line_state = LINE_UNKNOWN;
         has_armed_barcode = false;
+        armed_barcode_id = ROBOT_BARCODE_NONE;
+        active_barcode_action = ACT_LINE_FOLLOW;
         armed_barcode_action = ACT_LINE_FOLLOW;
         right_lock_until_ms = 0;
+        recovery_cycles = 0;
+#if !LINE_PID_STRADDLE_MODE
+        straight_ref_valid = false;
+#endif
+        pid_reset(&n->line_pid);
+        n->line_error_milli = 0;
+        n->last_step_ms = now;
         if (n->state != NAV_DISARMED)
         {
             emit(n, MOTION_STOP, 0, 0, 0);
@@ -193,10 +233,20 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
     else if (s->safety_stop || s->motion_failed)
     {
         last_known_dir = 0;
+        bypass_last_ir_dir = 0;
         prev_line_state = LINE_UNKNOWN;
         has_armed_barcode = false;
-        armed_barcode_action = ACT_LINE_FOLLOW;
+        armed_barcode_id = ROBOT_BARCODE_NONE;
+        active_barcode_action = ACT_LINE_FOLLOW;
+armed_barcode_action = ACT_LINE_FOLLOW;
         right_lock_until_ms = 0;
+        recovery_cycles = 0;
+#if !LINE_PID_STRADDLE_MODE
+        straight_ref_valid = false;
+#endif
+        pid_reset(&n->line_pid);
+        n->line_error_milli = 0;
+        n->last_step_ms = now;
         if (n->state != NAV_FAULT)
         {
             emit(n, MOTION_STOP, 0, 0, 0);
@@ -210,10 +260,20 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
         case NAV_DISARMED:
         case NAV_READY:
             last_known_dir = 0;
+            bypass_last_ir_dir = 0;
             prev_line_state = LINE_UNKNOWN;
             has_armed_barcode = false;
-            armed_barcode_action = ACT_LINE_FOLLOW;
+            armed_barcode_id = ROBOT_BARCODE_NONE;
+            active_barcode_action = ACT_LINE_FOLLOW;
+armed_barcode_action = ACT_LINE_FOLLOW;
             right_lock_until_ms = 0;
+            recovery_cycles = 0;
+#if !LINE_PID_STRADDLE_MODE
+            straight_ref_valid = false;
+#endif
+            pid_reset(&n->line_pid);
+            n->line_error_milli = 0;
+            n->last_step_ms = now;
 #if ROBOT_WIDTH_PROBE
             /* Stationary width test: GP20 with a box already within the
              * probe's range ahead measures it where the car stands, without
@@ -246,21 +306,33 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             if (s->range_valid && robot_sample_age_ms(now, s->range_timestamp_ms) <= 300U &&
                 s->front_distance_cm > 0U && s->front_distance_cm <= 25U)
             {
+                right_lock_until_ms = 0;
+#if !LINE_PID_STRADDLE_MODE
+                straight_ref_valid = false;
+#endif
+                pid_reset(&n->line_pid);
+                n->line_error_milli = 0;
                 enter(n, NAV_OBSTACLE_STOP, now);
                 emit(n, MOTION_STOP, 0, 0, 0);
                 break;
             }
 
-            /* Latch newly decoded barcode so it executes when both line sensors hit the junction */
+            /* Latch newly decoded barcode and allow live MQTT remapping until junction arrives */
             if (s->barcode_sequence != n->barcode_sequence)
             {
                 n->barcode_sequence = s->barcode_sequence;
+                armed_barcode_id = (uint8_t)s->last_barcode;
+                armed_barcode_action = code;
+                has_armed_barcode = (code != ACT_LINE_FOLLOW);
+            }
+            else if (has_armed_barcode && armed_barcode_id == (uint8_t)s->last_barcode)
+            {
                 armed_barcode_action = code;
                 has_armed_barcode = (code != ACT_LINE_FOLLOW);
             }
 
-            int base = s->base_speed_dcms > 0U ? (int)s->base_speed_dcms / 2 : 70;
-            base = clamp_speed(base, 60, 75);
+            int base = s->base_speed_dcms > 0U ? (int)s->base_speed_dcms / 2 : 65;
+            base = clamp_speed(base, 55, 65);
 
             uint8_t prior_state = prev_line_state;
             if (s->line_state != prev_line_state)
@@ -269,24 +341,47 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
                 prev_line_state = s->line_state;
             }
 
-            int left_cmd = base;
-            int right_cmd = base;
-            bool reading_barcode = barcode_is_active();
+            uint32_t dt_ms = n->last_step_ms ? (uint32_t)(now - n->last_step_ms) : 20U;
+            if (dt_ms == 0U || dt_ms > 200U)
+            {
+                dt_ms = 20U;
+            }
+            n->last_step_ms = now;
+
+            bool at_junction = (s->line_state == LINE_ON_TRACK ||
+                                s->line_state == LINE_JUNCTION ||
+                                (s->line_left && s->line_right));
 
             if (s->line_state == LINE_UNKNOWN)
             {
-                left_cmd = 60;
-                right_cmd = 60;
+#if !LINE_PID_STRADDLE_MODE
+                straight_ref_valid = false;
+#endif
+                pid_reset(&n->line_pid);
+                n->line_error_milli = 0;
+                emit(n, MOTION_SPEED, 0, base, base);
+                s->current_action = ACT_LINE_FOLLOW;
+                break;
             }
-            else if (s->line_state == LINE_ON_TRACK || s->line_state == LINE_JUNCTION)
+
+            if (at_junction)
             {
-                /* Both IR sensors lit -> Junction detected: execute the stored barcode action */
+                /* Both IR sensors lit -> Junction detected: execute stored barcode action */
                 n->since_ms = now;
-                if (!reading_barcode && has_armed_barcode)
+                right_lock_until_ms = 0;
+#if !LINE_PID_STRADDLE_MODE
+                straight_ref_valid = false;
+#endif
+                pid_reset(&n->line_pid);
+                n->line_error_milli = 0;
+
+                if (has_armed_barcode)
                 {
                     RobotAction action = armed_barcode_action;
                     has_armed_barcode = false;
-                    armed_barcode_action = ACT_LINE_FOLLOW;
+                    armed_barcode_id = ROBOT_BARCODE_NONE;
+                    active_barcode_action = ACT_LINE_FOLLOW;
+armed_barcode_action = ACT_LINE_FOLLOW;
 
                     if (action == ACT_STOP)
                     {
@@ -298,115 +393,235 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
                     if (action == ACT_STRAIGHT)
                     {
                         s->current_action = ACT_STRAIGHT;
-                        left_cmd = base;
-                        right_cmd = base;
+                        emit(n, MOTION_SPEED, 0, base, base);
+                        break;
+                    }
+                    enter(n, NAV_BARCODE, now);
+                    n->stage = 0;
+                    active_barcode_action = action;
+                    s->current_action = action;
+                    /* Advance 45 mm so wheel axle sits over the junction before turning */
+                    emit(n, MOTION_DISTANCE, 45, 0, 0);
+                    n->request.speed_dcms = BARCODE_TURN_SPEED_DCMS;
+                    break;
+                }
+
+                emit(n, MOTION_SPEED, 0, base, base);
+                s->current_action = ACT_LINE_FOLLOW;
+                break;
+            }
+
+            if (s->line_state == LINE_RIGHT)
+            {
+                if (prior_state == LINE_LOST || prior_state == LINE_UNKNOWN)
+                {
+                    right_lock_until_ms = now + 100U;
+#if !LINE_PID_STRADDLE_MODE
+                    straight_ref_valid = false;
+#endif
+                }
+                n->since_ms = now;
+#if !LINE_PID_STRADDLE_MODE
+                pid_reset(&n->line_pid);
+                n->line_error_milli = 0;
+                if ((int32_t)(right_lock_until_ms - now) > 0)
+                {
+                    last_known_dir = 2U;
+                    n->search_left = 0U;
+                    emit(n, MOTION_SPEED, 0, 35, 35);
+                }
+                else
+                {
+                    /* Trim wheel targets using encoder distance so the car drives dead-straight
+                     * and knows which side it drifted off if GP6 leaves the tape. */
+                    if (!straight_ref_valid)
+                    {
+                        straight_left_mm = s->left_distance_mm;
+                        straight_right_mm = s->right_distance_mm;
+                        straight_ref_valid = true;
+                    }
+                    int32_t dl = s->left_distance_mm - straight_left_mm;
+                    int32_t dr = s->right_distance_mm - straight_right_mm;
+                    int32_t drift = dl - dr; /* > 0 means left wheel ran ahead (drifted right) */
+
+                    if (drift > 2)
+                    {
+                        last_known_dir = 1U;
+                        n->search_left = 1U;
                     }
                     else
                     {
-                        enter(n, NAV_BARCODE, now);
-                        s->current_action = action;
-                        int angle = action == ACT_TURN_LEFT    ? 900
-                                    : action == ACT_TURN_RIGHT ? -900
-                                    : action == ACT_UTURN_LEFT ? 1800
-                                                               : -1800;
-                        emit(n, MOTION_TURN, angle, 0, 0);
-                        break;
+                        last_known_dir = 2U;
+                        n->search_left = 0U;
                     }
+
+                    int trim = clamp_speed((int)(drift * 2), -12, 12);
+                    int left_cmd = clamp_speed(base - trim, 25, 80);
+                    int right_cmd = clamp_speed(base + trim, 25, 80);
+                    emit(n, MOTION_SPEED, 0, left_cmd, right_cmd);
                 }
-                else
-                {
-                    /* No pending turn barcode -> drive straight through the junction */
-                    left_cmd = base;
-                    right_cmd = base;
-                }
-            }
-            else if (s->line_state == LINE_RIGHT)
-            {
-                /* Newly acquired black line on right sensor: slow down symmetrically for 140 ms
-                 * so rotational momentum settles without resetting wheel PI integrators */
-                if (prior_state == LINE_LOST || prior_state == LINE_UNKNOWN)
-                {
-                    right_lock_until_ms = now + 140U;
-                }
-                n->since_ms = now;
+                s->current_action = ACT_LINE_FOLLOW;
+                break;
+#else
                 last_known_dir = 2U;
                 n->search_left = 0U;
-
-                if ((int32_t)(right_lock_until_ms - now) > 0)
-                {
-                    left_cmd = 25;
-                    right_cmd = 25;
-                }
-                else
-                {
-                    /* Settled on right IR sensor -> follow the line forward */
-                    left_cmd = base;
-                    right_cmd = base;
-                }
+#endif
             }
-            else if (s->line_state == LINE_LEFT)
+
+#if !LINE_PID_STRADDLE_MODE
+            straight_ref_valid = false;
+#endif
+            int32_t raw_error = 0;
+            if (s->line_state == LINE_LEFT)
             {
-                /* Left IR lit -> gently steer left back onto right sensor without zeroing left PID */
+                right_lock_until_ms = 0;
                 n->since_ms = now;
                 last_known_dir = 1U;
                 n->search_left = 1U;
-                if (!reading_barcode)
-                {
-                    left_cmd = 18;
-                    right_cmd = 54;
-                }
+                raw_error = -1000; /* Line is left -> steer left (left < right) */
+            }
+            else if (s->line_state == LINE_RIGHT)
+            {
+                /* Only reached when LINE_PID_STRADDLE_MODE == 1 */
+                raw_error = 1000;
             }
             else /* LINE_LOST: both sensors blank */
             {
+#if LINE_PID_STRADDLE_MODE
+                n->since_ms = now;
+                pid_reset(&n->line_pid);
+                n->line_error_milli = 0;
+                emit(n, MOTION_SPEED, 0, base, base);
+                s->current_action = ACT_LINE_FOLLOW;
+                break;
+#else
                 uint32_t lost_ms = (uint32_t)(now - n->since_ms);
-                if (reading_barcode)
+                if (lost_ms > 900U)
                 {
-                    if (lost_ms > 1400U)
-                    {
-                        begin_recovery(n, now);
-                        break;
-                    }
-                    left_cmd = base - 10;
-                    right_cmd = base - 10;
+                    right_lock_until_ms = 0;
+                    recovery_cycles = 0;
+                    pid_reset(&n->line_pid);
+                    n->line_error_milli = 0;
+                    begin_recovery(n, now);
+                    break;
                 }
-                else
-                {
-                    if (lost_ms > 550U)
-                    {
-                        begin_recovery(n, now);
-                        break;
-                    }
-                    /* Smooth arc back toward previous sensor side while keeping both PIDs active */
-                    if (last_known_dir == 1U)
-                    {
-                        left_cmd = 18;
-                        right_cmd = 54;
-                    }
-                    else
-                    {
-                        left_cmd = 54;
-                        right_cmd = 18;
-                    }
-                }
+                raw_error = (last_known_dir == 1U) ? -1100 : 1100;
+#endif
             }
 
-            emit(n, MOTION_SPEED, 0, clamp_speed(left_cmd, -90, 90),
-                 clamp_speed(right_cmd, -90, 90));
+            /* Fast half-step smoothing gives immediate response while keeping kd clean */
+            n->line_error_milli = (n->line_error_milli + raw_error) / 2;
+
+            PIDConfig line_cfg = {
+                LINE_PID_KP,
+                LINE_PID_KI,
+                LINE_PID_KD,
+                -28000,
+                28000
+            };
+            int32_t steer_milli = pid_update(&n->line_pid, &line_cfg,
+                                             n->line_error_milli, dt_ms * 1000U);
+            int steer_dcms = steer_milli >= 0
+                                 ? (int)((steer_milli + 500) / 1000)
+                                 : -(int)((-steer_milli + 500) / 1000);
+
+            int eff_base = base - abs(steer_dcms) / 2;
+            if (eff_base < 45)
+            {
+                eff_base = 45;
+            }
+            /* Keep inner wheel >= 25 dcms so neither wheel stalls mid-curve */
+            int left_cmd = clamp_speed(eff_base + steer_dcms, 25, 80);
+            int right_cmd = clamp_speed(eff_base - steer_dcms, 25, 80);
+
+            emit(n, MOTION_SPEED, 0, left_cmd, right_cmd);
             s->current_action = ACT_LINE_FOLLOW;
             break;
         }
 
         case NAV_BARCODE:
-            if (completed(n, s))
+        {
+            s->current_action = active_barcode_action;
+
+            if (n->stage == 0U)
             {
-                bool turn_right = (s->current_action == ACT_TURN_RIGHT ||
-                                   s->current_action == ACT_UTURN_RIGHT);
+                if (!completed(n, s))
+                {
+                    break;
+                }
+                int angle = 0;
+                if (active_barcode_action == ACT_TURN_LEFT)
+                {
+                    angle = BARCODE_TURN_90_DDEG;
+                }
+                else if (active_barcode_action == ACT_TURN_RIGHT)
+                {
+                    angle = -BARCODE_TURN_90_DDEG;
+                }
+                else if (active_barcode_action == ACT_UTURN_LEFT)
+                {
+                    angle = BARCODE_TURN_180_DDEG;
+                }
+                else if (active_barcode_action == ACT_UTURN_RIGHT)
+                {
+                    angle = -BARCODE_TURN_180_DDEG;
+                }
+                else
+                {
+                    /* Never default an unexpected action to a U-turn */
+                    active_barcode_action = ACT_LINE_FOLLOW;
+                    s->current_action = ACT_LINE_FOLLOW;
+                    enter(n, NAV_FOLLOW, now);
+                    break;
+                }
+
+                n->stage = 1U;
+                turn_start_left_mm = s->left_distance_mm;
+                turn_start_right_mm = s->right_distance_mm;
+                emit(n, MOTION_TURN, angle, 0, 0);
+                n->request.speed_dcms = BARCODE_TURN_SPEED_DCMS;
+                break;
+            }
+
+            /* Stage 1: stop early as soon as IR catches the target branch/return line */
+            bool is_uturn = (active_barcode_action == ACT_UTURN_LEFT ||
+                             active_barcode_action == ACT_UTURN_RIGHT);
+            int32_t arc_mm = (abs(s->left_distance_mm - turn_start_left_mm) +
+                              abs(s->right_distance_mm - turn_start_right_mm)) / 2;
+            int32_t min_catch_mm = is_uturn ? BARCODE_CATCH_180_MIN_MM : BARCODE_CATCH_90_MIN_MM;
+            bool sees_line = (s->line_state != LINE_LOST && s->line_state != LINE_UNKNOWN);
+
+            if ((arc_mm >= min_catch_mm && sees_line) || completed(n, s))
+            {
+                bool turn_right = (active_barcode_action == ACT_TURN_RIGHT ||
+                                   active_barcode_action == ACT_UTURN_RIGHT);
                 last_known_dir = turn_right ? 2U : 1U;
                 n->search_left = turn_right ? 0U : 1U;
-                begin_recovery(n, now);
+                n->barcode_sequence = s->barcode_sequence;
+                active_barcode_action = ACT_LINE_FOLLOW;
+                recovery_cycles = 0;
+#if !LINE_PID_STRADDLE_MODE
+                straight_ref_valid = false;
+#endif
+                pid_reset(&n->line_pid);
+                n->line_error_milli = 0;
+                n->last_step_ms = now;
+
+                if (sees_line)
+                {
+                    right_lock_until_ms = (s->line_state == LINE_RIGHT) ? (now + 100U) : 0U;
+                    prev_line_state = LINE_UNKNOWN;
+                    emit(n, MOTION_SPEED, 0, 35, 35);
+                    enter(n, NAV_FOLLOW, now);
+                }
+                else
+                {
+                    right_lock_until_ms = 0;
+                    begin_recovery(n, now);
+                }
             }
             break;
-
+        }
         case NAV_OBSTACLE_STOP:
 #if ROBOT_WIDTH_PROBE
             if (s->motor_stopped && completed(n, s))
@@ -514,6 +729,46 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
                 s->width_valid = 0;
                 s->profile_valid = 0;
                 s->scan_status = SCAN_PARTIAL;
+
+                /* Obstacle gone / false trigger (reason 2: nothing within 80 cm):
+                 * stay armed and resume line following instead of disarming. */
+                bool clear_ahead = !s->range_valid || s->front_distance_cm == 0U ||
+                                   s->front_distance_cm > 25U;
+                if (n->probe.reason == 2U || clear_ahead)
+                {
+                    right_lock_until_ms = 0;
+                    recovery_cycles = 0;
+#if !LINE_PID_STRADDLE_MODE
+                    straight_ref_valid = false;
+#endif
+                    pid_reset(&n->line_pid);
+                    n->line_error_milli = 0;
+                    n->last_step_ms = now;
+                    prev_line_state = LINE_UNKNOWN;
+                    s->current_action = ACT_LINE_FOLLOW;
+                    if (s->line_state != LINE_LOST && s->line_state != LINE_UNKNOWN)
+                    {
+                        enter(n, NAV_FOLLOW, now);
+                    }
+                    else
+                    {
+                        begin_recovery(n, now);
+                    }
+                    break;
+                }
+#if ROBOT_OBSTACLE_BYPASS
+                /* Real obstacle still ahead when width probe failed:
+                 * fall back to obstacle bypass on default edges instead of disarming. */
+                ObstacleBypassInput in;
+                obstacle_bypass_default_input(&in);
+                obstacle_bypass_start(&n->bypass, &in, now);
+                s->bypass_active = 1;
+                s->bypass_state = n->bypass.state;
+                s->bypass_reason = BPR_NONE;
+                emit(n, MOTION_STOP, 0, 0, 0);
+                enter(n, NAV_BYPASS, now);
+                break;
+#endif
             }
             emit(n, MOTION_STOP, 0, 0, 0);
             s->is_running = 0;
@@ -557,29 +812,58 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
         case NAV_BYPASS:
 #if ROBOT_OBSTACLE_BYPASS
         {
+            /* Remember which IR sensor last saw the black tape while bypassing */
+            if (s->line_left && !s->line_right)
+            {
+                bypass_last_ir_dir = 1U;
+            }
+            else if (s->line_right)
+            {
+                bypass_last_ir_dir = 2U;
+            }
+
             ObstacleBypassState st = obstacle_bypass_step(&n->bypass, s, &n->request, now);
             s->bypass_state = st;
             if (st != BP_DONE && st != BP_FAILED) break;
             s->bypass_active = 0;
             s->bypass_reason = n->bypass.reason;
-            if (st == BP_DONE)
+
+            has_armed_barcode = false;
+            armed_barcode_id = ROBOT_BARCODE_NONE;
+            active_barcode_action = ACT_LINE_FOLLOW;
+armed_barcode_action = ACT_LINE_FOLLOW;
+            recovery_cycles = 0;
+            n->barcode_sequence = s->barcode_sequence;
+#if !LINE_PID_STRADDLE_MODE
+            straight_ref_valid = false;
+#endif
+            pid_reset(&n->line_pid);
+            n->line_error_milli = 0;
+            n->last_step_ms = now;
+            prev_line_state = LINE_UNKNOWN;
+            s->current_action = ACT_LINE_FOLLOW;
+
+            if (st == BP_DONE || (s->line_state != LINE_LOST && s->line_state != LINE_UNKNOWN))
             {
-                /* Back on the line (or the box went away): line following
-                 * picks up from here, as after a recovery sighting. */
-                last_known_dir = s->line_left && !s->line_right ? 1U : 2U;
-                n->search_left = last_known_dir == 1U;
-                right_lock_until_ms = 0;
-                has_armed_barcode = false;
-                armed_barcode_action = ACT_LINE_FOLLOW;
-                n->barcode_sequence = s->barcode_sequence;
-                prev_line_state = LINE_UNKNOWN;
+                last_known_dir = (s->line_left && !s->line_right) ? 1U
+                                 : s->line_right                  ? 2U
+                                 : bypass_last_ir_dir             ? bypass_last_ir_dir
+                                                                  : 2U;
+                n->search_left = (last_known_dir == 1U);
+                bypass_last_ir_dir = 0;
+                right_lock_until_ms = (s->line_state == LINE_RIGHT) ? (now + 100U) : 0U;
                 enter(n, NAV_FOLLOW, now);
-                break;
             }
-            emit(n, MOTION_STOP, 0, 0, 0);
-            s->is_running = 0;
-            s->current_action = ACT_STOP;
-            enter(n, NAV_DISARMED, now);
+            else
+            {
+                /* Bypass stopped after/near the tape without landing squarely on it:
+                 * stay armed and sweep with line recovery to find the black line back. */
+                last_known_dir = bypass_last_ir_dir ? bypass_last_ir_dir : 2U;
+                n->search_left = (last_known_dir == 1U);
+                bypass_last_ir_dir = 0;
+                right_lock_until_ms = 0;
+                begin_recovery(n, now);
+            }
             break;
         }
 #endif
@@ -601,27 +885,50 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
                 {
                     last_known_dir = 1U;
                     n->search_left = 1U;
+                    right_lock_until_ms = 0;
                 }
                 else
                 {
                     last_known_dir = 2U;
                     n->search_left = 0U;
+                    right_lock_until_ms = now + 100U;
                 }
-                right_lock_until_ms = now + 140U;
-                n->barcode_sequence = s->barcode_sequence;
+                recovery_cycles = 0;
+#if !LINE_PID_STRADDLE_MODE
+                straight_ref_valid = false;
+#endif
+                pid_reset(&n->line_pid);
+                n->line_error_milli = 0;
+                n->last_step_ms = now;
                 prev_line_state = LINE_UNKNOWN;
                 enter(n, NAV_FOLLOW, now);
                 break;
             }
 
+            /* Stop cleanly for an obstacle <= 25 cm instead of timing out the motion gate */
+            if (s->range_valid && robot_sample_age_ms(now, s->range_timestamp_ms) <= 300U &&
+                s->front_distance_cm > 0U && s->front_distance_cm <= 25U)
+            {
+                right_lock_until_ms = 0;
+                recovery_cycles = 0;
+#if !LINE_PID_STRADDLE_MODE
+                straight_ref_valid = false;
+#endif
+                pid_reset(&n->line_pid);
+                n->line_error_milli = 0;
+                enter(n, NAV_OBSTACLE_STOP, now);
+                emit(n, MOTION_STOP, 0, 0, 0);
+                break;
+            }
+
             n->line_confirmations = 0;
-            int sweep = 36;
+            int sweep = RECOVERY_SWEEP_DCMS;
             if (n->stage == 0U)
             {
-                /* Sweep ~105 deg in last_known_dir */
+                /* Sweep ~100 deg in last_known_dir */
                 emit(n, MOTION_SPEED, 0, n->search_left ? -sweep : sweep,
                      n->search_left ? sweep : -sweep);
-                if (elapsed >= 3400U)
+                if (elapsed >= 2400U)
                 {
                     n->stage = 1U;
                     n->since_ms = now;
@@ -629,10 +936,10 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             }
             else if (n->stage == 1U)
             {
-                /* Sweep ~210 deg across center to ~105 deg on the opposite side */
+                /* Sweep ~200 deg across center to ~100 deg on the opposite side */
                 emit(n, MOTION_SPEED, 0, n->search_left ? sweep : -sweep,
                      n->search_left ? -sweep : sweep);
-                if (elapsed >= 6800U)
+                if (elapsed >= 4800U)
                 {
                     n->stage = 2U;
                     n->since_ms = now;
@@ -640,10 +947,10 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             }
             else if (n->stage == 2U)
             {
-                /* Return ~105 deg to center heading before forward creep */
+                /* Return ~100 deg to center heading before repositioning */
                 emit(n, MOTION_SPEED, 0, n->search_left ? -sweep : sweep,
                      n->search_left ? sweep : -sweep);
-                if (elapsed >= 3400U)
+                if (elapsed >= 2400U)
                 {
                     n->stage = 3U;
                     n->since_ms = now;
@@ -651,10 +958,12 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             }
             else
             {
-                /* Creep forward briefly to bridge line gaps, then repeat wide sweep */
-                emit(n, MOTION_SPEED, 0, 45, 45);
-                if (elapsed >= 500U)
+                /* Pull back onto an overshot line twice, then step forward once to stay anchored */
+                int nudge = (recovery_cycles < 2U) ? -45 : 45;
+                emit(n, MOTION_SPEED, 0, nudge, nudge);
+                if (elapsed >= 400U)
                 {
+                    recovery_cycles = (uint8_t)((recovery_cycles + 1U) % 3U);
                     n->stage = 0U;
                     n->since_ms = now;
                 }
@@ -666,6 +975,13 @@ void navigation_core_step(NavigationCore *n, RobotState *s, RobotAction code, ui
             last_known_dir = 0;
             prev_line_state = LINE_UNKNOWN;
             right_lock_until_ms = 0;
+            recovery_cycles = 0;
+#if !LINE_PID_STRADDLE_MODE
+            straight_ref_valid = false;
+#endif
+            pid_reset(&n->line_pid);
+            n->line_error_milli = 0;
+            n->last_step_ms = now;
             s->motion_failed = 0;
             s->safety_stop = 0;
             enter(n, NAV_FOLLOW, now);

@@ -1,20 +1,35 @@
 #ifndef ROBOCAR_BARCODE_DECODE_H
 #define ROBOCAR_BARCODE_DECODE_H
+#include "robot_values.h"
 #include <stdbool.h>
 #include <stdint.h>
+
+#define BARCODE_WINDOW_MAX 48U
+
 typedef struct
 {
-    uint8_t widths[21]; /* nine 18-bit widths, 0..200000 microseconds/micrometres */
-    uint32_t ref_narrow;
-    uint32_t ref_total;
-    unsigned int index : 4;
-    unsigned int collecting : 1;
-    unsigned int framed : 1;
-    unsigned int has_data : 1;
-    unsigned int data : 6;
+    uint32_t widths[BARCODE_WINDOW_MAX]; /* alternating black (even), white (odd) */
+    uint8_t count;
+    uint8_t last_is_black;
 } BarcodeDecoder;
+
+typedef struct
+{
+    char best_char;
+    uint16_t best_score; /* 0..1000 balanced accuracy */
+    uint8_t mode;        /* 0=full *X*, 1=partial *X/X*, 2=single X, 3=exact */
+    uint8_t reversed;    /* 0=forward, 1=reversed */
+    uint8_t candidate_count;
+    char candidate_chars[ROBOT_BARCODE_SYMBOL_COUNT];
+    uint16_t candidate_scores[ROBOT_BARCODE_SYMBOL_COUNT];
+} BarcodeGuessInfo;
+
 void barcode_decoder_reset(BarcodeDecoder *decoder);
-/* Width measures the segment just ended; black_after identifies next segment.
- * Units may be time or calibrated distance, but must be consistent per symbol. */
-bool barcode_decoder_segment(BarcodeDecoder *decoder, uint32_t width, bool black_after, char *out);
+bool barcode_decoder_segment(BarcodeDecoder *decoder, uint32_t width, bool black_after,
+                             uint64_t allowed_mask, char *out, BarcodeGuessInfo *info);
+bool barcode_decoder_guess(BarcodeDecoder *decoder, uint64_t allowed_mask,
+                           char *out, BarcodeGuessInfo *info);
+uint8_t barcode_decoder_count(const BarcodeDecoder *decoder);
+uint32_t barcode_decoder_width_from_end(const BarcodeDecoder *decoder, uint8_t offset_from_end);
+
 #endif

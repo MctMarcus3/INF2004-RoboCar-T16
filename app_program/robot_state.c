@@ -42,8 +42,8 @@ BOOL robot_state_init(void)
     g_state.kp_gain = 14000;
     g_state.ki_gain = 0;
     g_state.kd_gain = 150;
-    g_state.left_kp_gain = g_state.right_kp_gain = 1000;
-    g_state.left_ki_gain = g_state.right_ki_gain = 2000;
+    g_state.left_kp_gain = g_state.right_kp_gain = 2200;
+    g_state.left_ki_gain = g_state.right_ki_gain = 1200;
     g_state.left_kd_gain = g_state.right_kd_gain = 0;
     return TRUE;
 }

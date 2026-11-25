@@ -3,6 +3,7 @@
 #include "robot_state.h"
 #include "motion_plan.h"
 #include "robot_hardware.h"
+#include "PID.h"
 #if ROBOT_ADAPTIVE_BYPASS
 #include "avoid_logic.h"
 #endif
@@ -46,6 +47,9 @@ typedef struct
     unsigned int line_confirmations : 3;
     unsigned int offset_mm : 9; /* body width 50..500 mm: half-width + 200 <= 450 */
     uint16_t forward_mm;        /* sweep bypass: leg alongside the obstacle */
+    PIDController line_pid;
+    int32_t line_error_milli;
+    uint32_t last_step_ms;
 #if ROBOT_ADAPTIVE_BYPASS
     AvoidCore avoid;            /* adaptive bypass and line recovery (avoid_logic.c) */
 #endif
